@@ -1,4 +1,4 @@
-import { READER_BASE_URL } from '@/shared/constants/config';
+import { READER_BASE_URL, READER_FETCH_BASE_URL } from '@/shared/constants/config';
 
 export interface ReaderChapterPage {
   ordinal: number;
@@ -61,6 +61,11 @@ export class ReaderError extends Error {
 export function buildReaderChapterUrl(slug: string, chapter: number | string): string {
   const cleanSlug = slug.trim().toLowerCase();
   return `${READER_BASE_URL}/series/${encodeURIComponent(cleanSlug)}/chapter-${chapter}`;
+}
+
+function buildReaderChapterFetchUrl(slug: string, chapter: number | string): string {
+  const cleanSlug = slug.trim().toLowerCase();
+  return `${READER_FETCH_BASE_URL}/series/${encodeURIComponent(cleanSlug)}/chapter-${chapter}`;
 }
 
 /**
@@ -247,7 +252,7 @@ export async function fetchReaderChapter(
   chapter: number | string,
   signal?: AbortSignal,
 ): Promise<ReaderChapterDetail> {
-  const url = buildReaderChapterUrl(slug, chapter);
+  const url = buildReaderChapterFetchUrl(slug, chapter);
 
   let res: Response;
   try {

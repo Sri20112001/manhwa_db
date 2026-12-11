@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import { SITE_BASE_URL } from '@/shared/constants/config';
+import { SITE_FETCH_BASE_URL } from '@/shared/constants/config';
 
 import { throttleRequest } from '../throttle';
 
@@ -9,8 +9,9 @@ import { throttleRequest } from '../throttle';
  * part of the versioned API v1 contract. It is public and read-only; likes and
  * uploads require a website session (Firebase bearer token) and are not used here.
  *
- * Note: the endpoint does not send CORS headers, so this works on native builds
- * but not in a browser (Expo web).
+ * Note: the endpoint does not send CORS headers. On Expo web in development the
+ * request goes through the Metro dev proxy (dev/webCorsProxy.js); a production
+ * web build cannot load it.
  */
 
 export type GallerySort = 'newest' | 'oldest' | 'popular_all';
@@ -108,7 +109,7 @@ export async function listGalleryPanels(query: GalleryQuery = {}): Promise<Galle
     }
   }
 
-  const url = `${SITE_BASE_URL}/api/gallery?${searchParams.toString()}`;
+  const url = `${SITE_FETCH_BASE_URL}/api/gallery?${searchParams.toString()}`;
 
   let res: Response;
   try {
@@ -120,7 +121,7 @@ export async function listGalleryPanels(query: GalleryQuery = {}): Promise<Galle
   } catch (error) {
     if (Platform.OS === 'web') {
       throw new Error(
-        'The Gallery cannot be loaded in a web browser due to CORS restrictions on pornhwadb.com. Please open the app in Expo Go on Android or iOS.',
+        'Could not load the gallery in the browser. In development, make sure the Expo dev server is running; production web builds cannot load it because pornhwadb.com blocks cross-origin requests.',
         { cause: error },
       );
     }
