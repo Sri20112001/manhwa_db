@@ -1,128 +1,334 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Linking,
+  PanResponder,
   Pressable,
   Text,
   useWindowDimensions,
   View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useQueryClient } from '@tanstack/react-query';
 
 import {
   buildReaderChapterUrl,
+  isReaderFormatError,
   type ReaderChapterPage,
 } from '@/api/endpoints/reader';
-import { useReaderChapter } from '@/logic/hooks/useReaderChapter';
+import {
+  deleteDownload,
+  downloadChapter,
+  downloadId,
+  downloadsSupported,
+  useDownloadsStore,
+} from '@/logic/downloads';
 import { useChapterBookmark } from '@/logic/hooks/useBookmarks';
+import { useReaderChapter } from '@/logic/hooks/useReaderChapter';
+import { useReadingSession } from '@/logic/hooks/useReadingSession';
 import { useSeries } from '@/logic/hooks/useSeries';
+import { queryKeys } from '@/logic/query/keys';
+import { useRootStore } from '@/logic/store';
+import { confirmAction } from '@/shared/lib/confirm';
 import { useSafeBack } from '@/shared/lib/navigation';
 import { ErrorState } from '@/ui/components/feedback/ErrorState';
 import { Spinner } from '@/ui/components/feedback/Spinner';
 import { Button } from '@/ui/components/primitives/Button';
 import { IconButton } from '@/ui/components/primitives/IconButton';
-import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, ExternalLink } from '@/ui/icons';
+import {
+  ArrowLeft,
+  Bookmark,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  ListOrdered,
+  Settings2,
+} from '@/ui/icons';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+
+import { ChapterPickerSheet } from './parts/ChapterPickerSheet';
+import { PageScrubber } from './parts/PageScrubber';
+import { ReaderSettingsSheet } from './parts/ReaderSettingsSheet';
 
 interface ChapterReaderScreenProps {
   slug: string;
   chapter: string;
 }
 
+/** Share of the screen at the top and bottom that scrolls instead of toggling controls. */
+const TAP_ZONE = 0.25;
+/** How far a tap-zone scroll moves, as a share of the screen. */
+const TAP_SCROLL = 0.85;
+const SWIPE_DISTANCE = 80;
+
+function pageIndexAt(offsets: number[], y: number): number {
+  let lo = 0;
+  let hi = offsets.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if ((offsets[mid] ?? 0) <= y) lo = mid;
+    else hi = mid - 1;
+  }
+  return Math.max(0, lo);
+}
+
 export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const screen = useWindowDimensions();
   const { goBack } = useSafeBack(slug ? `/reader/${slug}` : '/(tabs)');
+  const pushToast = useRootStore((state) => state.pushToast);
 
   const [showControls, setShowControls] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
+  const [viewport, setViewport] = useState({ width: screen.width, height: screen.height });
+  const [currentPage, setCurrentPage] = useState(0);
+
+  const listRef = useRef<FlatList<ReaderChapterPage>>(null);
+  const scrollY = useRef(0);
 
   const { series } = useSeries(slug);
-  const { chapterDetail, isPending, isError, error, refetch } = useReaderChapter(
+  const { chapterDetail, isPending, isError, error, refetch } = useReaderChapter(slug, chapter);
+
+  const { initialPage, onPageChange, onChapterEnd, settings } = useReadingSession({
     slug,
-    chapter,
-  );
+    detail: chapterDetail,
+    fallbackTitle: series?.title,
+    fallbackCover: series?.coverImage ?? null,
+    fallbackPornhwaId: series?.id,
+  });
+
+  const pornhwaId = chapterDetail?.series.pornhwaId || series?.id || 0;
+  const chapterNumber = chapterDetail?.number ?? Number(chapter);
 
   const {
     isBookmarked,
     toggle: toggleBookmark,
     enabled: canBookmark,
   } = useChapterBookmark({
-    pornhwaId: chapterDetail?.series.pornhwaId || series?.id || 0,
+    pornhwaId,
     slug,
     seriesTitle: chapterDetail?.series.title || series?.title || '',
     coverImage: chapterDetail?.series.cover || series?.coverImage || null,
-    chapterStart: chapterDetail?.number ?? Number(chapter),
+    chapterStart: chapterNumber,
     chapterTitle: chapterDetail?.title ?? null,
   });
 
-  const toggleControls = useCallback(() => {
-    setShowControls((prev) => !prev);
-  }, []);
+  const thisDownloadId = downloadId(slug, chapterNumber);
+  const isDownloaded = useDownloadsStore((state) => Boolean(state.items[thisDownloadId]));
+  const downloadProgress = useDownloadsStore((state) => state.active[thisDownloadId]);
 
-  const handleOpenWeb = useCallback(() => {
-    const url = buildReaderChapterUrl(slug, chapter);
-    void Linking.openURL(url);
-  }, [slug, chapter]);
+  // Keep the screen on while reading.
+  useEffect(() => {
+    if (!settings.keepAwake) return;
+    activateKeepAwakeAsync('chapter-reader').catch(() => {});
+    return () => {
+      void deactivateKeepAwake('chapter-reader').catch(() => {});
+    };
+  }, [settings.keepAwake]);
+
+  const pages = useMemo(() => chapterDetail?.pages ?? [], [chapterDetail]);
+  const gap = settings.pageGap;
+
+  /** Height and top offset of every page, so the list can jump to any page. */
+  const layout = useMemo(() => {
+    const heights = pages.map((page) => {
+      const height =
+        page.width > 0 && page.height > 0
+          ? Math.round((page.height / page.width) * viewport.width)
+          : Math.round(viewport.width * 1.5);
+      return height + gap;
+    });
+    const offsets: number[] = [];
+    let total = 0;
+    for (const height of heights) {
+      offsets.push(total);
+      total += height;
+    }
+    return { heights, offsets, total };
+  }, [gap, pages, viewport.width]);
+
+  // A new chapter starts at its saved page.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset once per chapter
+    setCurrentPage(initialPage);
+    scrollY.current = layout.offsets[initialPage] ?? 0;
+    if (initialPage > 0) pushToast(`Resumed at page ${initialPage + 1}`, 'info');
+    // Only when the chapter changes, not when the layout is recomputed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapterDetail?.id, initialPage]);
+
+  const goToChapter = useCallback(
+    (number: number) => {
+      setShowPicker(false);
+      if (number === chapterNumber) return;
+      router.replace(`/read/${slug}/${number}`);
+    },
+    [chapterNumber, router, slug],
+  );
 
   const handleNavPrevious = useCallback(() => {
-    if (chapterDetail?.previous) {
-      router.replace(`/read/${slug}/${chapterDetail.previous.number}`);
-    }
-  }, [chapterDetail, router, slug]);
+    if (chapterDetail?.previous) goToChapter(chapterDetail.previous.number);
+  }, [chapterDetail, goToChapter]);
 
   const handleNavNext = useCallback(() => {
-    if (chapterDetail?.next) {
-      router.replace(`/read/${slug}/${chapterDetail.next.number}`);
+    if (chapterDetail?.next) goToChapter(chapterDetail.next.number);
+  }, [chapterDetail, goToChapter]);
+
+  const handleOpenWeb = useCallback(() => {
+    void Linking.openURL(buildReaderChapterUrl(slug, chapter));
+  }, [slug, chapter]);
+
+  const scrollByScreen = useCallback(
+    (direction: 1 | -1) => {
+      const next = Math.max(0, scrollY.current + direction * viewport.height * TAP_SCROLL);
+      listRef.current?.scrollToOffset({ offset: next, animated: true });
+    },
+    [viewport.height],
+  );
+
+  const handlePageTap = useCallback(
+    (event: GestureResponderEvent) => {
+      if (!settings.tapZones) {
+        setShowControls((prev) => !prev);
+        return;
+      }
+      const y = event.nativeEvent.pageY;
+      if (y < viewport.height * TAP_ZONE) scrollByScreen(-1);
+      else if (y > viewport.height * (1 - TAP_ZONE)) scrollByScreen(1);
+      else setShowControls((prev) => !prev);
+    },
+    [scrollByScreen, settings.tapZones, viewport.height],
+  );
+
+  const handleSeek = useCallback(
+    (page: number) => {
+      const offset = layout.offsets[page];
+      if (offset === undefined) return;
+      listRef.current?.scrollToOffset({ offset, animated: false });
+      setCurrentPage(page);
+    },
+    [layout.offsets],
+  );
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, layoutMeasurement } = event.nativeEvent;
+      scrollY.current = contentOffset.y;
+      if (layout.offsets.length === 0) return;
+
+      const page = pageIndexAt(layout.offsets, contentOffset.y + layoutMeasurement.height * 0.35);
+      if (page !== currentPage) {
+        setCurrentPage(page);
+        onPageChange(page);
+      }
+      if (contentOffset.y + layoutMeasurement.height >= layout.total - 40) onChapterEnd();
+    },
+    [currentPage, layout.offsets, layout.total, onChapterEnd, onPageChange],
+  );
+
+  // Horizontal swipes change chapter; vertical movement stays with the list.
+  const swipeState = useRef({ enabled: settings.swipeChapters, next: handleNavNext, prev: handleNavPrevious });
+  useEffect(() => {
+    swipeState.current = { enabled: settings.swipeChapters, next: handleNavNext, prev: handleNavPrevious };
+  }, [handleNavNext, handleNavPrevious, settings.swipeChapters]);
+
+  // eslint-disable-next-line react-hooks/refs
+  const [swipeResponder] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        swipeState.current.enabled &&
+        Math.abs(gesture.dx) > 24 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy) * 2.5,
+      onPanResponderRelease: (_event, gesture) => {
+        if (gesture.dx <= -SWIPE_DISTANCE) swipeState.current.next();
+        else if (gesture.dx >= SWIPE_DISTANCE) swipeState.current.prev();
+      },
+    }),
+  );
+
+  const handleDownload = useCallback(() => {
+    if (!chapterDetail) return;
+    if (isDownloaded) {
+      confirmAction(
+        {
+          title: 'Remove download?',
+          message: `${chapterDetail.title} will be deleted from this device. You can download it again later.`,
+          confirmLabel: 'Remove',
+          destructive: true,
+        },
+        () => {
+          deleteDownload(slug, chapterDetail.number);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.readerChapter(slug, chapter) });
+          pushToast('Download removed', 'success');
+        },
+      );
+      return;
     }
-  }, [chapterDetail, router, slug]);
+    pushToast(`Downloading ${chapterDetail.title}…`, 'info');
+    downloadChapter(chapterDetail, slug)
+      .then(() => {
+        pushToast(`${chapterDetail.title} saved for offline reading`, 'success');
+        void queryClient.invalidateQueries({ queryKey: queryKeys.readerChapter(slug, chapter) });
+      })
+      .catch(() => pushToast('Download failed. Check your connection and try again.', 'error'));
+  }, [chapter, chapterDetail, isDownloaded, pushToast, queryClient, slug]);
+
+  const onLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    if (width !== viewport.width || height !== viewport.height) setViewport({ width, height });
+  };
 
   const renderPage = useCallback(
-    ({ item }: { item: ReaderChapterPage }) => {
-      // Calculate aspect ratio height to prevent layout shift
-      const pageHeight =
-        item.width > 0 && item.height > 0
-          ? Math.round((item.height / item.width) * windowWidth)
-          : Math.round(windowWidth * 1.5);
-
+    ({ item, index }: { item: ReaderChapterPage; index: number }) => {
+      const height = (layout.heights[index] ?? viewport.width * 1.5) - gap;
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Page ${item.ordinal}, tap to toggle controls`}
-          onPress={toggleControls}
+          accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
+          accessibilityHint="Tap the middle to show or hide controls"
+          onPress={handlePageTap}
+          style={{ width: viewport.width, height, marginBottom: gap }}
           className="bg-background"
-          style={{ width: windowWidth, height: pageHeight }}
         >
           <Image
             source={{ uri: item.url }}
             placeholder={item.placeholder ? { uri: item.placeholder } : undefined}
             contentFit="fill"
-            style={{ width: windowWidth, height: pageHeight }}
+            style={{ width: viewport.width, height }}
             transition={150}
             cachePolicy="memory-disk"
-            accessibilityLabel={`Page ${item.ordinal}`}
+            recyclingKey={item.url}
             accessibilityIgnoresInvertColors
           />
         </Pressable>
       );
     },
-    [toggleControls, windowWidth],
+    [gap, handlePageTap, layout.heights, pages.length, viewport.width],
   );
 
   const renderFooter = useCallback(() => {
     if (!chapterDetail) return null;
     return (
-      <View className="items-center justify-center gap-md border-t border-border/40 bg-card px-lg py-3xl">
-        <Text className="text-h3 font-inter-bold text-foreground">
-          End of {chapterDetail.title}
-        </Text>
-        <Text className="text-center text-caption text-muted">
-          {chapterDetail.series.title}
-        </Text>
+      <View
+        style={{ paddingBottom: insets.bottom + 96 }}
+        className="items-center justify-center gap-md border-t border-border/40 bg-card px-lg pt-3xl"
+      >
+        <Text className="text-h3 font-inter-bold text-foreground">End of {chapterDetail.title}</Text>
+        <Text className="text-center text-caption text-muted">{chapterDetail.series.title}</Text>
 
         <View className="mt-md w-full max-w-xs gap-sm">
           {chapterDetail.next ? (
@@ -146,14 +352,7 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
             fullWidth
             onPress={toggleBookmark}
           />
-
-          <Button
-            label="Back to Chapter List"
-            variant="outline"
-            fullWidth
-            onPress={goBack}
-          />
-
+          <Button label="Back to chapter list" variant="outline" fullWidth onPress={goBack} />
           <Button
             label="Open on PornhwaDB Reader"
             variant="ghost"
@@ -164,28 +363,32 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
         </View>
       </View>
     );
-  }, [chapterDetail, goBack, handleNavNext, handleOpenWeb, isBookmarked, toggleBookmark]);
+  }, [chapterDetail, goBack, handleNavNext, handleOpenWeb, insets.bottom, isBookmarked, toggleBookmark]);
+
+  const formatChanged = isError && isReaderFormatError(error);
+  const pageCount = pages.length;
+  const progressRatio = pageCount > 1 ? currentPage / (pageCount - 1) : 0;
 
   return (
-    <View className="flex-1 bg-black">
+    <View className="flex-1 bg-black" onLayout={onLayout} {...swipeResponder.panHandlers}>
       <StatusBar style="light" hidden={!showControls} />
 
       {isPending ? (
         <View className="flex-1 items-center justify-center gap-md p-xl">
           <Spinner size="large" />
-          <Text className="text-body font-inter-medium text-muted">
-            Loading Chapter {chapter}...
-          </Text>
+          <Text className="text-body font-inter-medium text-muted">Loading Chapter {chapter}...</Text>
         </View>
       ) : isError ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
-            title={`Could not load Chapter ${chapter}`}
+            title={formatChanged ? 'The reader site changed' : `Could not load Chapter ${chapter}`}
             description={
-              error?.message ??
-              'The chapter could not be retrieved from PornhwaDB Reader. It may not have been published yet or is unavailable.'
+              formatChanged
+                ? "PornhwaDB Reader changed how its pages are built, so the app can't read this chapter right now. You can still read it on the web."
+                : (error?.message ??
+                  'The chapter could not be retrieved from PornhwaDB Reader. It may not have been published yet or is unavailable.')
             }
-            onRetry={refetch}
+            onRetry={formatChanged ? undefined : refetch}
           />
           <View className="mt-lg w-full max-w-xs gap-sm">
             <Button
@@ -195,20 +398,25 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
               fullWidth
               onPress={handleOpenWeb}
             />
-            <Button
-              label="Back to Series"
-              variant="outline"
-              fullWidth
-              onPress={goBack}
-            />
+            <Button label="Back to Series" variant="outline" fullWidth onPress={goBack} />
           </View>
         </View>
       ) : (
         <FlatList
-          data={chapterDetail?.pages ?? []}
-          keyExtractor={(item) => String(item.ordinal)}
+          key={chapterDetail?.id ?? chapter}
+          ref={listRef}
+          data={pages}
+          keyExtractor={(item, index) => `${index}:${item.url}`}
           renderItem={renderPage}
           ListFooterComponent={renderFooter}
+          getItemLayout={(_data, index) => ({
+            length: layout.heights[index] ?? 0,
+            offset: layout.offsets[index] ?? 0,
+            index,
+          })}
+          initialScrollIndex={initialPage > 0 && initialPage < pageCount ? initialPage : undefined}
+          onScroll={handleScroll}
+          scrollEventThrottle={100}
           showsVerticalScrollIndicator={false}
           initialNumToRender={3}
           maxToRenderPerBatch={4}
@@ -217,31 +425,63 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
         />
       )}
 
-      {/* Floating Top Header Bar */}
+      {/* Dimming layer */}
+      {settings.dim > 0 && !isPending && !isError ? (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 bg-black"
+          style={{ opacity: Math.min(0.7, settings.dim) }}
+        />
+      ) : null}
+
+      {/* Thin progress line while the controls are hidden */}
+      {!showControls && pageCount > 0 ? (
+        <View pointerEvents="none" className="absolute inset-x-0 top-0 h-[2px] bg-white/10">
+          <View className="h-full bg-primary" style={{ width: `${Math.round(progressRatio * 100)}%` }} />
+        </View>
+      ) : null}
+
       {showControls && (
         <View
           style={{ paddingTop: Math.max(insets.top, 16) }}
-          className="absolute inset-x-0 top-0 z-50 flex-row items-center justify-between border-b border-border/30 bg-background/90 px-md pb-sm backdrop-blur-md"
+          className="absolute inset-x-0 top-0 z-50 flex-row items-center gap-xs border-b border-border/30 bg-background/90 px-md pb-sm backdrop-blur-md"
         >
-          <View className="flex-1 flex-row items-center gap-sm">
-            <IconButton
-              icon={ArrowLeft}
-              accessibilityLabel="Back"
-              onPress={goBack}
-            />
-            <View className="flex-1">
-              <Text
-                className="text-body font-inter-semibold text-foreground"
-                numberOfLines={1}
-              >
-                {chapterDetail?.title ?? `Chapter ${chapter}`}
-              </Text>
-              <Text className="text-caption text-muted" numberOfLines={1}>
-                {chapterDetail?.series?.title ?? slug}
-              </Text>
-            </View>
-          </View>
+          <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choose a chapter"
+            onPress={() => setShowPicker(true)}
+            className="flex-1 active:opacity-70"
+          >
+            <Text className="text-body font-inter-semibold text-foreground" numberOfLines={1}>
+              {chapterDetail?.title ?? `Chapter ${chapter}`}
+            </Text>
+            <Text className="text-caption text-muted" numberOfLines={1}>
+              {chapterDetail?.series?.title ?? series?.title ?? slug}
+            </Text>
+          </Pressable>
 
+          <IconButton
+            icon={ListOrdered}
+            accessibilityLabel="Choose a chapter"
+            onPress={() => setShowPicker(true)}
+          />
+          {downloadsSupported && chapterDetail ? (
+            <IconButton
+              icon={isDownloaded ? Check : Download}
+              accessibilityLabel={
+                downloadProgress
+                  ? `Downloading, ${downloadProgress.done} of ${downloadProgress.total} pages`
+                  : isDownloaded
+                    ? 'Downloaded. Remove download'
+                    : 'Download for offline reading'
+              }
+              onPress={handleDownload}
+              loading={Boolean(downloadProgress)}
+              disabled={Boolean(downloadProgress)}
+              variant={isDownloaded ? 'primary-soft' : 'plain'}
+            />
+          ) : null}
           <IconButton
             icon={Bookmark}
             accessibilityLabel={isBookmarked ? 'Remove chapter bookmark' : 'Bookmark chapter'}
@@ -251,47 +491,65 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
             fill={isBookmarked ? colors.primary : undefined}
           />
           <IconButton
-            icon={ExternalLink}
-            accessibilityLabel="Open on web"
-            onPress={handleOpenWeb}
+            icon={Settings2}
+            accessibilityLabel="Reader settings"
+            onPress={() => setShowSettings(true)}
           />
         </View>
       )}
 
-      {/* Floating Bottom Navigation Bar */}
       {showControls && !isPending && !isError && (
         <View
           style={{ paddingBottom: Math.max(insets.bottom, 12) }}
-          className="absolute inset-x-0 bottom-0 z-50 flex-row items-center justify-between border-t border-border/30 bg-background/90 px-lg pt-sm backdrop-blur-md"
+          className="absolute inset-x-0 bottom-0 z-50 gap-xs border-t border-border/30 bg-background/90 px-lg pt-sm backdrop-blur-md"
         >
-          <Button
-            label="Prev"
-            size="sm"
-            variant="outline"
-            icon={ChevronLeft}
-            disabled={!chapterDetail?.previous}
-            onPress={handleNavPrevious}
-          />
-
-          <View className="items-center">
-            <Text className="text-caption font-inter-bold text-foreground">
-              {chapterDetail?.title ?? `Ch. ${chapter}`}
+          <View className="flex-row items-center gap-md">
+            <Text className="w-16 text-caption font-inter-semibold text-foreground">
+              {pageCount > 0 ? `${currentPage + 1} / ${pageCount}` : '0 pages'}
             </Text>
-            <Text className="text-overline text-muted">
-              {chapterDetail?.pages?.length ?? 0} pages
-            </Text>
+            <PageScrubber page={currentPage} total={pageCount} onSeek={handleSeek} />
           </View>
-
-          <Button
-            label="Next"
-            size="sm"
-            variant="outline"
-            trailingIcon={ChevronRight}
-            disabled={!chapterDetail?.next}
-            onPress={handleNavNext}
-          />
+          <View className="flex-row items-center justify-between">
+            <Button
+              label="Prev"
+              size="sm"
+              variant="outline"
+              icon={ChevronLeft}
+              disabled={!chapterDetail?.previous}
+              onPress={handleNavPrevious}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose a chapter"
+              onPress={() => setShowPicker(true)}
+              className="items-center px-md py-xs active:opacity-70"
+            >
+              <Text className="text-caption font-inter-bold text-foreground">
+                Ch. {chapterDetail?.number ?? chapter}
+              </Text>
+              <Text className="text-overline text-muted">All chapters</Text>
+            </Pressable>
+            <Button
+              label="Next"
+              size="sm"
+              variant="outline"
+              trailingIcon={ChevronRight}
+              disabled={!chapterDetail?.next}
+              onPress={handleNavNext}
+            />
+          </View>
         </View>
       )}
+
+      <ReaderSettingsSheet visible={showSettings} onClose={() => setShowSettings(false)} />
+      <ChapterPickerSheet
+        visible={showPicker}
+        onClose={() => setShowPicker(false)}
+        slug={slug}
+        pornhwaId={pornhwaId}
+        currentChapter={chapterDetail?.number ?? null}
+        onSelect={goToChapter}
+      />
     </View>
   );
 }

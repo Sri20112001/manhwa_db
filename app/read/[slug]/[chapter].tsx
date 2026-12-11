@@ -7,3 +7,5 @@ export default function ChapterReadRoute() {
 
   return <ChapterReaderScreen slug={slug ?? ''} chapter={chapter ?? '1'} />;
 }
+
+export { RouteErrorBoundary as ErrorBoundary } from '@/ui/components/feedback/RouteErrorBoundary';

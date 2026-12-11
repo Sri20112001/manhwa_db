@@ -18,6 +18,7 @@ interface ChapterRowProps {
   onPress?: () => void;
   showCharacters?: boolean;
   variant?: 'row' | 'card';
+  isLast?: boolean;
 }
 
 export function ChapterRow({
@@ -29,11 +30,13 @@ export function ChapterRow({
   onPress,
   showCharacters = true,
   variant = 'row',
+  isLast = false,
 }: ChapterRowProps) {
   const router = useRouter();
   const colors = useThemeColors();
   const label = `Chapter ${chapterRange(chapter.chapterStart, chapter.chapterEnd)}`;
   const effectivePornhwaId = pornhwaId || chapter.pornhwaId || 0;
+  const paddedNumber = String(chapter.chapterStart).padStart(2, '0');
 
   const {
     isBookmarked,
@@ -51,7 +54,8 @@ export function ChapterRow({
     tags: chapter.tags,
   });
 
-  const handlePress = onPress ?? (slug ? () => router.push(`/read/${slug}/${chapter.chapterStart}`) : undefined);
+  const handlePress =
+    onPress ?? (slug ? () => router.push(`/read/${slug}/${chapter.chapterStart}`) : undefined);
 
   const bookmarkButton = canBookmark ? (
     <Pressable
@@ -63,16 +67,25 @@ export function ChapterRow({
         event.stopPropagation();
         toggleBookmark();
       }}
-      className="h-9 w-9 items-center justify-center rounded-full active:opacity-70"
+      className={`h-8 w-8 items-center justify-center rounded-full border active:scale-95 ${
+        isBookmarked
+          ? 'border-primary/30 bg-primary-soft'
+          : 'border-border/80 bg-elevated/60 active:bg-elevated'
+      }`}
     >
       <Bookmark
-        size={iconTokens.size.inline}
+        size={14}
         strokeWidth={iconTokens.stroke}
         color={isBookmarked ? colors.primary : colors.muted}
         fill={isBookmarked ? colors.primary : 'transparent'}
       />
     </Pressable>
   ) : null;
+
+  const visibleCharacters = showCharacters ? chapter.characters.slice(0, 3) : [];
+  const extraCharactersCount = showCharacters
+    ? Math.max(0, chapter.characters.length - visibleCharacters.length)
+    : 0;
 
   if (variant === 'card') {
     return (
@@ -81,71 +94,88 @@ export function ChapterRow({
         accessibilityLabel={label}
         onPress={handlePress}
         disabled={!handlePress}
-        className="mb-md rounded-xl border border-border bg-card p-lg shadow-sm active:bg-elevated"
+        className="mb-md overflow-hidden rounded-2xl border border-border bg-card active:scale-[0.99] active:border-foreground/25 active:bg-elevated/40"
       >
-        {/* Card Header Row */}
-        <View className="flex-row items-center justify-between pb-sm border-b border-border/30">
+        {/* Recessed Editorial Card Header */}
+        <View className="flex-row items-center justify-between border-b border-border/70 bg-elevated/35 px-lg py-md">
           <View className="flex-row items-center gap-sm">
-            <View className="rounded-md bg-primary-soft px-2.5 py-1">
-              <Text className="text-caption font-inter-bold text-primary">
-                CH {String(chapter.chapterStart).padStart(2, '0')}
+            <View className="rounded-lg border border-border bg-card px-2.5 py-1">
+              <Text
+                style={{ fontVariant: ['tabular-nums'] }}
+                className="text-[11px] font-inter-bold tracking-wider text-primary"
+              >
+                CH {paddedNumber}
               </Text>
             </View>
-            <Text className="text-body font-inter-semibold text-foreground">
+            <Text className="text-body font-inter-semibold tracking-tight text-foreground">
               {label}
             </Text>
           </View>
 
-          <View className="flex-row items-center gap-xs">
+          <View className="flex-row items-center gap-sm">
             {bookmarkButton}
-            <ChevronRight
-              size={iconTokens.size.inline}
-              strokeWidth={iconTokens.stroke}
-              color={colors.muted}
-            />
+            <View className="h-7 w-7 items-center justify-center rounded-full border border-border/70 bg-card">
+              <ChevronRight size={14} strokeWidth={iconTokens.stroke} color={colors.muted} />
+            </View>
           </View>
         </View>
 
-        {/* Card Description */}
-        {chapter.description ? (
-          <Text className="mt-sm text-caption leading-relaxed text-muted" numberOfLines={2}>
-            {chapter.description}
-          </Text>
-        ) : null}
+        {/* Card Body */}
+        <View className="p-lg">
+          {chapter.description ? (
+            <Text className="text-caption leading-relaxed text-muted" numberOfLines={2}>
+              {chapter.description}
+            </Text>
+          ) : (
+            <Text className="text-caption text-muted/70">No chapter synopsis available.</Text>
+          )}
 
-        {/* Card Footer: Tags & Characters */}
-        {(chapter.tags.length > 0 || (showCharacters && chapter.characters.length > 0)) ? (
-          <View className="mt-md flex-row flex-wrap items-center justify-between gap-y-xs">
-            {chapter.tags.length > 0 ? (
-              <View className="flex-row flex-wrap gap-xs">
-                {chapter.tags.slice(0, 3).map((tag) => (
-                  <View
-                    key={tag}
-                    className="rounded-full border border-border/70 bg-elevated/80 px-2 py-0.5"
-                  >
-                    <Text className="text-overline font-inter-medium text-muted">{tag}</Text>
-                  </View>
-                ))}
-              </View>
-            ) : <View />}
+          {/* Structured Footer Metadata */}
+          {chapter.tags.length > 0 || visibleCharacters.length > 0 ? (
+            <View className="mt-md flex-row flex-wrap items-center justify-between gap-y-sm border-t border-border/50 pt-md">
+              {chapter.tags.length > 0 ? (
+                <View className="flex-row flex-wrap items-center gap-xs">
+                  {chapter.tags.slice(0, 3).map((tag) => (
+                    <View
+                      key={tag}
+                      className="rounded-md border border-border/80 bg-elevated/70 px-2 py-0.5"
+                    >
+                      <Text className="text-overline font-inter-medium text-muted">{tag}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <View />
+              )}
 
-            {showCharacters && chapter.characters.length > 0 ? (
-              <View className="flex-row flex-wrap items-center gap-xs">
-                {chapter.characters.slice(0, 4).map((character) => (
-                  <View
-                    key={character.id}
-                    className="flex-row items-center gap-1 rounded-full bg-primary-soft/80 pl-1 pr-2 py-0.5"
-                  >
-                    <Avatar uri={character.image} name={character.name} size={16} />
-                    <Text className="text-overline font-inter-medium text-primary">
-                      {character.name}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+              {visibleCharacters.length > 0 ? (
+                <View className="flex-row flex-wrap items-center gap-xs">
+                  {visibleCharacters.map((character) => (
+                    <View
+                      key={character.id}
+                      className="flex-row items-center gap-1.5 rounded-full border border-primary/20 bg-primary-soft/60 pl-1 pr-2.5 py-0.5"
+                    >
+                      <Avatar uri={character.image} name={character.name} size={16} />
+                      <Text className="text-overline font-inter-medium text-primary">
+                        {character.name}
+                      </Text>
+                    </View>
+                  ))}
+                  {extraCharactersCount > 0 ? (
+                    <View className="rounded-full border border-border bg-elevated px-2 py-0.5">
+                      <Text
+                        style={{ fontVariant: ['tabular-nums'] }}
+                        className="text-overline font-inter-semibold text-muted"
+                      >
+                        +{extraCharactersCount}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
       </Pressable>
     );
   }
@@ -156,72 +186,78 @@ export function ChapterRow({
       accessibilityLabel={label}
       onPress={handlePress}
       disabled={!handlePress}
-      className="flex-row items-center border-b border-border/40 px-lg py-xl active:bg-elevated/40"
+      className={`flex-row items-center px-lg py-lg active:bg-elevated/60 ${
+        isLast ? '' : 'border-b border-border/60'
+      }`}
     >
-      {/* Linear Chapter Index Column */}
-      <View className="w-14 justify-center pr-sm">
+      {/* Recessed Tabular Index Tile */}
+      <View className="mr-md h-11 w-11 items-center justify-center rounded-xl border border-border/80 bg-elevated/60">
         <Text
           numberOfLines={1}
-          className="text-h2 font-inter-bold tracking-tight text-primary"
+          style={{ fontVariant: ['tabular-nums'] }}
+          className="text-body font-inter-bold tracking-tight text-foreground"
         >
-          {String(chapter.chapterStart).padStart(2, '0')}
+          {paddedNumber}
         </Text>
       </View>
 
       {/* Main Content Column */}
-      <View className="flex-1 justify-center gap-xs pr-md">
-        {/* Title line */}
-        <View className="flex-row items-baseline gap-sm">
-          <Text className="text-body font-inter-semibold text-foreground">
-            {label}
-          </Text>
-        </View>
+      <View className="flex-1 justify-center gap-1 pr-md">
+        <Text
+          numberOfLines={1}
+          className="text-body font-inter-semibold tracking-tight text-foreground"
+        >
+          {label}
+        </Text>
 
-        {/* Optional chapter description */}
         {chapter.description ? (
-          <Text className="text-caption leading-relaxed text-muted" numberOfLines={1}>
+          <Text className="text-caption leading-snug text-muted" numberOfLines={1}>
             {chapter.description}
           </Text>
         ) : null}
 
-        {/* Linear metadata row: tags + characters */}
-        {(chapter.tags.length > 0 || (showCharacters && chapter.characters.length > 0)) ? (
-          <View className="mt-1 flex-row flex-wrap items-center gap-x-sm gap-y-xs">
-            {/* Tags */}
-            {chapter.tags.slice(0, 3).map((tag) => (
+        {/* Metadata Pills Row */}
+        {chapter.tags.length > 0 || visibleCharacters.length > 0 ? (
+          <View className="mt-1 flex-row flex-wrap items-center gap-xs">
+            {chapter.tags.slice(0, 2).map((tag) => (
               <View
                 key={tag}
-                className="rounded-full border border-border/70 bg-card/60 px-2 py-0.5"
+                className="rounded-md border border-border/80 bg-elevated/50 px-2 py-0.5"
               >
                 <Text className="text-overline font-inter-medium text-muted">{tag}</Text>
               </View>
             ))}
 
-            {/* Character badges */}
-            {showCharacters &&
-              chapter.characters.map((character) => (
-                <View
-                  key={character.id}
-                  className="flex-row items-center gap-1 rounded-full bg-primary-soft/60 pl-1 pr-2 py-0.5"
+            {visibleCharacters.map((character) => (
+              <View
+                key={character.id}
+                className="flex-row items-center gap-1 rounded-full border border-primary/20 bg-primary-soft/50 pl-1 pr-2 py-0.5"
+              >
+                <Avatar uri={character.image} name={character.name} size={15} />
+                <Text className="text-overline font-inter-medium text-primary">
+                  {character.name}
+                </Text>
+              </View>
+            ))}
+
+            {extraCharactersCount > 0 ? (
+              <View className="rounded-full border border-border/80 bg-elevated px-1.5 py-0.5">
+                <Text
+                  style={{ fontVariant: ['tabular-nums'] }}
+                  className="text-overline font-inter-semibold text-muted"
                 >
-                  <Avatar uri={character.image} name={character.name} size={16} />
-                  <Text className="text-overline font-inter-medium text-primary">
-                    {character.name}
-                  </Text>
-                </View>
-              ))}
+                  +{extraCharactersCount}
+                </Text>
+              </View>
+            ) : null}
           </View>
         ) : null}
       </View>
 
-      {/* Linear Trailing Actions */}
-      <View className="flex-row items-center gap-xs pl-xs">
+      {/* Tactile Trailing Actions */}
+      <View className="flex-row items-center gap-sm">
         {bookmarkButton}
-        <ChevronRight
-          size={iconTokens.size.inline}
-          strokeWidth={iconTokens.stroke}
-          color={colors.muted}
-        />
+        <ChevronRight size={16} strokeWidth={iconTokens.stroke} color={colors.muted} />
       </View>
     </Pressable>
   );

@@ -56,6 +56,21 @@ export class ReaderError extends Error {
 }
 
 /**
+ * The reader site answered, but its page no longer has the shape the parser
+ * expects (usually after the site redeploys). Retrying will not help.
+ */
+export class ReaderFormatError extends ReaderError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReaderFormatError';
+  }
+}
+
+export function isReaderFormatError(error: unknown): error is ReaderFormatError {
+  return error instanceof ReaderFormatError || (error instanceof Error && error.name === 'ReaderFormatError');
+}
+
+/**
  * Builds the canonical web reader URL for a series chapter.
  */
 export function buildReaderChapterUrl(slug: string, chapter: number | string): string {
@@ -93,6 +108,95 @@ function normalizeChapterRef(
   return { primary, all: list };
 }
 
+const PAGES_KEY = '"pages":[';
+
+/** Returns the `{...}` object that encloses `index`, or null. */
+function enclosingObject(text: string, index: number): string | null {
+  let depth = 0;
+  let startIdx = -1;
+  for (let i = index; i >= 0; i--) {
+    if (text[i] === '}') {
+      depth++;
+    } else if (text[i] === '{') {
+      if (depth === 0) {
+        startIdx = i;
+        break;
+      }
+      depth--;
+    }
+  }
+  if (startIdx === -1) return null;
+
+  let d = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = startIdx; i < text.length; i++) {
+    const c = text[i];
+    if (esc) {
+      esc = false;
+      continue;
+    }
+    if (c === '\\') {
+      esc = true;
+      continue;
+    }
+    if (c === '"') {
+      inStr = !inStr;
+      continue;
+    }
+    if (!inStr) {
+      if (c === '{') {
+        d++;
+      } else if (c === '}') {
+        d--;
+        if (d === 0) return text.slice(startIdx, i + 1);
+      }
+    }
+  }
+  return null;
+}
+
+function looksLikeChapter(value: Record<string, unknown>): boolean {
+  const pages = value.pages;
+  if (!Array.isArray(pages) || pages.length === 0) return false;
+  return pages.some(
+    (page) =>
+      page !== null &&
+      typeof page === 'object' &&
+      typeof (page as { url?: unknown }).url === 'string' &&
+      (page as { url: string }).url.length > 0,
+  );
+}
+
+/**
+ * Finds the chapter object in the decoded page payload. Other objects can
+ * also carry a "pages" array (pagination, navigation), so every occurrence
+ * is tried until one holds real page images.
+ */
+function findChapterObject(text: string): Record<string, unknown> {
+  let index = text.indexOf(PAGES_KEY);
+  if (index === -1) {
+    throw new ReaderFormatError('Chapter pages payload not found in page content');
+  }
+  let sawPagesKey = false;
+  while (index !== -1) {
+    sawPagesKey = true;
+    const candidate = enclosingObject(text, index);
+    if (candidate) {
+      try {
+        const parsed = JSON.parse(candidate) as Record<string, unknown>;
+        if (looksLikeChapter(parsed)) return parsed;
+      } catch {
+        // Not valid JSON on its own; try the next occurrence.
+      }
+    }
+    index = text.indexOf(PAGES_KEY, index + PAGES_KEY.length);
+  }
+  throw new ReaderFormatError(
+    sawPagesKey ? 'No pages found for this chapter' : 'Chapter pages payload not found',
+  );
+}
+
 /**
  * Parses chapter page HTML (SSR/RSC payload) from pornhwareader.com
  * to extract chapter metadata and full-resolution page images.
@@ -118,81 +222,8 @@ export function parseReaderHtml(html: string): ReaderChapterDetail {
   }
 
   const searchTarget = combined.length > 0 ? combined : html;
-  const pagesIdx = searchTarget.indexOf('"pages":[');
-
-  if (pagesIdx === -1) {
-    throw new ReaderError('Chapter pages payload not found in page content');
-  }
-
-  // Walk backwards from "pages":[" to locate the opening brace of the enclosing object
-  let depth = 0;
-  let startIdx = -1;
-  for (let i = pagesIdx; i >= 0; i--) {
-    if (searchTarget[i] === '}') {
-      depth++;
-    } else if (searchTarget[i] === '{') {
-      if (depth === 0) {
-        startIdx = i;
-        break;
-      }
-      depth--;
-    }
-  }
-
-  if (startIdx === -1) {
-    throw new ReaderError('Failed to locate chapter metadata object');
-  }
-
-  // Walk forward to find the matching closing brace
-  let d = 0;
-  let inStr = false;
-  let esc = false;
-  let endIdx = -1;
-
-  for (let i = startIdx; i < searchTarget.length; i++) {
-    const c = searchTarget[i];
-    if (esc) {
-      esc = false;
-      continue;
-    }
-    if (c === '\\') {
-      esc = true;
-      continue;
-    }
-    if (c === '"') {
-      inStr = !inStr;
-      continue;
-    }
-    if (!inStr) {
-      if (c === '{') {
-        d++;
-      } else if (c === '}') {
-        d--;
-        if (d === 0) {
-          endIdx = i + 1;
-          break;
-        }
-      }
-    }
-  }
-
-  if (endIdx === -1) {
-    throw new ReaderError('Malformed chapter JSON payload');
-  }
-
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(searchTarget.slice(startIdx, endIdx));
-  } catch (err) {
-    throw new ReaderError(
-      `Failed to parse chapter JSON: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  }
-
-  const rawPages = Array.isArray(parsed.pages) ? parsed.pages : [];
-  if (rawPages.length === 0) {
-    throw new ReaderError('No pages found for this chapter');
-  }
+  const parsed = findChapterObject(searchTarget);
+  const rawPages = parsed.pages as unknown[];
 
   const pages: ReaderChapterPage[] = rawPages.map((p, idx) => {
     const item = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
@@ -212,7 +243,7 @@ export function parseReaderHtml(html: string): ReaderChapterDetail {
           }
         : undefined,
     };
-  });
+  }).filter((page) => page.url.length > 0);
 
   const rawSeries = (parsed.series && typeof parsed.series === 'object'
     ? parsed.series

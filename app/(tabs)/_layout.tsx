@@ -105,3 +105,5 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
+
+export { RouteErrorBoundary as ErrorBoundary } from '@/ui/components/feedback/RouteErrorBoundary';

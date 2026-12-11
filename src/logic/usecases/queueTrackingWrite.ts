@@ -70,6 +70,24 @@ export function enqueueTrackingStatus(
   enqueueWrite({ kind: 'tracking.upsert', identifier, body });
 }
 
+/**
+ * Sends a full tracking body built by `buildProgressUpdate`, patching cached
+ * library pages first so the new progress shows right away.
+ */
+export function enqueueTrackingProgress(identifier: string, body: TrackingUpsertDTO): void {
+  patchTrackingCaches(identifier, (entry) => ({
+    ...entry,
+    status: body.status,
+    currentChapter: body.currentChapter ?? entry.currentChapter,
+  }));
+  queryClient.setQueryData<TrackingEntry | null>(['tracking', 'entry', identifier], (entry) =>
+    entry
+      ? { ...entry, status: body.status, currentChapter: body.currentChapter ?? entry.currentChapter }
+      : entry,
+  );
+  enqueueWrite({ kind: 'tracking.upsert', identifier, body });
+}
+
 export function enqueueTrackingDelete(identifier: string): void {
   const queries = queryClient.getQueryCache().findAll({ queryKey: ['tracking'] });
   for (const query of queries) {

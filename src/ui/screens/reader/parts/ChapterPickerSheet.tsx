@@ -1,0 +1,105 @@
+import { useMemo } from 'react';
+import { FlatList, Pressable, Text, View } from 'react-native';
+
+import { useChapters } from '@/logic/hooks/useChapters';
+import { useDownloadsStore, downloadId } from '@/logic/downloads/store';
+import { useRootStore } from '@/logic/store';
+import { findHistory } from '@/logic/reading/history';
+import { Spinner } from '@/ui/components/feedback/Spinner';
+import { Sheet } from '@/ui/components/primitives/Sheet';
+import { Check, Download } from '@/ui/icons';
+import { useThemeColors } from '@/ui/theme/ThemeProvider';
+
+interface ChapterPickerSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  slug: string;
+  pornhwaId: number;
+  currentChapter: number | null;
+  onSelect: (chapter: number) => void;
+}
+
+/** Jump straight to another chapter without leaving the reader. */
+export function ChapterPickerSheet({
+  visible,
+  onClose,
+  slug,
+  pornhwaId,
+  currentChapter,
+  onSelect,
+}: ChapterPickerSheetProps) {
+  const colors = useThemeColors();
+  const { chapters, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } = useChapters(
+    visible ? slug : '',
+    pornhwaId,
+  );
+  const history = useRootStore((state) => state.readingHistory);
+  const downloads = useDownloadsStore((state) => state.items);
+
+  const numbers = useMemo(() => {
+    const seen = new Set<number>();
+    const out: { number: number; description: string | null }[] = [];
+    for (const chapter of chapters) {
+      if (seen.has(chapter.chapterStart)) continue;
+      seen.add(chapter.chapterStart);
+      out.push({ number: chapter.chapterStart, description: chapter.description ?? null });
+    }
+    return out.sort((a, b) => a.number - b.number);
+  }, [chapters]);
+
+  return (
+    <Sheet visible={visible} onClose={onClose} accessibilityLabel="Choose a chapter">
+      <View className="px-lg pb-sm">
+        <Text className="text-h3 font-inter-bold text-foreground">Chapters</Text>
+      </View>
+      {isPending ? (
+        <View className="items-center py-xl">
+          <Spinner />
+        </View>
+      ) : numbers.length === 0 ? (
+        <Text className="px-lg py-xl text-center text-body text-muted">
+          No chapter list for this series yet.
+        </Text>
+      ) : (
+        <FlatList
+          data={numbers}
+          keyExtractor={(item) => String(item.number)}
+          style={{ maxHeight: 460 }}
+          initialScrollIndex={Math.max(
+            0,
+            numbers.findIndex((item) => item.number === currentChapter) - 3,
+          )}
+          getItemLayout={(_data, index) => ({ length: 56, offset: 56 * index, index })}
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+          }}
+          renderItem={({ item }) => {
+            const active = item.number === currentChapter;
+            const read = findHistory(history, slug, item.number);
+            const downloaded = Boolean(downloads[downloadId(slug, item.number)]);
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Chapter ${item.number}${active ? ', current' : ''}${read?.finished ? ', read' : ''}`}
+                onPress={() => onSelect(item.number)}
+                style={{ height: 56 }}
+                className={`flex-row items-center gap-md px-lg active:bg-elevated ${active ? 'bg-primary-soft' : ''}`}
+              >
+                <Text
+                  className={`w-16 text-body font-inter-semibold ${active ? 'text-primary' : read?.finished ? 'text-muted' : 'text-foreground'}`}
+                >
+                  Ch. {item.number}
+                </Text>
+                <Text className="flex-1 text-caption text-muted" numberOfLines={1}>
+                  {item.description ?? ''}
+                </Text>
+                {downloaded ? <Download size={14} color={colors.muted} /> : null}
+                {read?.finished ? <Check size={16} color={colors.success} /> : null}
+              </Pressable>
+            );
+          }}
+        />
+      )}
+    </Sheet>
+  );
+}

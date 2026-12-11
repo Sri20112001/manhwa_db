@@ -11,6 +11,7 @@ import {
   setCacheEntry,
 } from './cache';
 import { ApiError, AuthError, NetworkError, RateLimitError } from './errors';
+import { isServerDownStatus, reportApiFailure, reportApiSuccess } from './health';
 import { backoffReads, backoffWrites, parseRetryAfter, throttleRequest } from './throttle';
 
 export const http = axios.create({
@@ -72,6 +73,7 @@ http.interceptors.request.use(async (config) => {
 
 http.interceptors.response.use(
   (response) => {
+    reportApiSuccess();
     const requestKey = configKeys.get(response.config);
     const cacheControl = response.headers['cache-control'];
 
@@ -102,6 +104,11 @@ http.interceptors.response.use(
       const status = axiosError.response?.status;
       const requestId = axiosError.response?.data?.requestId;
       const serverMessage = axiosError.response?.data?.error;
+
+      if (!axios.isCancel(error)) {
+        if (!axiosError.response || isServerDownStatus(status)) reportApiFailure();
+        else reportApiSuccess();
+      }
 
       if (status === 429) {
         const retryAfter = parseRetryAfter(axiosError.response?.headers);

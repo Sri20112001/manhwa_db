@@ -11,15 +11,19 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { hydrateCache } from '@/api/cache';
 import { setAuthFailureHandler } from '@/api/client';
 import { queryClient } from '@/logic/query/client';
+import { startConnectivityMonitoring } from '@/logic/query/connectivity';
 import { hydrateQueue } from '@/logic/query/mutations.queue';
 import { persistOptions } from '@/logic/query/persistence';
 import { useRootStore } from '@/logic/store';
 import { disconnectAccount, refreshSession } from '@/logic/usecases/connectAccount';
 import { loadApiKey } from '@/shared/lib/secure';
+import { ConnectivityBanner } from '@/ui/components/feedback/ConnectivityBanner';
 import { ToastHost } from '@/ui/components/feedback/Toast';
 import { ThemeProvider, useThemeMode } from '@/ui/theme/ThemeProvider';
 
 import '../global.css';
+
+export { RouteErrorBoundary as ErrorBoundary } from '@/ui/components/feedback/RouteErrorBoundary';
 
 if (Platform.OS !== 'web') {
   SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -43,6 +47,7 @@ function RootNavigation() {
   }, [router]);
 
   useEffect(() => {
+    startConnectivityMonitoring();
     void Promise.all([
       hydrateQueue().catch(() => {}),
       hydrateCache().catch(() => {}),
@@ -108,6 +113,8 @@ function RootNavigation() {
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="stats" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
+        <Stack.Screen name="history" options={{ headerShown: false }} />
+        <Stack.Screen name="downloads" options={{ headerShown: false }} />
         <Stack.Screen name="review/[identifier]" options={{ headerShown: false }} />
         <Stack.Screen
           name="filters"
@@ -120,6 +127,7 @@ function RootNavigation() {
         <Stack.Screen name="u/[uid]" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ title: 'Oops!' }} />
       </Stack>
+      <ConnectivityBanner hidden={segments[0] === 'read' || segments[0] === '(auth)'} />
       <ToastHost />
       </View>
     </View>

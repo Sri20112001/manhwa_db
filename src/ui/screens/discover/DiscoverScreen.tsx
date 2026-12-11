@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -17,9 +17,12 @@ import {
 import { useBrowseCharacters } from '@/logic/hooks/useBrowseCharacters';
 import { useDiscover } from '@/logic/hooks/useDiscover';
 import { useRandomSeries } from '@/logic/hooks/useRandomSeries';
+import { latestPerSeries } from '@/logic/reading/history';
+import { useRootStore } from '@/logic/store';
 import { LogoMark } from '@/ui/components/brand/LogoMark';
 import { CharacterGrid } from '@/ui/components/cover/CharacterGrid';
 import { CoverCard } from '@/ui/components/cover/CoverCard';
+import { ContinueReadingCard } from '@/ui/components/domain/ContinueReadingCard';
 import { StatTile } from '@/ui/components/domain/StatTile';
 import { EmptyState } from '@/ui/components/feedback/EmptyState';
 import { ErrorState } from '@/ui/components/feedback/ErrorState';
@@ -38,6 +41,8 @@ const GENRES = ['All', 'Action', 'Harem', 'Romance', 'Fantasy', 'Drama', 'Colleg
 
 export function DiscoverScreen() {
   const router = useRouter();
+  const readingHistory = useRootStore((state) => state.readingHistory);
+  const continueReading = useMemo(() => latestPerSeries(readingHistory, 12), [readingHistory]);
   const colors = useThemeColors();
   const {
     sections,
@@ -187,6 +192,21 @@ export function DiscoverScreen() {
               />
             ))}
           </ScrollView>
+
+          {continueReading.length > 0 ? (
+            <View className="mt-xl">
+              <SectionHeader
+                title="Continue reading"
+                onPress={() => router.push('/history')}
+                accessibilityLabel="View reading history"
+              />
+              <ScrollRow>
+                {continueReading.map((entry) => (
+                  <ContinueReadingCard key={entry.slug} entry={entry} />
+                ))}
+              </ScrollRow>
+            </View>
+          ) : null}
 
           {isError && sections.every((s) => s.data.length === 0) ? (
             <View className="px-lg py-xl">

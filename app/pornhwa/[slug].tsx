@@ -5,3 +5,5 @@ export default function SeriesDetailRoute() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   return <SeriesDetailScreen slug={slug ?? ''} />;
 }
+
+export { RouteErrorBoundary as ErrorBoundary } from '@/ui/components/feedback/RouteErrorBoundary';

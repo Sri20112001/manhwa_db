@@ -7,6 +7,7 @@ import { useBookmarks, useChapterBookmark } from '@/logic/hooks/useBookmarks';
 import { useChapters } from '@/logic/hooks/useChapters';
 import { useFavorite, useTrackingMutations } from '@/logic/hooks/useTrackingMutations';
 import { useSeries } from '@/logic/hooks/useSeries';
+import { resumeTarget } from '@/logic/reading/history';
 import { useRootStore } from '@/logic/store';
 import { useSafeBack } from '@/shared/lib/navigation';
 import type { Chapter } from '@/shared/types/models';
@@ -120,6 +121,8 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
   const { goBack } = useSafeBack(slug ? `/pornhwa/${slug}` : '/(tabs)');
   const pushToast = useRootStore((state) => state.pushToast);
   const lastChapter = useRootStore((state) => state.lastChapter[slug]);
+  const readingHistory = useRootStore((state) => state.readingHistory);
+  const resume = resumeTarget(readingHistory, slug);
   const [segment, setSegment] = useState<'chapters' | 'scenes'>('chapters');
 
   const { series } = useSeries(slug);
@@ -146,7 +149,16 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
     }
   };
 
-  const continueChapter = lastChapter ?? chapters[0]?.chapterStart ?? 1;
+  const continueChapter = resume?.chapter ?? lastChapter ?? chapters[0]?.chapterStart ?? 1;
+  const continueLabel = resume
+    ? resume.kind === 'next'
+      ? `Next: Ch. ${continueChapter}`
+      : resume.kind === 'reread'
+        ? `Re-read Ch. ${continueChapter}`
+        : `Continue Ch. ${continueChapter}`
+    : lastChapter
+      ? `Continue Ch. ${continueChapter}`
+      : `Start Ch. ${continueChapter}`;
 
   return (
     <Screen edges={['top']}>
@@ -253,13 +265,13 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
         <View className="absolute bottom-6 right-6">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Continue reading Chapter ${continueChapter}`}
+            accessibilityLabel={continueLabel}
             onPress={() => router.push(`/read/${slug}/${continueChapter}`)}
             className="flex-row items-center gap-sm rounded-full bg-primary px-lg py-md shadow-lg active:opacity-80"
           >
             <Play size={18} color={colors.onPrimary} fill={colors.onPrimary} />
             <Text className="text-body font-inter-semibold text-on-primary">
-              Read Ch. {continueChapter}
+              {continueLabel}
             </Text>
           </Pressable>
         </View>

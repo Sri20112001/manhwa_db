@@ -4,6 +4,8 @@ import Constants from 'expo-constants';
 import {
   ArrowLeft,
   Check,
+  ChevronRight,
+  Download,
   ExternalLink,
   HardDrive,
   KeyRound,
@@ -12,6 +14,8 @@ import {
 } from '@/ui/icons';
 
 import { cacheEntryCount, clearCache } from '@/api/cache';
+import { downloadsSupported, useDownloadsStore } from '@/logic/downloads';
+import { formatBytes } from '@/shared/lib/format';
 import { disconnectAccount } from '@/logic/usecases/connectAccount';
 import { useRootStore } from '@/logic/store';
 import { useSafeBack } from '@/shared/lib/navigation';
@@ -36,6 +40,10 @@ export function SettingsScreen() {
   const setThemeMode = useRootStore((state) => state.setThemeMode);
   const setTextSize = useRootStore((state) => state.setTextSize);
   const setAccentColor = useRootStore((state) => state.setAccentColor);
+
+  const downloads = useDownloadsStore((state) => state.items);
+  const downloadCount = Object.keys(downloads).length;
+  const downloadBytes = Object.values(downloads).reduce((sum, item) => sum + item.bytes, 0);
 
   const [cacheCount, setCacheCount] = useState(() => cacheEntryCount());
   const [cacheCleared, setCacheCleared] = useState(false);
@@ -234,6 +242,28 @@ export function SettingsScreen() {
             />
           </View>
         </View>
+
+        {downloadsSupported ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Downloaded chapters, ${downloadCount} saved`}
+            onPress={() => router.push('/downloads')}
+            className="-mt-md flex-row items-center justify-between rounded-md border border-border bg-card p-md active:bg-elevated"
+          >
+            <View className="flex-row items-center gap-md">
+              <Download size={20} color={colors.primary} />
+              <View>
+                <Text className="text-body font-inter-semibold text-foreground">Downloaded Chapters</Text>
+                <Text className="text-caption text-muted">
+                  {downloadCount === 0
+                    ? 'Nothing saved for offline reading'
+                    : `${downloadCount} ${downloadCount === 1 ? 'chapter' : 'chapters'} · ${formatBytes(downloadBytes)}`}
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
 
         {/* About Section */}
         <View className="gap-sm">

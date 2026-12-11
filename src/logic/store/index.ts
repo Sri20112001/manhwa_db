@@ -12,6 +12,7 @@ import { createLibraryUiSlice, type LibraryUiSlice } from './libraryUi.slice';
 import { createListEditorSlice, type ListEditorSlice } from './listEditor.slice';
 import { createNotificationsSlice, type NotificationsSlice } from './notifications.slice';
 import { createReaderPrefsSlice, type ReaderPrefsSlice } from './readerPrefs.slice';
+import { createReadingHistorySlice, type ReadingHistorySlice } from './readingHistory.slice';
 import { createReviewEditorSlice, type ReviewEditorSlice } from './reviewEditor.slice';
 import { createSearchSlice, type SearchSlice } from './search.slice';
 import { createSettingsSlice, type SettingsSlice } from './settings.slice';
@@ -26,6 +27,7 @@ export type RootState = AuthSlice &
   ListEditorSlice &
   ReviewEditorSlice &
   ReaderPrefsSlice &
+  ReadingHistorySlice &
   NotificationsSlice &
   ToastSlice;
 
@@ -41,6 +43,7 @@ export const useRootStore = create<RootState>()(
       ...createListEditorSlice(...args),
       ...createReviewEditorSlice(...args),
       ...createReaderPrefsSlice(...args),
+      ...createReadingHistorySlice(...args),
       ...createNotificationsSlice(...args),
       ...createToastSlice(...args),
     }),
@@ -67,6 +70,8 @@ export const useRootStore = create<RootState>()(
         listDraft: state.listDraft,
         readerView: state.readerView,
         lastChapter: state.lastChapter,
+        readerSettings: state.readerSettings,
+        readingHistory: state.readingHistory,
         readNotificationIds: state.readNotificationIds,
         notificationsLastSeenAt: state.notificationsLastSeenAt,
       }),
