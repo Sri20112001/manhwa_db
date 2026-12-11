@@ -26,7 +26,7 @@ export function GlassHeader({
     <View
       className={cn(
         'border-b border-border',
-        !transparent && 'bg-black/60',
+        !transparent && 'bg-background/95',
         className,
       )}
       style={edge ? { paddingTop: insets.top } : undefined}
@@ -35,7 +35,7 @@ export function GlassHeader({
         {left ? <View className="flex-row items-center">{left}</View> : null}
         {title ? (
           <Text
-            className={cn('flex-1 text-h2 font-inter-bold text-foreground', !left && 'pl-0')}
+            className={cn('flex-1 text-h2 font-inter-bold text-foreground', Boolean(left) && 'pl-xs')}
             numberOfLines={1}
           >
             {title}

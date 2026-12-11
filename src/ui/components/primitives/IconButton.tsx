@@ -69,8 +69,8 @@ export function IconButton({
         />
       )}
       {badge != null && (
-        <View className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] items-center justify-center rounded-full bg-primary px-1">
-          <Text className="text-[10px] font-inter-bold text-on-primary">
+        <View className="absolute right-0.5 top-0.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-background bg-primary px-1">
+          <Text className="text-micro font-inter-bold text-on-primary">
             {typeof badge === 'number' && badge > 99 ? '99+' : badge}
           </Text>
         </View>

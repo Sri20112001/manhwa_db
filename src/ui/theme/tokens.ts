@@ -70,15 +70,34 @@ export const lightColors: ColorTokens = {
   ring: '#9B3E64',
 };
 
-export const statusTokens: StatusTokens = {
-  ongoing: { bg: 'rgba(155,62,100,0.14)', text: '#9B3E64' },
-  completed: { bg: '#DCFCE7', text: '#15803D' },
-  hiatus: { bg: '#FEF3C7', text: '#B45309' },
+/**
+ * Publication-status colours. Backgrounds are translucent tints so the chips sit
+ * naturally on any surface; dark modes use lighter text for legible contrast.
+ */
+export const statusTokensByMode: Record<'dark' | 'amoled' | 'light', StatusTokens> = {
+  dark: {
+    ongoing: { bg: 'rgba(229,138,174,0.16)', text: '#E58AAE' },
+    completed: { bg: 'rgba(52,211,153,0.14)', text: '#34D399' },
+    hiatus: { bg: 'rgba(251,191,36,0.14)', text: '#FBBF24' },
+  },
+  amoled: {
+    ongoing: { bg: 'rgba(229,138,174,0.16)', text: '#E58AAE' },
+    completed: { bg: 'rgba(52,211,153,0.14)', text: '#34D399' },
+    hiatus: { bg: 'rgba(251,191,36,0.14)', text: '#FBBF24' },
+  },
+  light: {
+    ongoing: { bg: 'rgba(155,62,100,0.10)', text: '#9B3E64' },
+    completed: { bg: 'rgba(21,128,61,0.10)', text: '#15803D' },
+    hiatus: { bg: 'rgba(180,83,9,0.10)', text: '#B45309' },
+  },
 };
+
+/** Default (dark) status palette, kept for callers that are not mode-aware. */
+export const statusTokens: StatusTokens = statusTokensByMode.dark;
 
 export const radius = { sm: 6, md: 12, lg: 16, xl: 24, pill: 999 } as const;
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, '2xl': 32 } as const;
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, '2xl': 32, '3xl': 48 } as const;
 
 export const type = {
   display: { size: 28, weight: '700', lineHeight: 36 },
@@ -86,8 +105,10 @@ export const type = {
   h2: { size: 20, weight: '700', lineHeight: 28 },
   h3: { size: 16, weight: '600', lineHeight: 24 },
   body: { size: 16, weight: '400', lineHeight: 24 },
+  callout: { size: 14, weight: '400', lineHeight: 20 },
   caption: { size: 13, weight: '400', lineHeight: 18 },
   overline: { size: 12, weight: '600', lineHeight: 16, letterSpacing: 0.6 },
+  micro: { size: 11, weight: '500', lineHeight: 14, letterSpacing: 0.2 },
 } as const;
 
 export const cover = { aspectRatio: 2 / 3, radius: 12, gap: 12 } as const;
@@ -98,6 +119,9 @@ export const icons = { stroke: 1.75, size: { nav: 26, action: 22, inline: 18 } }
 export const iconTokens = icons;
 
 export const glass = { background: 'rgba(0,0,0,0.6)' } as const;
+
+/** Scrim used behind text that sits directly on cover art, in every theme. */
+export const scrim = { strong: 'rgba(0,0,0,0.72)', soft: 'rgba(0,0,0,0.5)', text: '#FFFFFF' } as const;
 
 export const ACCENT_PALETTES: Record<
   AccentColor,

@@ -1,8 +1,9 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { IconButton } from '@/ui/components/primitives/IconButton';
+import { useThemeColors } from '@/ui/theme/ThemeProvider';
 
 interface SectionHeaderProps {
   title: string;
@@ -29,24 +30,30 @@ export function SectionHeader({
   onPressIcon,
   iconLabel,
 }: SectionHeaderProps) {
+  const colors = useThemeColors();
   const handleMore = onPress ?? onPressMore;
   const label = accessibilityLabel ?? moreLabel ?? `View all ${title}`;
   const rightContent = right ?? trailing;
 
   return (
-    <View className="flex-row items-center justify-between px-lg py-md">
-      <Text className="text-h2 font-inter-bold text-foreground">{title}</Text>
+    <View className="flex-row items-center justify-between gap-md px-lg pb-md pt-sm">
+      <Text className="flex-1 text-h2 font-inter-bold text-foreground" numberOfLines={1}>
+        {title}
+      </Text>
       <View className="flex-row items-center gap-xs">
         {rightContent}
         {Icon ? <IconButton icon={Icon} accessibilityLabel={iconLabel ?? title} onPress={onPressIcon} /> : null}
         {handleMore ? (
-          <IconButton
-            icon={ChevronRight}
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel={label}
             onPress={handleMore}
-            variant="surface"
-            size={20}
-          />
+            hitSlop={10}
+            className="flex-row items-center gap-0.5 rounded-pill py-xs pl-sm active:opacity-60"
+          >
+            <Text className="text-callout font-inter-semibold text-primary">See all</Text>
+            <ChevronRight size={16} strokeWidth={2} color={colors.primary} />
+          </Pressable>
         ) : null}
       </View>
     </View>

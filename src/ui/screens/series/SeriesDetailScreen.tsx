@@ -39,6 +39,8 @@ import { StatusChip } from '@/ui/components/domain/StatusChip';
 import { Tabs } from '@/ui/components/primitives/Tabs';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 import type { TrackingStatus } from '@/shared/constants/status';
+import { BookOpen as EmptyBookOpen, MessageSquare as EmptyMessageSquare, Sparkles as EmptySparkles, Users as EmptyUsers } from '@/ui/icons';
+import { GradientFade } from '@/ui/components/layout/GradientFade';
 
 interface SeriesDetailScreenProps {
   slug: string;
@@ -170,7 +172,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
             blurRadius={18}
             style={{ width: '100%', height: '100%', opacity: 0.35 }}
           />
-          <View className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
+          <GradientFade />
 
           {/* Sharp Cover Thumb + Info */}
           <View className="absolute bottom-md left-lg right-lg flex-row items-end gap-md">
@@ -252,7 +254,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
         {/* Status Selection Sheet */}
         {showStatusMenu ? (
           <View className="mx-lg my-md rounded-md border border-border bg-card p-md">
-            <Text className="mb-sm text-caption font-inter-semibold text-muted">TRACKING STATUS</Text>
+            <Text className="text-overline font-inter-semibold mb-sm text-muted">TRACKING STATUS</Text>
             <View className="flex-row flex-wrap gap-sm">
               {TRACKING_OPTIONS.map((opt) => (
                 <Chip
@@ -267,7 +269,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
         ) : null}
 
         {/* Tabs Bar */}
-        <View className="mt-md border-b border-border px-lg">
+        <View className="mt-md">
           <Tabs
             items={DETAIL_TABS.map((t) => ({ value: t.id, label: t.label }))}
             value={activeTab}
@@ -315,7 +317,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
                         <Text className="text-body font-inter-medium text-foreground">
                           {c.canonicalName}
                         </Text>
-                        <Text className="text-[11px] text-muted">{c.role}</Text>
+                        <Text className="text-micro text-muted">{c.role}</Text>
                       </View>
                     ))}
                   </View>
@@ -369,7 +371,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
                   description="Failed to retrieve character profiles."
                 />
               ) : charactersQuery.items.length === 0 ? (
-                <EmptyState title="No characters" description="No character profiles documented for this series." />
+                <EmptyState icon={EmptyUsers} title="No characters" description="No character profiles documented for this series." />
               ) : (
                 charactersQuery.items.map((char) => (
                   <Pressable
@@ -395,7 +397,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
           {activeTab === 'chapters' && (
             <View>
               {chaptersQuery.chapters.length === 0 && !chaptersQuery.isPending ? (
-                <EmptyState title="No chapters" description="No chapters found for this series." />
+                <EmptyState icon={EmptyBookOpen} title="No chapters" description="No chapters found for this series." />
               ) : (
                 <>
                   <View className="mb-md flex-row items-center justify-between">
@@ -438,7 +440,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
                 fullWidth
               />
               {reviewsQuery.items.length === 0 && !reviewsQuery.isPending ? (
-                <EmptyState title="No reviews yet" description="Be the first to review this series." />
+                <EmptyState icon={EmptyMessageSquare} title="No reviews yet" description="Be the first to review this series." />
               ) : (
                 reviewsQuery.items.map((rev) => (
                   <View
@@ -453,7 +455,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
                     </View>
                     <Text className="text-body text-muted">{rev.reviewText}</Text>
                     {rev.createdAt ? (
-                      <Text className="text-[11px] text-muted">
+                      <Text className="text-micro text-muted">
                         {new Date(rev.createdAt).toLocaleDateString()}
                       </Text>
                     ) : null}
@@ -466,7 +468,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
           {activeTab === 'similar' && (
             <View className="flex-row flex-wrap gap-md justify-between">
               {similarQuery.items.length === 0 && !similarQuery.isPending ? (
-                <EmptyState title="No similar series" description="Could not find similar recommendations." />
+                <EmptyState icon={EmptySparkles} title="No similar series" description="Could not find similar recommendations." />
               ) : (
                 similarQuery.items.map((sim) => (
                   <View key={sim.id} className="w-[48%] sm:w-[31%] md:w-[23%] mb-md">

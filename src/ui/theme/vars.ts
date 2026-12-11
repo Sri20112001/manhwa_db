@@ -2,13 +2,13 @@ import { vars } from 'nativewind';
 
 import type { AccentColor, ThemeMode } from '@/shared/types/filters';
 
-import { getColorsWithAccent, hexToChannels, statusTokens } from './tokens';
+import { getColorsWithAccent, hexToChannels, statusTokensByMode } from './tokens';
 
 type Vars = Record<string, string>;
 
 export function buildThemeVars(mode: ThemeMode, accent: AccentColor = 'rose'): Vars {
   const colors = getColorsWithAccent(mode, accent);
-  const ongoing = statusTokens.ongoing;
+  const status = statusTokensByMode[mode] ?? statusTokensByMode.dark;
   return vars({
     '--background': hexToChannels(colors.background),
     '--surface': hexToChannels(colors.surface),
@@ -26,12 +26,12 @@ export function buildThemeVars(mode: ThemeMode, accent: AccentColor = 'rose'): V
     '--warning': hexToChannels(colors.warning),
     '--info': hexToChannels(colors.info),
     '--ring': hexToChannels(colors.ring),
-    '--status-ongoing-bg': ongoing.bg,
-    '--status-ongoing-text': hexToChannels(ongoing.text),
-    '--status-completed-bg': hexToChannels(statusTokens.completed.bg),
-    '--status-completed-text': hexToChannels(statusTokens.completed.text),
-    '--status-hiatus-bg': hexToChannels(statusTokens.hiatus.bg),
-    '--status-hiatus-text': hexToChannels(statusTokens.hiatus.text),
+    '--status-ongoing-bg': status.ongoing.bg,
+    '--status-ongoing-text': hexToChannels(status.ongoing.text),
+    '--status-completed-bg': status.completed.bg,
+    '--status-completed-text': hexToChannels(status.completed.text),
+    '--status-hiatus-bg': status.hiatus.bg,
+    '--status-hiatus-text': hexToChannels(status.hiatus.text),
   });
 }
 

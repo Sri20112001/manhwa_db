@@ -47,9 +47,9 @@ export function GalleryCard({ panel, onPress }: GalleryCardProps) {
           color={panel.user_has_liked ? colors.primary : colors.foreground}
           fill={panel.user_has_liked ? colors.primary : 'transparent'}
         />
-        <Text className="font-inter-semibold text-[11px] text-foreground">{panel.total_likes}</Text>
+        <Text className="font-inter-semibold text-micro text-foreground">{panel.total_likes}</Text>
         {panel.pornhwa_title ? (
-          <Text className="ml-auto flex-1 text-right text-[11px] text-muted" numberOfLines={1}>
+          <Text className="ml-auto flex-1 text-right text-micro text-muted" numberOfLines={1}>
             {panel.pornhwa_title}
           </Text>
         ) : null}

@@ -34,14 +34,14 @@ export function Chip({
       onPress={onPress}
       disabled={!onPress}
       className={cn(
-        'flex-row items-center gap-xs rounded-pill border px-md py-sm',
+        'flex-row items-center gap-xs rounded-pill border px-md py-sm active:opacity-70',
         active
           ? 'border-primary bg-primary'
           : tone === 'soft'
             ? 'border-transparent bg-primary-soft'
             : tone === 'primary'
               ? 'border-primary/40 bg-primary/10'
-              : 'border-border bg-transparent',
+              : 'border-border bg-card',
         className,
       )}
     >
@@ -60,12 +60,12 @@ export function Chip({
       ) : null}
       <Text
         className={cn(
-          'text-caption font-inter-medium',
+          'text-caption',
           active
-            ? 'text-on-primary'
+            ? 'font-inter-semibold text-on-primary'
             : tone === 'soft' || tone === 'primary'
-              ? 'text-primary'
-              : 'text-muted',
+              ? 'font-inter-medium text-primary'
+              : 'font-inter-medium text-foreground/80',
         )}
       >
         {label}

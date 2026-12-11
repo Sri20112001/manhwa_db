@@ -32,6 +32,7 @@ import { Chip } from '@/ui/components/primitives/Chip';
 import { IconButton } from '@/ui/components/primitives/IconButton';
 import { Segmented } from '@/ui/components/primitives/Segmented';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { Users as EmptyUsers } from '@/ui/icons';
 
 const GENRES = ['All', 'Action', 'Harem', 'Romance', 'Fantasy', 'Drama', 'College'];
 
@@ -151,6 +152,7 @@ export function DiscoverScreen() {
               !isCharactersPending ? (
                 <View className="py-2xl">
                   <EmptyState
+                    icon={EmptyUsers}
                     title="No characters found"
                     description="Character profiles will appear here once they are documented."
                   />
@@ -174,7 +176,7 @@ export function DiscoverScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-md px-lg py-md"
+            contentContainerClassName="gap-sm px-lg pt-md"
           >
             {GENRES.map((genre) => (
               <Chip
@@ -197,7 +199,7 @@ export function DiscoverScreen() {
           ) : null}
 
           {sections.map((section) => (
-            <View key={section.key} className="mt-lg">
+            <View key={section.key} className="mt-xl">
               <SectionHeader
                 title={section.title}
                 onPress={() => router.push('/(tabs)/browse')}
@@ -207,10 +209,10 @@ export function DiscoverScreen() {
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerClassName="gap-md px-lg"
+                  contentContainerClassName="gap-lg px-lg"
                 >
                   {[1, 2, 3, 4].map((i) => (
-                    <SkeletonCoverCard key={i} />
+                    <SkeletonCoverCard key={i} className="w-[140px]" />
                   ))}
                 </ScrollView>
               ) : (
@@ -228,7 +230,7 @@ export function DiscoverScreen() {
             </View>
           ))}
 
-          <View className="mt-lg">
+          <View className="mt-xl">
             <SectionHeader
               title="Random picks"
               right={
@@ -244,10 +246,10 @@ export function DiscoverScreen() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerClassName="gap-md px-lg"
+                contentContainerClassName="gap-lg px-lg"
               >
                 {[1, 2, 3, 4].map((i) => (
-                  <SkeletonCoverCard key={i} />
+                  <SkeletonCoverCard key={i} className="w-[140px]" />
                 ))}
               </ScrollView>
             ) : (
@@ -265,7 +267,7 @@ export function DiscoverScreen() {
           </View>
 
           {/* Database Statistics */}
-          <View className="mt-xl px-lg">
+          <View className="mt-xl">
             <SectionHeader
               title="Database Statistics"
               right={
@@ -277,7 +279,7 @@ export function DiscoverScreen() {
                 />
               }
             />
-            <View className="mt-sm gap-md">
+            <View className="gap-md px-lg">
               <View className="flex-row gap-md">
                 <StatTile
                   icon={BookOpen}

@@ -28,10 +28,17 @@ function ToastItem({ message, variant }: { message: string; variant: 'info' | 's
   return (
     <View
       accessibilityRole="alert"
-      className={cn('flex-row items-center gap-sm rounded-md border border-border bg-elevated px-md py-sm')}
+      className={cn('flex-row items-center gap-md rounded-lg border border-border bg-elevated px-lg py-md')}
+      style={{
+        shadowColor: 'black',
+        shadowOpacity: 0.3,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 8,
+      }}
     >
-      <Icon size={iconTokens.size.inline} strokeWidth={iconTokens.stroke} color={tint} />
-      <Text className="flex-1 text-caption text-foreground">{message}</Text>
+      <Icon size={iconTokens.size.inline} strokeWidth={2} color={tint} />
+      <Text className="flex-1 text-callout font-inter-medium text-foreground">{message}</Text>
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookMarked, Compass, Home, Search, User } from '@/ui/icons';
 
 import { useLibraryCounts } from '@/logic/hooks/useLibrary';
@@ -15,13 +16,13 @@ function TabIcon({ focused, Icon }: TabIconProps) {
   const colors = useThemeColors();
   return (
     <View
-      className={`h-10 w-12 items-center justify-center rounded-full ${
+      className={`h-9 w-14 items-center justify-center rounded-full ${
         focused ? 'bg-primary-soft' : 'bg-transparent'
       }`}
     >
       <Icon
-        size={iconTokens.size.nav}
-        strokeWidth={iconTokens.stroke}
+        size={iconTokens.size.action}
+        strokeWidth={focused ? 2.1 : iconTokens.stroke}
         color={focused ? colors.primary : colors.muted}
       />
     </View>
@@ -30,7 +31,9 @@ function TabIcon({ focused, Icon }: TabIconProps) {
 
 export default function TabsLayout() {
   const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { total } = useLibraryCounts();
+  const bottomPad = Math.max(insets.bottom, 8);
 
   return (
     <Tabs
@@ -41,9 +44,11 @@ export default function TabsLayout() {
           backgroundColor: colors.background,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 64,
+          height: 56 + bottomPad,
           paddingTop: 8,
-          paddingBottom: 8,
+          paddingBottom: bottomPad,
+          elevation: 0,
+          shadowOpacity: 0,
         },
       }}
     >
@@ -82,6 +87,9 @@ export default function TabsLayout() {
             color: colors.onPrimary,
             fontSize: 10,
             lineHeight: 14,
+            fontFamily: 'Inter_700Bold',
+            borderWidth: 2,
+            borderColor: colors.background,
           },
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={BookMarked} />,
         }}

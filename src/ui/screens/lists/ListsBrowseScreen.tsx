@@ -17,6 +17,7 @@ import { Screen } from '@/ui/components/layout/Screen';
 import { ScrollRow } from '@/ui/components/layout/ScrollRow';
 import { SkeletonSeriesRow } from '@/ui/components/feedback/Skeleton';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { Layers as EmptyLayers } from '@/ui/icons';
 
 const FILTER_TABS: { id: ListFilter; label: string }[] = [
   { id: 'trending', label: 'Trending' },
@@ -96,6 +97,7 @@ export function ListsBrowseScreen() {
       ) : lists.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <EmptyState
+            icon={EmptyLayers}
             title="No lists found"
             description="No custom lists found matching your criteria."
           />
@@ -131,18 +133,18 @@ export function ListsBrowseScreen() {
                   <View className="flex-row items-center gap-sm">
                     <View className="flex-row items-center gap-xs">
                       <Heart size={13} color={colors.primary} />
-                      <Text className="text-[11px] text-muted">{item.likeCount}</Text>
+                      <Text className="text-micro text-muted">{item.likeCount}</Text>
                     </View>
                     <View className="flex-row items-center gap-xs">
                       <Layers size={13} color={colors.muted} />
-                      <Text className="text-[11px] text-muted">{item.itemCount} items</Text>
+                      <Text className="text-micro text-muted">{item.itemCount} items</Text>
                     </View>
                   </View>
 
                   {item.username ? (
                     <View className="flex-row items-center gap-xs">
                       <Avatar uri={item.avatarImage} name={item.username} size={20} />
-                      <Text className="text-[11px] text-muted">{item.username}</Text>
+                      <Text className="text-micro text-muted">{item.username}</Text>
                     </View>
                   ) : null}
                 </View>

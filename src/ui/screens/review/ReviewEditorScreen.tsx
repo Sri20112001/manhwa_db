@@ -55,7 +55,7 @@ export function ReviewEditorScreen({ identifier }: ReviewEditorScreenProps) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-xl p-lg pb-3xl">
         {/* Rating Stars Selector */}
         <View className="items-center gap-md rounded-md border border-border bg-card p-lg">
-          <Text className="text-caption font-inter-semibold text-muted">YOUR RATING</Text>
+          <Text className="text-overline font-inter-semibold text-muted">YOUR RATING</Text>
           <View className="flex-row items-center gap-md">
             {[1, 2, 3, 4, 5].map((star) => {
               const active = rating != null && rating >= star;

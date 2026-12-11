@@ -32,11 +32,11 @@ export function Row({ title, subtitle, leading, trailing, onPress, showChevron, 
     >
       {leading}
       <View className="flex-1">
-        <Text className="text-body font-inter-semibold text-foreground" numberOfLines={1}>
+        <Text className="text-body font-inter-medium text-foreground" numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
-          <Text className="text-caption text-muted" numberOfLines={1}>
+          <Text className="mt-0.5 text-caption text-muted" numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}

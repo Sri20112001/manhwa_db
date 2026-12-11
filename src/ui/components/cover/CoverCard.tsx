@@ -37,9 +37,9 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
       onPress={onPress}
       disabled={!onPress}
       style={width ? { width } : undefined}
-      className={cn('gap-md', className)}
+      className={cn('active:opacity-80', className)}
     >
-      <View className="overflow-hidden rounded-md border border-border bg-card">
+      <View className="overflow-hidden rounded-md border border-border bg-elevated">
         <Image
           {...remoteImage(series.coverImage)}
           contentFit="cover"
@@ -48,38 +48,42 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
         />
         {status ? (
           <View className="absolute left-sm top-sm">
-            <StatusChip status={status} />
+            <StatusChip status={status} variant="overlay" />
           </View>
         ) : null}
       </View>
 
-      {'averageRating' in series && series.averageRating != null ? (
-        <View className="flex-row items-center gap-xs">
-          <Star size={13} strokeWidth={iconTokens.stroke} color={colors.primary} fill={colors.primary} />
-          <Text className="text-caption font-inter-semibold text-foreground">
-            {formatRating(series.averageRating)}
-          </Text>
-          {'totalRatings' in series && series.totalRatings != null ? (
-            <Text className="text-caption text-muted">({series.totalRatings})</Text>
-          ) : null}
-        </View>
-      ) : null}
-
-      <Text className="text-h3 leading-5 text-foreground" numberOfLines={2}>
-        {series.title}
-      </Text>
-
-      {creator ? (
-        <Text className="text-caption text-muted" numberOfLines={1}>
-          {creator}
+      <View className="mt-sm gap-0.5">
+        <Text className="text-callout font-inter-semibold text-foreground" numberOfLines={2}>
+          {series.title}
         </Text>
-      ) : null}
+
+        {creator ? (
+          <Text className="text-caption text-muted" numberOfLines={1}>
+            {creator}
+          </Text>
+        ) : null}
+
+        {'averageRating' in series && series.averageRating != null ? (
+          <View className="mt-0.5 flex-row items-center gap-xs">
+            <Star size={12} strokeWidth={iconTokens.stroke} color={colors.primary} fill={colors.primary} />
+            <Text className="text-caption font-inter-semibold text-foreground">
+              {formatRating(series.averageRating)}
+            </Text>
+            {'totalRatings' in series && series.totalRatings != null ? (
+              <Text className="text-caption text-muted">({series.totalRatings})</Text>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
 
       {showTags && genreTags.length > 0 ? (
-        <View className="flex-row gap-xs">
+        <View className="mt-sm flex-row gap-xs overflow-hidden">
           {genreTags.slice(0, 2).map((tag: string) => (
-            <View key={tag} className="rounded-sm bg-elevated px-sm py-[2px]">
-              <Text className="text-[11px] text-muted">{tag}</Text>
+            <View key={tag} className="rounded-sm bg-elevated px-sm py-0.5">
+              <Text className="text-micro text-muted" numberOfLines={1}>
+                {tag}
+              </Text>
             </View>
           ))}
         </View>

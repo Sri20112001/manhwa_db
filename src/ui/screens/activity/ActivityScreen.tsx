@@ -14,6 +14,7 @@ import { IconButton } from '@/ui/components/primitives/IconButton';
 import { Screen } from '@/ui/components/layout/Screen';
 import { ScrollRow } from '@/ui/components/layout/ScrollRow';
 import { SkeletonSeriesRow } from '@/ui/components/feedback/Skeleton';
+import { Clock as EmptyClock } from '@/ui/icons';
 
 const ACTIVITY_TYPES = [
   { id: '', label: 'All' },
@@ -85,6 +86,7 @@ export function ActivityScreen() {
       ) : items.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <EmptyState
+            icon={EmptyClock}
             title="No activity yet"
             description="Community updates and activities will appear here."
           />

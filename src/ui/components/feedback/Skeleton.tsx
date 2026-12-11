@@ -8,20 +8,20 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ className }: SkeletonProps) {
-  const [opacity] = useState(() => new Animated.Value(0.4));
+  const [opacity] = useState(() => new Animated.Value(0.5));
 
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.9, duration: 700, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.4, duration: 700, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.5, duration: 800, useNativeDriver: true }),
       ]),
     );
     loop.start();
     return () => loop.stop();
   }, [opacity]);
 
-  return <Animated.View style={{ opacity }} className={cn('rounded-md bg-card', className)} />;
+  return <Animated.View style={{ opacity }} className={cn('rounded-md bg-elevated', className)} />;
 }
 
 export function SkeletonCover({ className }: SkeletonProps) {

@@ -72,7 +72,7 @@ export function ActivityRow({ item, onPress }: ActivityRowProps) {
             {EVENT_VERB[item.eventType]} {item.target.kind === 'list' ? '' : title}
           </Text>
         </Text>
-        <Text className="text-[11px] text-muted">{relativeTime(item.occurredAt)}</Text>
+        <Text className="text-micro text-muted">{relativeTime(item.occurredAt)}</Text>
       </View>
       {coverImage !== null || item.target.kind === 'pornhwa' ? (
         <CoverThumb uri={coverImage} width={28} height={42} />

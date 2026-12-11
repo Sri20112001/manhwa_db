@@ -21,6 +21,7 @@ import { Segmented } from '@/ui/components/primitives/Segmented';
 import { SkeletonSeriesRow } from '@/ui/components/feedback/Skeleton';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 import { iconTokens } from '@/ui/theme/tokens';
+import { BookOpen as EmptyBookOpen } from '@/ui/icons';
 
 interface SceneCardProps {
   chapter: Chapter;
@@ -212,6 +213,7 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
         ) : chapters.length === 0 ? (
           <View className="py-2xl">
             <EmptyState
+              icon={EmptyBookOpen}
               title="No chapters available"
               description="No chapters or scenes listed for this manhwa."
             />

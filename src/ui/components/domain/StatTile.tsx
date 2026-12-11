@@ -17,8 +17,10 @@ export function StatTile({ icon: Icon, value, caption, className }: StatTileProp
   const display = typeof value === 'number' ? compactNumber(value) : value;
 
   return (
-    <View className={cn('flex-1 gap-sm rounded-md border border-border bg-card p-lg', className)}>
-      <Icon size={20} strokeWidth={1.75} color={colors.primary} />
+    <View className={cn('flex-1 gap-xs rounded-lg border border-border bg-card p-lg', className)}>
+      <View className="mb-xs h-9 w-9 items-center justify-center rounded-md bg-primary-soft">
+        <Icon size={18} strokeWidth={1.75} color={colors.primary} />
+      </View>
       <Text className="text-h1 font-inter-bold text-foreground">{display}</Text>
       <Text className="text-caption text-muted">{caption}</Text>
     </View>

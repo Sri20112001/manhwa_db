@@ -27,6 +27,7 @@ import { RatingStars } from '@/ui/components/domain/RatingStars';
 import { Screen } from '@/ui/components/layout/Screen';
 import { Tabs } from '@/ui/components/primitives/Tabs';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { Award as EmptyAward, BookMarked as EmptyBookMarked, Layers as EmptyLayers, MessageSquare as EmptyMessageSquare, Star as EmptyStar } from '@/ui/icons';
 
 interface ProfileScreenProps {
   uid?: string;
@@ -228,7 +229,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
           </View>
         )}
 
-        <View className="border-b border-border px-lg">
+        <View>
           <Tabs
             items={PROFILE_TABS.map((t) => ({ value: t.id, label: t.label }))}
             value={activeTab}
@@ -246,6 +247,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
                 </>
               ) : trackingQuery.entries.length === 0 ? (
                 <EmptyState
+                  icon={EmptyBookMarked}
                   title="No tracked series"
                   description="No tracking records found for this user."
                 />
@@ -276,6 +278,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
                 </>
               ) : reviewsQuery.reviews.length === 0 ? (
                 <EmptyState
+                  icon={EmptyMessageSquare}
                   title="No reviews"
                   description="This user hasn't written any reviews yet."
                 />
@@ -320,7 +323,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
                   <SkeletonSeriesRow />
                 </>
               ) : ratingsQuery.ratings.length === 0 ? (
-                <EmptyState title="No ratings" description="No series ratings found." />
+                <EmptyState icon={EmptyStar} title="No ratings" description="No series ratings found." />
               ) : (
                 <>
                   {ratingsQuery.ratings.map((r) => (
@@ -355,6 +358,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
                 </>
               ) : listsQuery.lists.length === 0 ? (
                 <EmptyState
+                  icon={EmptyLayers}
                   title="No lists"
                   description="No public lists created by this user."
                 />
@@ -395,6 +399,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
                 </>
               ) : contributionsQuery.contributions.length === 0 ? (
                 <EmptyState
+                  icon={EmptyAward}
                   title="No contributions"
                   description="No community contributions on record."
                 />

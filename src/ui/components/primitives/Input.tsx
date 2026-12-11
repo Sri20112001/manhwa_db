@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Platform, TextInput, View, type TextInputProps } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
@@ -20,14 +21,18 @@ export function Input({
   containerClassName,
   mono,
   style,
+  onFocus,
+  onBlur,
   ...props
 }: InputProps) {
   const colors = useThemeColors();
+  const [focused, setFocused] = useState(false);
 
   return (
     <View
       className={cn(
-        'flex-row items-center gap-sm rounded-md border border-border bg-card px-md',
+        'flex-row items-center gap-sm rounded-md border bg-card px-md',
+        focused ? 'border-primary' : 'border-border',
         containerClassName,
       )}
     >
@@ -35,13 +40,21 @@ export function Input({
         <LeadingIcon
           size={iconTokens.size.inline}
           strokeWidth={iconTokens.stroke}
-          color={colors.muted}
+          color={focused ? colors.primary : colors.muted}
         />
       ) : null}
       <TextInput
         placeholderTextColor={colors.muted}
         selectionColor={colors.primary}
         {...props}
+        onFocus={(event) => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
         className="h-11 flex-1 text-body text-foreground"
         style={[mono ? { fontFamily: MONO } : null, style]}
       />

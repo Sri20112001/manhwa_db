@@ -22,6 +22,7 @@ import { Screen } from '@/ui/components/layout/Screen';
 import { Segmented } from '@/ui/components/primitives/Segmented';
 import { SkeletonSeriesRow } from '@/ui/components/feedback/Skeleton';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { Search as EmptySearch } from '@/ui/icons';
 
 export function SearchScreen() {
   const router = useRouter();
@@ -151,6 +152,7 @@ export function SearchScreen() {
       ) : !query ? (
         <View className="flex-1 items-center justify-center p-xl gap-lg">
           <EmptyState
+            icon={EmptySearch}
             title="Search Pornhwa DB"
             description="Type a manhwa title, creator, or character name to search."
           />
@@ -165,6 +167,7 @@ export function SearchScreen() {
       ) : items.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl gap-lg">
           <EmptyState
+            icon={EmptySearch}
             title="No results found"
             description={`No ${segment} matched "${query}". Try another search term.`}
           />
@@ -215,7 +218,7 @@ export function SearchScreen() {
                     <View className="flex-row gap-xs">
                       {item.genreTags.slice(0, 2).map((t) => (
                         <View key={t} className="rounded-sm bg-elevated px-xs py-[2px]">
-                          <Text className="text-[11px] text-muted">{t}</Text>
+                          <Text className="text-micro text-muted">{t}</Text>
                         </View>
                       ))}
                     </View>

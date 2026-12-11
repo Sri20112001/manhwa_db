@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { WifiOff } from 'lucide-react-native';
+import { RotateCw, WifiOff } from 'lucide-react-native';
 
 import { errorMessage } from '@/api/errors';
 import { Button } from '@/ui/components/primitives/Button';
@@ -15,14 +15,27 @@ export interface ErrorStateProps {
 
 export function ErrorState({ error, title, description, message, onRetry }: ErrorStateProps) {
   const colors = useThemeColors();
-  const text = description ?? message ?? (error ? errorMessage(error) : 'Something went wrong.');
+  const text = description ?? message ?? (error ? errorMessage(error) : 'Check your connection and try again.');
 
   return (
-    <View className="items-center justify-center gap-md px-lg py-2xl">
-      <WifiOff size={40} strokeWidth={1.5} color={colors.border} />
-      {title ? <Text className="text-center text-h3 font-inter-bold text-foreground">{title}</Text> : null}
-      <Text className="text-center text-body text-muted">{text}</Text>
-      {onRetry ? <Button label="Retry" variant="outline" size="sm" onPress={onRetry} /> : null}
+    <View className="items-center justify-center px-xl py-2xl">
+      <View className="mb-lg h-16 w-16 items-center justify-center rounded-full border border-border bg-card">
+        <WifiOff size={28} strokeWidth={1.5} color={colors.muted} />
+      </View>
+      <Text className="text-center text-h3 font-inter-semibold text-foreground">
+        {title ?? 'Something went wrong'}
+      </Text>
+      <Text className="mt-xs max-w-[300px] text-center text-callout text-muted">{text}</Text>
+      {onRetry ? (
+        <Button
+          label="Try again"
+          icon={RotateCw}
+          variant="secondary"
+          size="sm"
+          onPress={onRetry}
+          className="mt-lg"
+        />
+      ) : null}
     </View>
   );
 }

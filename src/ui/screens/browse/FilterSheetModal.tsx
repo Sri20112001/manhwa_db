@@ -90,7 +90,7 @@ export function FilterSheetModal() {
           contentContainerClassName="gap-xl p-lg pb-2xl"
         >
           <View className="gap-sm">
-            <Text className="text-caption font-inter-semibold text-muted">STATUS</Text>
+            <Text className="text-overline font-inter-semibold text-muted">STATUS</Text>
             <View className="flex-row flex-wrap gap-sm">
               {STATUSES.map((s) => (
                 <Chip
@@ -104,7 +104,7 @@ export function FilterSheetModal() {
           </View>
 
           <View className="gap-sm">
-            <Text className="text-caption font-inter-semibold text-muted">ORIENTATION</Text>
+            <Text className="text-overline font-inter-semibold text-muted">ORIENTATION</Text>
             <Segmented
               options={[
                 { label: 'Any', value: 'any' },
@@ -118,7 +118,7 @@ export function FilterSheetModal() {
 
           <View className="gap-sm">
             <View className="flex-row items-center justify-between">
-              <Text className="text-caption font-inter-semibold text-muted">TAGS</Text>
+              <Text className="text-overline font-inter-semibold text-muted">TAGS</Text>
               <View className="w-28">
                 <Segmented
                   options={[

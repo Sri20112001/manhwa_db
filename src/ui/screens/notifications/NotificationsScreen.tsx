@@ -12,6 +12,7 @@ import { GlassHeader } from '@/ui/components/layout/GlassHeader';
 import { IconButton } from '@/ui/components/primitives/IconButton';
 import { Screen } from '@/ui/components/layout/Screen';
 import { SkeletonSeriesRow } from '@/ui/components/feedback/Skeleton';
+import { CheckCircle as EmptyCheckCircle } from '@/ui/icons';
 
 export function NotificationsScreen() {
   const router = useRouter();
@@ -66,6 +67,7 @@ export function NotificationsScreen() {
       ) : items.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <EmptyState
+            icon={EmptyCheckCircle}
             title="All caught up"
             description="You have no unread updates or notifications."
           />

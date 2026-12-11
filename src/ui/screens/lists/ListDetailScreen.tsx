@@ -17,6 +17,7 @@ import { SkeletonSeriesDetail } from '@/ui/components/feedback/Skeleton';
 import type { ListItem } from '@/shared/types/models';
 import { StatusChip } from '@/ui/components/domain/StatusChip';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { List as EmptyList } from '@/ui/icons';
 
 interface ListDetailScreenProps {
   username: string;
@@ -133,7 +134,7 @@ export function ListDetailScreen({ username, slug }: ListDetailScreenProps) {
         {/* Ordered Item Rows */}
         <View className="p-lg">
           {detail.items.length === 0 ? (
-            <EmptyState title="No items in list" description="This list doesn't contain any manhwa entries yet." />
+            <EmptyState icon={EmptyList} title="No items in list" description="This list doesn't contain any manhwa entries yet." />
           ) : (
             detail.items.map((item: ListItem, index: number) => (
               <Pressable

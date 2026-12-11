@@ -22,6 +22,7 @@ import { Screen } from '@/ui/components/layout/Screen';
 import { Skeleton, SkeletonSeriesRow } from '@/ui/components/feedback/Skeleton';
 import { StatTile } from '@/ui/components/domain/StatTile';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { Trophy as EmptyTrophy } from '@/ui/icons';
 
 const PERIODS: { id: StatsPeriod; label: string }[] = [
   { id: 'week', label: 'This week' },
@@ -190,6 +191,7 @@ export function StatsScreen() {
             />
           ) : leaderboard.length === 0 ? (
             <EmptyState
+              icon={EmptyTrophy}
               title="No leaderboard data"
               description="Leaderboard for this period is empty."
             />

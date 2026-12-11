@@ -35,8 +35,8 @@ export function Sheet({ visible, onClose, children, className, accessibilityLabe
             className,
           )}
         >
-          <View className="items-center py-md">
-            <View className="h-1 w-10 rounded-pill bg-border" />
+          <View className="items-center pb-sm pt-md">
+            <View className="h-1 w-10 rounded-pill bg-muted/40" />
           </View>
           <SafeAreaView edges={['bottom']} className="flex-shrink">
             {children}

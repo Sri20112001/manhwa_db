@@ -242,14 +242,13 @@ export function BookmarksScreen() {
               description="Tap the bookmark icon on any chapter or scene to save it here for later."
             />
           ) : (
-            <View className="items-center gap-md py-xl">
-              <EmptyState
-                icon={Search}
-                title="No matching bookmarks"
-                description="Try a different search term or clear your filters."
-              />
-              <Button label="Clear filters" variant="outline" size="sm" onPress={resetFilters} />
-            </View>
+            <EmptyState
+              icon={Search}
+              title="No matching bookmarks"
+              description="Try a different search term or clear your filters."
+              actionLabel="Clear filters"
+              onAction={resetFilters}
+            />
           )
         }
       />
@@ -275,7 +274,7 @@ export function BookmarksScreen() {
           contentContainerClassName="gap-xl px-lg pb-lg"
         >
           <View className="gap-sm">
-            <Text className="font-inter-semibold text-caption text-muted">SORT BY</Text>
+            <Text className="text-overline font-inter-semibold text-muted">SORT BY</Text>
             <View className="flex-row flex-wrap gap-sm">
               {SORT_OPTIONS.map((option) => (
                 <Chip
@@ -290,7 +289,7 @@ export function BookmarksScreen() {
 
           {seriesOptions.length > 0 ? (
             <View className="gap-sm">
-              <Text className="font-inter-semibold text-caption text-muted">SERIES</Text>
+              <Text className="text-overline font-inter-semibold text-muted">SERIES</Text>
               <View className="flex-row flex-wrap gap-sm">
                 {seriesOptions.map((option) => (
                   <Chip
@@ -311,7 +310,7 @@ export function BookmarksScreen() {
 
           {tagOptions.length > 0 ? (
             <View className="gap-sm">
-              <Text className="font-inter-semibold text-caption text-muted">TAGS</Text>
+              <Text className="text-overline font-inter-semibold text-muted">TAGS</Text>
               <View className="flex-row flex-wrap gap-sm">
                 {tagOptions.map((option) => (
                   <Chip

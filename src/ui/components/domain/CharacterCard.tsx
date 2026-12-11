@@ -33,7 +33,7 @@ export function CharacterCard({ character, width, onPress, className }: Characte
         />
         {character.role ? (
           <View className="absolute left-sm top-sm rounded-full bg-black/70 px-sm py-[2px]">
-            <Text className="font-inter-semibold text-[11px] text-foreground">
+            <Text className="font-inter-semibold text-micro text-foreground">
               {character.role}
             </Text>
           </View>

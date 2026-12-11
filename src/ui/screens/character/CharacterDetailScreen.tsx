@@ -15,6 +15,7 @@ import { RatingStars } from '@/ui/components/domain/RatingStars';
 import { Screen } from '@/ui/components/layout/Screen';
 import { SkeletonCharacterDetail } from '@/ui/components/feedback/Skeleton';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { MessageSquare as EmptyMessageSquare } from '@/ui/icons';
 
 interface CharacterDetailScreenProps {
   id: number;
@@ -144,7 +145,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
         {/* Tags */}
         {character.tags.length > 0 ? (
           <View className="gap-sm">
-            <Text className="text-caption font-inter-semibold text-muted">TAGS</Text>
+            <Text className="text-overline font-inter-semibold text-muted">TAGS</Text>
             <View className="flex-row flex-wrap gap-xs">
               {character.role ? (
                 <Chip label={character.role} tone="primary" />
@@ -179,6 +180,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
 
           {reviews.length === 0 ? (
             <EmptyState
+              icon={EmptyMessageSquare}
               title="No reviews yet"
               description="Be the first to review this character."
             />
@@ -199,7 +201,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
                 </View>
                 <Text className="text-body text-muted">{rev.text}</Text>
                 {rev.createdAt ? (
-                  <Text className="text-[11px] text-muted">
+                  <Text className="text-micro text-muted">
                     {new Date(rev.createdAt).toLocaleDateString()}
                   </Text>
                 ) : null}
@@ -217,7 +219,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
             className="flex-row items-center justify-between rounded-md border border-border bg-card p-lg active:bg-elevated"
           >
             <View className="gap-xs">
-              <Text className="text-caption text-muted">SERIES</Text>
+              <Text className="text-overline font-inter-semibold text-muted">SERIES</Text>
               <Text className="text-h3 font-inter-semibold text-foreground">
                 {character.series.title}
               </Text>

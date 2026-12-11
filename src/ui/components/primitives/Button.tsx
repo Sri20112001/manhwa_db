@@ -24,7 +24,7 @@ interface ButtonProps {
 
 const CONTAINER: Record<ButtonVariant, string> = {
   primary: 'bg-primary',
-  secondary: 'bg-elevated',
+  secondary: 'bg-elevated border border-border',
   outline: 'bg-transparent border border-border',
   ghost: 'bg-transparent',
   destructive: 'bg-destructive',
@@ -45,7 +45,7 @@ const SIZE: Record<ButtonSize, string> = {
 };
 
 const TEXT_SIZE: Record<ButtonSize, string> = {
-  sm: 'text-caption',
+  sm: 'text-callout',
   md: 'text-body',
   lg: 'text-body',
 };
@@ -76,7 +76,7 @@ export function Button({
       disabled={isDisabled}
       onPress={onPress}
       className={cn(
-        'flex-row items-center justify-center gap-sm rounded-md active:opacity-80',
+        'flex-row items-center justify-center gap-sm rounded-md active:opacity-75',
         CONTAINER[variant],
         SIZE[size],
         fullWidth && 'w-full',
@@ -85,7 +85,7 @@ export function Button({
       )}
     >
       {loading ? (
-        <ActivityIndicator color={iconColor ?? colors.onPrimary} />
+        <ActivityIndicator color={iconColor ?? colors.foreground} />
       ) : (
         <>
           {Icon ? (

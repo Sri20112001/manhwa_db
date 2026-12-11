@@ -60,7 +60,7 @@ export function CreateListScreen() {
         </View>
 
         <View className="gap-sm">
-          <Text className="text-caption font-inter-semibold text-muted">DESCRIPTION</Text>
+          <Text className="text-overline font-inter-semibold text-muted">DESCRIPTION</Text>
           <Input
             placeholder="Add an optional description of your list..."
             value={description}

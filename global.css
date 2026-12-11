@@ -20,12 +20,12 @@
   --warning: 217 119 6;
   --info: 37 99 235;
   --ring: 155 62 100;
-  --status-ongoing-bg: rgba(155, 62, 100, 0.14);
-  --status-ongoing-text: 155 62 100;
-  --status-completed-bg: 220 252 231;
-  --status-completed-text: 21 128 61;
-  --status-hiatus-bg: 254 243 199;
-  --status-hiatus-text: 180 83 9;
+  --status-ongoing-bg: rgba(229, 138, 174, 0.16);
+  --status-ongoing-text: 229 138 174;
+  --status-completed-bg: rgba(52, 211, 153, 0.14);
+  --status-completed-text: 52 211 153;
+  --status-hiatus-bg: rgba(251, 191, 36, 0.14);
+  --status-hiatus-text: 251 191 36;
 }
 
 .amoled {
@@ -45,12 +45,12 @@
   --warning: 217 119 6;
   --info: 37 99 235;
   --ring: 155 62 100;
-  --status-ongoing-bg: rgba(155, 62, 100, 0.14);
-  --status-ongoing-text: 155 62 100;
-  --status-completed-bg: 220 252 231;
-  --status-completed-text: 21 128 61;
-  --status-hiatus-bg: 254 243 199;
-  --status-hiatus-text: 180 83 9;
+  --status-ongoing-bg: rgba(229, 138, 174, 0.16);
+  --status-ongoing-text: 229 138 174;
+  --status-completed-bg: rgba(52, 211, 153, 0.14);
+  --status-completed-text: 52 211 153;
+  --status-hiatus-bg: rgba(251, 191, 36, 0.14);
+  --status-hiatus-text: 251 191 36;
 }
 
 .light {
@@ -72,8 +72,8 @@
   --ring: 155 62 100;
   --status-ongoing-bg: rgba(155, 62, 100, 0.1);
   --status-ongoing-text: 155 62 100;
-  --status-completed-bg: 220 252 231;
+  --status-completed-bg: rgba(21, 128, 61, 0.1);
   --status-completed-text: 21 128 61;
-  --status-hiatus-bg: 254 243 199;
+  --status-hiatus-bg: rgba(180, 83, 9, 0.1);
   --status-hiatus-text: 180 83 9;
 }

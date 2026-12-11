@@ -145,7 +145,7 @@ export function OnboardingScreen() {
 
       <View className="mt-2xl flex-row items-start justify-center gap-xs px-md">
         <Info size={14} color={colors.muted} style={{ marginTop: 2 }} />
-        <Text className="flex-1 text-center text-[11px] text-muted">
+        <Text className="flex-1 text-center text-micro text-muted">
           Email and password sign-in is only available on pornhwadb.com. The API has no login
           endpoint, so this app authenticates with your key alone.
         </Text>

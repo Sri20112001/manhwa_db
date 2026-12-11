@@ -20,6 +20,7 @@ import { Input } from '@/ui/components/primitives/Input';
 import { Segmented } from '@/ui/components/primitives/Segmented';
 import type { CatalogueSort, SeriesStatus } from '@/shared/types/filters';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { Search as EmptySearch, Users as EmptyUsers } from '@/ui/icons';
 
 const STATUS_FILTERS: { label: string; value: SeriesStatus }[] = [
   { label: 'On Going', value: 'On Going' },
@@ -207,6 +208,7 @@ export function BrowseScreen() {
               !isPending ? (
                 <View className="py-2xl">
                   <EmptyState
+                    icon={EmptySearch}
                     title="No series found"
                     description="Try adjusting your status, tags, or orientation filters."
                   />
@@ -239,6 +241,7 @@ export function BrowseScreen() {
             !isCharactersPending ? (
               <View className="py-2xl">
                 <EmptyState
+                  icon={EmptyUsers}
                   title="No characters found"
                   description="Character profiles will appear here once they are documented."
                 />

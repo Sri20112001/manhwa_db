@@ -81,7 +81,7 @@ export function SettingsScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-xl p-lg pb-3xl">
         {/* Account Section */}
         <View className="gap-sm">
-          <Text className="text-caption font-inter-semibold text-muted">ACCOUNT</Text>
+          <Text className="text-overline font-inter-semibold text-muted">ACCOUNT</Text>
           <View className="gap-md rounded-md border border-border bg-card p-md">
             <View className="flex-row items-center gap-md">
               <Avatar name={username ?? 'User'} size={48} />
@@ -113,7 +113,7 @@ export function SettingsScreen() {
 
         {/* Appearance Section */}
         <View className="gap-sm">
-          <Text className="text-caption font-inter-semibold text-muted">APPEARANCE</Text>
+          <Text className="text-overline font-inter-semibold text-muted">APPEARANCE</Text>
           <View className="gap-md rounded-md border border-border bg-card p-md">
             <View className="gap-xs">
               <Text className="text-body font-inter-semibold text-foreground">Theme mode</Text>
@@ -191,7 +191,7 @@ export function SettingsScreen() {
 
         {/* API Key & Security */}
         <View className="gap-sm">
-          <Text className="text-caption font-inter-semibold text-muted">SECURITY & API KEY</Text>
+          <Text className="text-overline font-inter-semibold text-muted">SECURITY & API KEY</Text>
           <View className="flex-row items-center justify-between rounded-md border border-border bg-card p-md">
             <View className="flex-row items-center gap-md">
               <KeyRound size={20} color={colors.primary} />
@@ -212,7 +212,7 @@ export function SettingsScreen() {
 
         {/* Storage & Cache */}
         <View className="gap-sm">
-          <Text className="text-caption font-inter-semibold text-muted">STORAGE & CACHE</Text>
+          <Text className="text-overline font-inter-semibold text-muted">STORAGE & CACHE</Text>
           <View className="flex-row items-center justify-between rounded-md border border-border bg-card p-md">
             <View className="flex-row items-center gap-md">
               <HardDrive size={20} color={colors.primary} />
@@ -237,7 +237,7 @@ export function SettingsScreen() {
 
         {/* About Section */}
         <View className="gap-sm">
-          <Text className="text-caption font-inter-semibold text-muted">ABOUT</Text>
+          <Text className="text-overline font-inter-semibold text-muted">ABOUT</Text>
           <View className="gap-md rounded-md border border-border bg-card p-md">
             <View className="flex-row items-center justify-between">
               <Text className="text-body text-foreground">App Version</Text>

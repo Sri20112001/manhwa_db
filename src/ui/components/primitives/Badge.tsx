@@ -26,7 +26,7 @@ export function Badge({ count, label, tone = 'primary', className }: BadgeProps)
       accessibilityRole="text"
       accessibilityLabel={label ?? `${count} items`}
     >
-      <Text className="text-[10px] font-inter-bold text-on-primary">{text}</Text>
+      <Text className="text-micro font-inter-bold text-on-primary">{text}</Text>
     </View>
   );
 }

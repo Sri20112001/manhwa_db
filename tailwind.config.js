@@ -28,11 +28,11 @@ module.exports = {
             text: 'rgb(var(--status-ongoing-text) / <alpha-value>)',
           },
           completed: {
-            bg: 'rgb(var(--status-completed-bg) / <alpha-value>)',
+            bg: 'var(--status-completed-bg)',
             text: 'rgb(var(--status-completed-text) / <alpha-value>)',
           },
           hiatus: {
-            bg: 'rgb(var(--status-hiatus-bg) / <alpha-value>)',
+            bg: 'var(--status-hiatus-bg)',
             text: 'rgb(var(--status-hiatus-text) / <alpha-value>)',
           },
         },
@@ -50,8 +50,10 @@ module.exports = {
         h2: ['20px', { lineHeight: '28px' }],
         h3: ['16px', { lineHeight: '24px' }],
         body: ['16px', { lineHeight: '24px' }],
+        callout: ['14px', { lineHeight: '20px' }],
         caption: ['13px', { lineHeight: '18px' }],
         overline: ['12px', { lineHeight: '16px', letterSpacing: '0.6px' }],
+        micro: ['11px', { lineHeight: '14px', letterSpacing: '0.2px' }],
       },
       spacing: {
         xs: '4px',
@@ -60,6 +62,7 @@ module.exports = {
         lg: '16px',
         xl: '24px',
         '2xl': '32px',
+        '3xl': '48px',
       },
       fontFamily: {
         sans: ['Inter_400Regular'],

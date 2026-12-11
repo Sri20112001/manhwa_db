@@ -17,6 +17,7 @@ import { IconButton } from '@/ui/components/primitives/IconButton';
 import { Screen } from '@/ui/components/layout/Screen';
 import { SkeletonSeriesRow } from '@/ui/components/feedback/Skeleton';
 import { TrackingRow } from '@/ui/components/domain/TrackingRow';
+import { BookMarked as EmptyBookMarked } from '@/ui/icons';
 
 const STATUS_TABS: { id: LibraryStatusTab; label: string }[] = [
   { id: 'reading', label: 'Reading' },
@@ -135,7 +136,7 @@ export function LibraryScreen() {
                     }`}
                   >
                     <Text
-                      className={`text-[11px] font-inter-bold ${
+                      className={`text-micro font-inter-bold ${
                         active ? 'text-primary' : 'text-muted'
                       }`}
                     >
@@ -170,8 +171,11 @@ export function LibraryScreen() {
       ) : entries.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <EmptyState
+            icon={EmptyBookMarked}
             title="No tracked manhwa"
             description="Manhwa you track will appear here under this status."
+            actionLabel="Browse catalogue"
+            onAction={() => router.push('/(tabs)/browse')}
           />
         </View>
       ) : libraryViewMode === 'list' ? (
