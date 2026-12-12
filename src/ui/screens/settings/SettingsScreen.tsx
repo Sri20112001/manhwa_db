@@ -4,14 +4,14 @@ import Constants from 'expo-constants';
 import {
   ArrowLeft,
   Check,
-  ChevronRight,
   Download,
   ExternalLink,
-  HardDrive,
   FolderOpen,
+  HardDrive,
+  Info,
   KeyRound,
   LogOut,
-  Trash2,
+  Shield,
 } from '@/ui/icons';
 
 import { cacheEntryCount, clearCache } from '@/api/cache';
@@ -30,16 +30,29 @@ import { useSafeBack } from '@/shared/lib/navigation';
 import type { AccentColor, TextSize, ThemeMode } from '@/shared/types/filters';
 import { Avatar } from '@/ui/components/primitives/Avatar';
 import { GlassHeader } from '@/ui/components/layout/GlassHeader';
+import { ListAction, ListItem, ListSection } from '@/ui/components/layout/ListGroup';
 import { IconButton } from '@/ui/components/primitives/IconButton';
 import { Screen } from '@/ui/components/layout/Screen';
 import { Segmented } from '@/ui/components/primitives/Segmented';
 import { Switch } from '@/ui/components/primitives/Switch';
-import { useThemeColors } from '@/ui/theme/ThemeProvider';
 import { ACCENT_PALETTES } from '@/ui/theme/tokens';
+import { useThemeColors } from '@/ui/theme/ThemeProvider';
+
+function Field({ label, value, children }: { label: string; value?: string; children: React.ReactNode }) {
+  return (
+    <View className="gap-sm p-lg">
+      <View className="flex-row items-center justify-between">
+        <Text className="text-body font-inter-medium text-foreground">{label}</Text>
+        {value ? <Text className="text-caption font-inter-medium text-muted">{value}</Text> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
 
 export function SettingsScreen() {
   const { goBack, router } = useSafeBack();
-  const colors = useThemeColors();
+  const themeColors = useThemeColors();
 
   const uid = useRootStore((state) => state.uid);
   const username = useRootStore((state) => state.username);
@@ -49,6 +62,7 @@ export function SettingsScreen() {
   const setThemeMode = useRootStore((state) => state.setThemeMode);
   const setTextSize = useRootStore((state) => state.setTextSize);
   const setAccentColor = useRootStore((state) => state.setAccentColor);
+  const pushToast = useRootStore((state) => state.pushToast);
 
   const downloads = useDownloadsStore((state) => state.items);
   const downloadCount = Object.keys(downloads).length;
@@ -64,7 +78,6 @@ export function SettingsScreen() {
   };
 
   const [cacheCount, setCacheCount] = useState(() => cacheEntryCount());
-  const [cacheCleared, setCacheCleared] = useState(false);
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
   const sdkVersion = Constants.expoConfig?.sdkVersion ?? '—';
@@ -72,12 +85,11 @@ export function SettingsScreen() {
   const handleClearCache = () => {
     clearCache();
     setCacheCount(cacheEntryCount());
-    setCacheCleared(true);
-    Alert.alert('Cache Cleared', 'HTTP and image cache have been reset.');
+    pushToast('Cache cleared', 'success');
   };
 
   const handleRevokeKey = () => {
-    Alert.alert('Disconnect Account', 'Are you sure you want to disconnect and clear your API key?', [
+    Alert.alert('Disconnect account?', 'This signs you out and removes your API key from this device.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Disconnect',
@@ -94,279 +106,197 @@ export function SettingsScreen() {
     <Screen edges={['top']}>
       <GlassHeader
         edge={false}
-        left={
-          <IconButton
-            icon={ArrowLeft}
-            accessibilityLabel="Back"
-            onPress={goBack}
-          />
-        }
+        left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />}
         title="Settings"
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-xl p-lg pb-3xl">
-        {/* Account Section */}
-        <View className="gap-sm">
-          <Text className="text-overline font-inter-semibold text-muted">ACCOUNT</Text>
-          <View className="gap-md rounded-md border border-border bg-card p-md">
-            <View className="flex-row items-center gap-md">
-              <Avatar name={username ?? 'User'} size={48} />
-              <View className="flex-1">
-                <Text className="text-body font-inter-semibold text-foreground">
-                  {username ?? 'Connected User'}
-                </Text>
-                <Text className="text-caption text-muted">ID: {uid ?? 'local'}</Text>
-              </View>
+        {/* Profile card */}
+        <View className="flex-row items-center gap-md rounded-lg border border-border bg-card p-lg">
+          <Avatar name={username ?? 'User'} size={56} />
+          <View className="flex-1 gap-0.5">
+            <Text className="text-h3 font-inter-bold text-foreground" numberOfLines={1}>
+              {username ?? 'Connected user'}
+            </Text>
+            <View className="flex-row items-center gap-xs">
+              <View className="h-2 w-2 rounded-full bg-success" />
+              <Text className="text-caption text-muted" numberOfLines={1}>
+                Connected · ID {uid ?? 'local'}
+              </Text>
             </View>
-
-            <View className="h-px bg-border" />
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Disconnect account"
-              onPress={handleRevokeKey}
-              className="flex-row items-center justify-between py-xs active:opacity-70"
-            >
-              <View className="flex-row items-center gap-sm">
-                <LogOut size={18} color={colors.destructive} />
-                <Text className="text-body font-inter-semibold text-destructive">
-                  Disconnect Account
-                </Text>
-              </View>
-            </Pressable>
           </View>
         </View>
 
-        {/* Appearance Section */}
-        <View className="gap-sm">
-          <Text className="text-overline font-inter-semibold text-muted">APPEARANCE</Text>
-          <View className="gap-md rounded-md border border-border bg-card p-md">
-            <View className="gap-xs">
-              <Text className="text-body font-inter-semibold text-foreground">Theme mode</Text>
-              <Segmented
-                options={[
-                  { label: 'Dark', value: 'dark' },
-                  { label: 'AMOLED', value: 'amoled' },
-                  { label: 'Light', value: 'light' },
-                ]}
-                value={themeMode}
-                onChange={(val) => setThemeMode(val as ThemeMode)}
-              />
-            </View>
-
-            <View className="h-px bg-border" />
-
-            <View className="gap-sm">
-              <View className="flex-row items-center justify-between">
-                <Text className="text-body font-inter-semibold text-foreground">Accent color</Text>
-                <Text className="text-caption font-inter-medium text-muted">
-                  {ACCENT_PALETTES[accentColor]?.label ?? accentColor}
-                </Text>
-              </View>
-              <View className="flex-row flex-wrap gap-sm">
-                {(Object.keys(ACCENT_PALETTES) as AccentColor[]).map((key) => {
-                  const palette = ACCENT_PALETTES[key];
-                  const isSelected = accentColor === key;
-                  return (
-                    <Pressable
-                      key={key}
-                      onPress={() => setAccentColor(key)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Accent color ${palette.label}`}
-                      accessibilityState={{ selected: isSelected }}
-                      className={`min-w-[30%] flex-1 flex-row items-center gap-xs rounded-md border p-sm active:opacity-75 ${
-                        isSelected ? 'border-primary bg-primary-soft' : 'border-border bg-surface'
+        <ListSection title="Appearance">
+          <Field label="Theme">
+            <Segmented
+              options={[
+                { label: 'Dark', value: 'dark' },
+                { label: 'AMOLED', value: 'amoled' },
+                { label: 'Light', value: 'light' },
+              ]}
+              value={themeMode}
+              onChange={(val) => setThemeMode(val as ThemeMode)}
+            />
+          </Field>
+          <Field label="Accent colour" value={ACCENT_PALETTES[accentColor]?.label ?? accentColor}>
+            <View className="flex-row flex-wrap justify-between gap-y-md">
+              {(Object.keys(ACCENT_PALETTES) as AccentColor[]).map((key) => {
+                const palette = ACCENT_PALETTES[key];
+                const isSelected = accentColor === key;
+                return (
+                  <Pressable
+                    key={key}
+                    onPress={() => setAccentColor(key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Accent colour ${palette.label}`}
+                    accessibilityState={{ selected: isSelected }}
+                    hitSlop={4}
+                    className="items-center gap-xs active:opacity-75"
+                  >
+                    <View
+                      className={`h-11 w-11 items-center justify-center rounded-full border-2 ${
+                        isSelected ? 'border-foreground' : 'border-transparent'
                       }`}
                     >
                       <View
-                        className="h-5 w-5 items-center justify-center rounded-full"
+                        className="h-8 w-8 items-center justify-center rounded-full"
                         style={{ backgroundColor: palette.primary }}
                       >
-                        {isSelected ? <Check size={12} color={colors.onPrimary} strokeWidth={3} /> : null}
+                        {isSelected ? <Check size={16} color={themeColors.onPrimary} strokeWidth={3} /> : null}
                       </View>
-                      <Text
-                        className={`text-caption font-inter-medium ${
-                          isSelected ? 'font-inter-semibold text-foreground' : 'text-muted'
-                        }`}
-                        numberOfLines={1}
-                      >
-                        {palette.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                    </View>
+                    <Text
+                      className={`text-micro ${isSelected ? 'font-inter-semibold text-foreground' : 'text-muted'}`}
+                    >
+                      {palette.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-
-            <View className="h-px bg-border" />
-
-            <View className="gap-xs">
-              <Text className="text-body font-inter-semibold text-foreground">Text size</Text>
-              <Segmented
-                options={[
-                  { label: 'Compact', value: 'compact' },
-                  { label: 'Default', value: 'default' },
-                  { label: 'Large', value: 'large' },
-                ]}
-                value={textSize}
-                onChange={(val) => setTextSize(val as TextSize)}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* API Key & Security */}
-        <View className="gap-sm">
-          <Text className="text-overline font-inter-semibold text-muted">SECURITY & API KEY</Text>
-          <View className="flex-row items-center justify-between rounded-md border border-border bg-card p-md">
-            <View className="flex-row items-center gap-md">
-              <KeyRound size={20} color={colors.primary} />
-              <View>
-                <Text className="text-body font-inter-semibold text-foreground">Personal API Key</Text>
-                <Text className="text-caption font-inter-mono text-muted">phdb_live_••••••••••••</Text>
-              </View>
-            </View>
-            <IconButton
-              icon={Trash2}
-              accessibilityLabel="Revoke API key"
-              onPress={handleRevokeKey}
-              variant="surface"
-              size={18}
+          </Field>
+          <Field label="Text size">
+            <Segmented
+              options={[
+                { label: 'Compact', value: 'compact' },
+                { label: 'Default', value: 'default' },
+                { label: 'Large', value: 'large' },
+              ]}
+              value={textSize}
+              onChange={(val) => setTextSize(val as TextSize)}
             />
-          </View>
-        </View>
-
-        {/* Storage & Cache */}
-        <View className="gap-sm">
-          <Text className="text-overline font-inter-semibold text-muted">STORAGE & CACHE</Text>
-          <View className="flex-row items-center justify-between rounded-md border border-border bg-card p-md">
-            <View className="flex-row items-center gap-md">
-              <HardDrive size={20} color={colors.primary} />
-              <View>
-                <Text className="text-body font-inter-semibold text-foreground">Cached Data</Text>
-                <Text className="text-caption text-muted">
-                  {cacheCleared
-                    ? 'Cache cleared on this device'
-                    : `${cacheCount} cached ${cacheCount === 1 ? 'response' : 'responses'}`}
-                </Text>
-              </View>
-            </View>
-            <IconButton
-              icon={Trash2}
-              accessibilityLabel="Clear cached data"
-              onPress={handleClearCache}
-              variant="surface"
-              size={18}
-            />
-          </View>
-        </View>
+          </Field>
+        </ListSection>
 
         {downloadsSupported ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Downloaded chapters, ${downloadCount} saved`}
-            onPress={() => router.push('/downloads')}
-            className="-mt-md flex-row items-center justify-between rounded-md border border-border bg-card p-md active:bg-elevated"
+          <ListSection
+            title="Downloads"
+            footer={
+              phoneStorageSupported
+                ? 'Phone copies are plain images in ManhwaDB/Series/Chapter folders, so they stay even if you remove them from the app.'
+                : undefined
+            }
           >
-            <View className="flex-row items-center gap-md">
-              <Download size={20} color={colors.primary} />
-              <View>
-                <Text className="text-body font-inter-semibold text-foreground">Downloaded Chapters</Text>
-                <Text className="text-caption text-muted">
-                  {downloadCount === 0
-                    ? 'Nothing saved for offline reading'
-                    : `${downloadCount} ${downloadCount === 1 ? 'chapter' : 'chapters'} · ${formatBytes(downloadBytes)}`}
-                </Text>
-              </View>
-            </View>
-            <ChevronRight size={18} color={colors.muted} />
-          </Pressable>
-        ) : null}
-
-        {downloadsSupported && phoneStorageSupported ? (
-          <View className="-mt-md gap-md rounded-md border border-border bg-card p-md">
-            <View className="flex-row items-center justify-between gap-md">
-              <View className="flex-1 flex-row items-center gap-md">
-                <FolderOpen size={20} color={colors.primary} />
-                <View className="flex-1">
-                  <Text className="text-body font-inter-semibold text-foreground">Save to phone</Text>
-                  <Text className="text-caption text-muted">
-                    Keep downloaded chapters as images in ManhwaDB/Series/Chapter folders
-                  </Text>
-                </View>
-              </View>
-              <Switch
-                value={saveToPhone}
-                onValueChange={handleSaveToPhone}
-                accessibilityLabel="Save downloaded chapters to phone storage"
+            <ListItem
+              icon={Download}
+              title="Downloaded chapters"
+              subtitle={
+                downloadCount === 0
+                  ? 'Nothing saved for offline reading'
+                  : `${downloadCount} ${downloadCount === 1 ? 'chapter' : 'chapters'} · ${formatBytes(downloadBytes)}`
+              }
+              onPress={() => router.push('/downloads')}
+            />
+            {phoneStorageSupported ? (
+              <ListItem
+                icon={FolderOpen}
+                title="Also save to phone"
+                subtitle="Keep a copy in your phone's storage"
+                trailing={
+                  <Switch
+                    value={saveToPhone}
+                    onValueChange={handleSaveToPhone}
+                    accessibilityLabel="Save downloaded chapters to phone storage"
+                  />
+                }
               />
-            </View>
-
-            {saveToPhone ? (
-              <>
-                <View className="h-px bg-border" />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    phoneFolderNeedsPicking ? 'Choose download folder' : 'Download folder'
-                  }
-                  disabled={!phoneFolderNeedsPicking}
-                  onPress={() => void pickPhoneFolder()}
-                  className="flex-row items-center justify-between active:opacity-70"
-                >
-                  <View className="flex-1">
-                    <Text className="text-body text-foreground">Folder</Text>
-                    <Text className="text-caption font-inter-mono text-muted" numberOfLines={1}>
-                      {folderLabel ?? 'Not chosen yet'}
-                    </Text>
-                  </View>
-                  {phoneFolderNeedsPicking ? (
-                    <Text className="text-caption font-inter-semibold text-primary">
-                      {phoneFolderUri ? 'Change' : 'Choose'}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              </>
             ) : null}
-          </View>
+            {phoneStorageSupported && saveToPhone ? (
+              <ListItem
+                icon={HardDrive}
+                tone="muted"
+                title="Folder"
+                subtitle={folderLabel ?? 'Not chosen yet'}
+                trailing={
+                  phoneFolderNeedsPicking ? (
+                    <ListAction
+                      label={phoneFolderUri ? 'Change' : 'Choose'}
+                      accessibilityLabel={phoneFolderUri ? 'Change download folder' : 'Choose download folder'}
+                      onPress={() => void pickPhoneFolder()}
+                    />
+                  ) : undefined
+                }
+              />
+            ) : null}
+          </ListSection>
         ) : null}
 
-        {/* About Section */}
-        <View className="gap-sm">
-          <Text className="text-overline font-inter-semibold text-muted">ABOUT</Text>
-          <View className="gap-md rounded-md border border-border bg-card p-md">
-            <View className="flex-row items-center justify-between">
-              <Text className="text-body text-foreground">App Version</Text>
-              <Text className="text-caption font-inter-mono text-muted">
-                v{appVersion} (SDK {sdkVersion})
+        <ListSection title="Storage">
+          <ListItem
+            icon={HardDrive}
+            title="Cached data"
+            subtitle={
+              cacheCount === 0
+                ? 'Nothing cached right now'
+                : `${cacheCount} cached ${cacheCount === 1 ? 'response' : 'responses'}`
+            }
+            trailing={
+              cacheCount > 0 ? (
+                <ListAction label="Clear" accessibilityLabel="Clear cached data" onPress={handleClearCache} />
+              ) : undefined
+            }
+          />
+        </ListSection>
+
+        <ListSection title="Account & security">
+          <ListItem icon={KeyRound} title="Personal API key" subtitle="phdb_live_••••••••••••" />
+          <ListItem
+            icon={LogOut}
+            tone="destructive"
+            title="Disconnect account"
+            subtitle="Sign out and remove the key from this device"
+            onPress={handleRevokeKey}
+            chevron={false}
+          />
+        </ListSection>
+
+        <ListSection title="About">
+          <ListItem
+            icon={Info}
+            tone="muted"
+            title="Version"
+            trailing={
+              <Text className="text-caption text-muted">
+                v{appVersion} · SDK {sdkVersion}
               </Text>
-            </View>
-
-            <View className="h-px bg-border" />
-
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel="Pornhwa DB Website"
-              onPress={() => void Linking.openURL('https://pornhwadb.com')}
-              className="flex-row items-center justify-between active:opacity-70"
-            >
-              <Text className="text-body text-foreground">Official Website</Text>
-              <ExternalLink size={16} color={colors.muted} />
-            </Pressable>
-
-            <View className="h-px bg-border" />
-
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel="Privacy Policy"
-              onPress={() => void Linking.openURL('https://pornhwadb.com/privacy')}
-              className="flex-row items-center justify-between active:opacity-70"
-            >
-              <Text className="text-body text-foreground">Privacy Policy</Text>
-              <ExternalLink size={16} color={colors.muted} />
-            </Pressable>
-          </View>
-        </View>
+            }
+          />
+          <ListItem
+            icon={ExternalLink}
+            tone="muted"
+            title="Official website"
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL('https://pornhwadb.com')}
+          />
+          <ListItem
+            icon={Shield}
+            tone="muted"
+            title="Privacy policy"
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL('https://pornhwadb.com/privacy')}
+          />
+        </ListSection>
       </ScrollView>
     </Screen>
   );
