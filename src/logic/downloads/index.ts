@@ -3,37 +3,24 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 import type { ReaderChapterDetail, ReaderChapterPage } from '@/api/endpoints/reader';
 
-import { hasPhoneFolder, saveChapterToPhone } from './phoneStorage';
+import { gallerySupported, saveChapterToGallery } from './gallery';
 import { downloadId, useDownloadsStore, type DownloadedChapter } from './store';
 
 export { downloadId, useDownloadsStore, type DownloadedChapter } from './store';
-export {
-  ensurePhoneFolder,
-  hasPhoneFolder,
-  phoneFolderLabel,
-  phoneFolderNeedsPicking,
-  phoneStorageSupported,
-  pickPhoneFolder,
-} from './phoneStorage';
-export { chapterDisplayPath } from './phoneNames';
+export { galleryLocationLabel, gallerySupported, openGallery } from './gallery';
 
 export interface DownloadResult {
-  /** Where the phone copy was saved ("ManhwaDB/Series/Chapter 012"), when it was. */
-  phonePath: string | null;
-  /** True when saving to the phone was on but failed; the offline copy is still fine. */
-  phoneFailed: boolean;
+  /** True when the chapter was also copied into the phone's gallery. */
+  gallerySaved: boolean;
+  /** True when the gallery copy failed; the offline copy is still fine. */
+  galleryFailed: boolean;
 }
 
-/** Copies a saved chapter to the phone folder if that setting is on. Never throws. */
-async function copyToPhoneIfEnabled(localDetail: ReaderChapterDetail): Promise<DownloadResult> {
-  const { saveToPhone } = useDownloadsStore.getState();
-  if (!saveToPhone) return { phonePath: null, phoneFailed: false };
-  if (!hasPhoneFolder()) return { phonePath: null, phoneFailed: true };
-  try {
-    return { phonePath: await saveChapterToPhone(localDetail), phoneFailed: false };
-  } catch {
-    return { phonePath: null, phoneFailed: true };
-  }
+/** Mirrors a saved chapter into the phone's gallery. Never throws. */
+async function copyToGallery(localDetail: ReaderChapterDetail): Promise<DownloadResult> {
+  if (!gallerySupported) return { gallerySaved: false, galleryFailed: false };
+  const gallerySaved = await saveChapterToGallery(localDetail);
+  return { gallerySaved, galleryFailed: !gallerySaved };
 }
 
 /** The web build has no app file system to save chapters into. */
@@ -55,8 +42,10 @@ function chapterDir(slug: string, chapter: number): Directory {
 }
 
 function extensionOf(url: string): string {
-  const match = /\.(webp|jpe?g|png|gif|avif)(?:[?#]|$)/i.exec(url);
-  return match ? `.${match[1]!.toLowerCase()}` : '.img';
+  const match = /\.(webp|jpe?g|png|gif|avif|heic|heif)(?:[?#]|$)/i.exec(url);
+  // MediaLibrary and expo-image recognise real image extensions; ".jpg" is a
+  // safe fallback for the rare extension-less page URL.
+  return match ? `.${match[1]!.toLowerCase()}` : '.jpg';
 }
 
 async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {
@@ -75,8 +64,8 @@ const inFlight = new Map<string, Promise<DownloadResult>>();
 /**
  * Saves every page of a chapter to the device, plus the chapter details with
  * local file paths, so it opens without a connection. Throws if any page
- * fails; partial downloads are removed. When "Save to phone" is on, also
- * copies the pages to ManhwaDB/<Series>/Chapter NNN/ in the phone's storage.
+ * fails; partial downloads are removed. The pages are also mirrored into the
+ * phone's gallery automatically (see `gallery.ts`).
  */
 export function downloadChapter(detail: ReaderChapterDetail, slug: string): Promise<DownloadResult> {
   const id = downloadId(slug, detail.number);
@@ -94,12 +83,15 @@ export function downloadChapter(detail: ReaderChapterDetail, slug: string): Prom
       if (dir.exists) dir.delete();
       dir.create({ intermediates: true });
 
+      // Readable, unique file names (series-chapter-page.jpg) so the gallery
+      // copy is easy to identify and never collides inside an album.
+      const prefix = `${safeSegment(slug)}-${safeSegment(String(detail.number))}`;
       const localPages: ReaderChapterPage[] = new Array(total);
       await runPool(
         detail.pages.map((page, index) => ({ page, index })),
         CONCURRENCY,
         async ({ page, index }) => {
-          const name = `${String(index + 1).padStart(4, '0')}${extensionOf(page.url)}`;
+          const name = `${prefix}-${String(index + 1).padStart(3, '0')}${extensionOf(page.url)}`;
           const file = await File.downloadFileAsync(page.url, new File(dir, name));
           localPages[index] = { ...page, url: file.uri, placeholder: undefined, lead: undefined };
           done += 1;
@@ -124,7 +116,7 @@ export function downloadChapter(detail: ReaderChapterDetail, slug: string): Prom
         downloadedAt: Date.now(),
       };
       useDownloadsStore.getState().setItem(item);
-      return await copyToPhoneIfEnabled(localDetail);
+      return await copyToGallery(localDetail);
     } catch (error) {
       try {
         if (dir.exists) dir.delete();
@@ -157,20 +149,6 @@ export async function getDownloadedChapter(
       return null;
     }
     return JSON.parse(await meta.text()) as ReaderChapterDetail;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Copies an already downloaded chapter to the phone folder. Returns the folder
- * path, or null if the chapter is missing or the copy failed.
- */
-export async function saveDownloadToPhone(slug: string, chapter: number): Promise<string | null> {
-  const detail = await getDownloadedChapter(slug, chapter);
-  if (!detail || !hasPhoneFolder()) return null;
-  try {
-    return await saveChapterToPhone(detail);
   } catch {
     return null;
   }

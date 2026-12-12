@@ -1,4 +1,10 @@
 import { READER_BASE_URL, READER_FETCH_BASE_URL } from '@/shared/constants/config';
+import { logger } from '@/shared/lib/logger';
+
+import { throttleRequest } from '../throttle';
+
+/** Hard ceiling for one reader page fetch, including reading the body. */
+export const READER_FETCH_TIMEOUT_MS = 20_000;
 
 export interface ReaderChapterPage {
   ordinal: number;
@@ -275,6 +281,41 @@ export function parseReaderHtml(html: string): ReaderChapterDetail {
   };
 }
 
+interface TimedSignal {
+  signal: AbortSignal;
+  didTimeOut: () => boolean;
+  cleanup: () => void;
+}
+
+/**
+ * Combines the caller's abort signal with a fixed timeout. React Query aborts
+ * on unmount; a stalled connection would otherwise hang the reader forever.
+ */
+function withTimeout(signal: AbortSignal | undefined, timeoutMs: number): TimedSignal {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const forwardAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', forwardAbort, { once: true });
+  }
+
+  return {
+    signal: controller.signal,
+    didTimeOut: () => timedOut,
+    cleanup: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', forwardAbort);
+    },
+  };
+}
+
 /**
  * Fetches and parses a chapter directly from PornhwaDB Reader.
  */
@@ -284,41 +325,74 @@ export async function fetchReaderChapter(
   signal?: AbortSignal,
 ): Promise<ReaderChapterDetail> {
   const url = buildReaderChapterFetchUrl(slug, chapter);
+  const timed = withTimeout(signal, READER_FETCH_TIMEOUT_MS);
 
-  let res: Response;
   try {
-    res = await fetch(url, {
-      signal,
-      headers: {
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'User-Agent':
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 PornhwaDBMobile/1.0',
-      },
-      redirect: 'follow',
-    });
+    // The reader site is scraped, so keep it on the same rate limiter as the API.
+    await throttleRequest('GET');
+
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        signal: timed.signal,
+        headers: {
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'User-Agent':
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 PornhwaDBMobile/1.0',
+        },
+        redirect: 'follow',
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') throw err;
+      throw new ReaderError(
+        `Network request failed: ${err instanceof Error ? err.message : String(err)}`,
+        undefined,
+        slug,
+        chapter,
+      );
+    }
+
+    if (res.status === 404) {
+      throw new ReaderError('Chapter not found on PornhwaDB Reader', 404, slug, chapter);
+    }
+
+    if (!res.ok) {
+      throw new ReaderError(
+        `Reader returned status ${res.status}`,
+        res.status,
+        slug,
+        chapter,
+      );
+    }
+
+    const html = await res.text();
+    try {
+      return parseReaderHtml(html);
+    } catch (error) {
+      if (isReaderFormatError(error)) {
+        logger.error('Reader page no longer matches the parser', {
+          slug,
+          chapter,
+          message: error.message,
+        });
+      }
+      throw error;
+    }
   } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') throw err;
-    throw new ReaderError(
-      `Network request failed: ${err instanceof Error ? err.message : String(err)}`,
-      undefined,
-      slug,
-      chapter,
-    );
+    if (err instanceof Error && err.name === 'AbortError') {
+      if (timed.didTimeOut()) {
+        throw new ReaderError(
+          'The reader took too long to respond. Check your connection and try again.',
+          undefined,
+          slug,
+          chapter,
+        );
+      }
+      // Caller aborted (screen unmounted / request superseded): let it through.
+      throw err;
+    }
+    throw err;
+  } finally {
+    timed.cleanup();
   }
-
-  if (res.status === 404) {
-    throw new ReaderError('Chapter not found on PornhwaDB Reader', 404, slug, chapter);
-  }
-
-  if (!res.ok) {
-    throw new ReaderError(
-      `Reader returned status ${res.status}`,
-      res.status,
-      slug,
-      chapter,
-    );
-  }
-
-  const html = await res.text();
-  return parseReaderHtml(html);
 }

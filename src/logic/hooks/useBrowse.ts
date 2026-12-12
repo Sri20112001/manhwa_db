@@ -23,6 +23,15 @@ export function filtersToParams(filters: BrowseFilters): ListPornhwaParams {
   }
   if (filters.rating.min > DEFAULT_FILTERS.rating.min) params.minRating = filters.rating.min;
   if (filters.rating.max < DEFAULT_FILTERS.rating.max) params.maxRating = filters.rating.max;
+  if (filters.year.min > DEFAULT_FILTERS.year.min) params['releaseYear[gte]'] = filters.year.min;
+  if (filters.year.max < DEFAULT_FILTERS.year.max) params['releaseYear[lte]'] = filters.year.max;
+  if (filters.chapters.min > DEFAULT_FILTERS.chapters.min) {
+    params['chapterCount[gte]'] = filters.chapters.min;
+  }
+  if (filters.chapters.max < DEFAULT_FILTERS.chapters.max) {
+    params['chapterCount[lte]'] = filters.chapters.max;
+  }
+  if (filters.characterTags.length > 0) params.characterTags = filters.characterTags.join(',');
   return params;
 }
 

@@ -1,6 +1,6 @@
 # Pornhwa DB Mobile
 
-A dark-first, image-led mobile catalogue and reading-library application for the [Pornhwa DB API](https://pornhwadb.com/api/v1), built with React Native, Expo (SDK 57), Expo Router, NativeWind (Tailwind CSS), Zustand, and TanStack Query.
+A dark-first, image-led mobile catalogue and reading-library application for the [Pornhwa DB API](https://pornhwadb.com/api/v1), built with React Native, Expo (SDK 58), Expo Router, NativeWind (Tailwind CSS), Zustand, and TanStack Query.
 
 ---
 
@@ -44,6 +44,15 @@ UI  →  Logic  →  API  →  Shared
 - **HTTP ETag Revalidation**: HTTP responses are cached with their server-supplied ETags (`phdb.etag-cache.v1`). In-flight GET requests send `If-None-Match`, returning cached payloads on HTTP 304.
 - **Persistent Write Queue**: Mutations performed while offline or during transient network failures are enqueued in FIFO order (`phdb.write-queue.v1`) and flushed automatically upon reconnection.
 - **Startup Hydration**: On app startup, both the mutation queue and ETag cache are hydrated before UI actions dispatch.
+
+---
+
+## Offline Downloads & Phone Gallery
+
+- **Offline reader copies**: Downloading a chapter writes every page plus a `chapter.json` manifest under the app's private documents folder (`downloads/<series>/<chapter>/`), so the reader opens it with no connection.
+- **Automatic gallery mirror**: Each downloaded chapter is also copied into the device's shared media library under a `ManhwaDB - <Series>` album. There is no manual "save to phone" step.
+- **Gallery access**: The Downloads and Settings screens link straight to the system Gallery app, and gallery copies stay behind when app downloads are removed.
+- **Full chapter lists**: Series pages load 50 chapters at a time and offer "Show all chapters" to fetch the complete list; the in-reader chapter sheet links to the same full list.
 
 ---
 

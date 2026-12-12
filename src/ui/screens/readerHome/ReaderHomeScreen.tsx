@@ -1,23 +1,42 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 
-import { useDownloadsStore } from '@/logic/downloads';
+import {
+  galleryLocationLabel,
+  gallerySupported,
+  openGallery,
+  useDownloadsStore,
+} from '@/logic/downloads';
 import { latestPerSeries } from '@/logic/reading/history';
 import { useRootStore } from '@/logic/store';
-import { formatBytes } from '@/shared/lib/format';
 import { useCrossAppNav } from '@/shared/lib/crossApp';
+import { formatBytes } from '@/shared/lib/format';
+import { remoteImage } from '@/shared/lib/images';
 import { LogoMark } from '@/ui/components/brand/LogoMark';
-import { ContinueReadingCard, ContinueReadingHero } from '@/ui/components/domain/ContinueReadingCard';
+import { ContinueReadingHero } from '@/ui/components/domain/ContinueReadingCard';
 import { EmptyState } from '@/ui/components/feedback/EmptyState';
 import { GlassHeader } from '@/ui/components/layout/GlassHeader';
 import { ListItem, ListSection } from '@/ui/components/layout/ListGroup';
 import { Screen } from '@/ui/components/layout/Screen';
 import { ScrollRow } from '@/ui/components/layout/ScrollRow';
 import { SectionHeader } from '@/ui/components/layout/SectionHeader';
+import { Button } from '@/ui/components/primitives/Button';
 import { IconButton } from '@/ui/components/primitives/IconButton';
-import { BookOpen, Bookmark, Compass, Download, ExternalLink, History, Settings } from '@/ui/icons';
+import {
+  BookOpen,
+  Bookmark,
+  ChevronRight,
+  Compass,
+  Download,
+  ExternalLink,
+  History,
+  Image as ImageIcon,
+  Settings,
+} from '@/ui/icons';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
+import { scrim } from '@/ui/theme/tokens';
 
 function greeting(date = new Date()): string {
   const hour = date.getHours();
@@ -33,6 +52,64 @@ function Stat({ value, label }: { value: string; label: string }) {
       <Text className="text-h2 font-inter-bold text-foreground">{value}</Text>
       <Text className="text-micro text-muted">{label}</Text>
     </View>
+  );
+}
+
+interface ShelfSeries {
+  slug: string;
+  title: string;
+  cover: string | null;
+  lastReadAt: number;
+  chaptersRead: number;
+  offline: number;
+}
+
+/** One series on the shelf; tapping it opens the full chapter list. */
+function ShelfCard({ item, onPress }: { item: ShelfSeries; onPress: () => void }) {
+  const colors = useThemeColors();
+  const meta =
+    item.chaptersRead > 0
+      ? `${item.chaptersRead} ${item.chaptersRead === 1 ? 'chapter' : 'chapters'} read`
+      : `${item.offline} ${item.offline === 1 ? 'chapter' : 'chapters'} offline`;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open all chapters of ${item.title}`}
+      onPress={onPress}
+      style={{ width: 132 }}
+      className="gap-sm active:opacity-80"
+    >
+      <View
+        className="overflow-hidden rounded-lg border border-border bg-elevated"
+        style={{ width: 132, height: 176 }}
+      >
+        <Image
+          {...remoteImage(item.cover)}
+          contentFit="cover"
+          style={{ width: '100%', height: '100%' }}
+          accessibilityIgnoresInvertColors
+        />
+        {item.offline > 0 ? (
+          <View className="absolute left-xs top-xs flex-row items-center gap-1 rounded-pill bg-black/70 px-xs py-0.5">
+            <Download size={11} color={scrim.text} />
+            <Text className="text-micro font-inter-semibold text-white">{item.offline}</Text>
+          </View>
+        ) : null}
+      </View>
+      <View className="gap-0.5">
+        <Text className="text-callout font-inter-semibold text-foreground" numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text className="text-micro text-muted" numberOfLines={1}>
+          {meta}
+        </Text>
+      </View>
+      <View className="flex-row items-center gap-0.5">
+        <Text className="text-micro font-inter-semibold text-primary">All chapters</Text>
+        <ChevronRight size={12} color={colors.primary} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -57,22 +134,82 @@ function CatalogueCard({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Home tab of the reader app: pick up where you left off. */
+/** Home tab of the reader app: resume reading, open any series' chapter list, manage offline. */
 export function ReaderHomeScreen() {
   const router = useRouter();
-  const { openCatalogue } = useCrossAppNav();
+  const colors = useThemeColors();
+  const { openCatalogue, openChapterList } = useCrossAppNav();
   const username = useRootStore((state) => state.username);
   const readingHistory = useRootStore((state) => state.readingHistory);
-  const continueReading = useMemo(() => latestPerSeries(readingHistory, 12), [readingHistory]);
-  const [hero, ...rest] = continueReading;
+  const pushToast = useRootStore((state) => state.pushToast);
+
+  const continueReading = useMemo(() => latestPerSeries(readingHistory), [readingHistory]);
+  const hero = continueReading[0];
   const finishedCount = useMemo(
     () => readingHistory.filter((entry) => entry.finished).length,
     [readingHistory],
   );
+
   const downloads = useDownloadsStore((state) => state.items);
-  const downloadList = Object.values(downloads);
+  const downloadList = useMemo(() => Object.values(downloads), [downloads]);
   const downloadCount = downloadList.length;
-  const downloadBytes = downloadList.reduce((sum, item) => sum + item.bytes, 0);
+  const downloadBytes = useMemo(
+    () => downloadList.reduce((sum, item) => sum + item.bytes, 0),
+    [downloadList],
+  );
+  const latestDownloadTitle = useMemo(
+    () => [...downloadList].sort((a, b) => b.downloadedAt - a.downloadedAt)[0]?.seriesTitle,
+    [downloadList],
+  );
+
+  // One entry per series, blending reading history and offline downloads, so
+  // every series can be opened to its complete chapter list.
+  const shelf = useMemo<ShelfSeries[]>(() => {
+    const map = new Map<string, ShelfSeries>();
+    const byRecency = [...readingHistory].sort((a, b) => b.readAt - a.readAt);
+
+    for (const entry of byRecency) {
+      const current = map.get(entry.slug);
+      if (current) {
+        current.chaptersRead += 1;
+        continue;
+      }
+      map.set(entry.slug, {
+        slug: entry.slug,
+        title: entry.seriesTitle,
+        cover: entry.coverImage,
+        lastReadAt: entry.readAt,
+        chaptersRead: 1,
+        offline: 0,
+      });
+    }
+
+    for (const item of downloadList) {
+      const current = map.get(item.slug);
+      if (current) {
+        current.offline += 1;
+        current.cover = current.cover ?? item.coverImage;
+      } else {
+        map.set(item.slug, {
+          slug: item.slug,
+          title: item.seriesTitle,
+          cover: item.coverImage,
+          lastReadAt: item.downloadedAt,
+          chaptersRead: 0,
+          offline: 1,
+        });
+      }
+    }
+
+    return [...map.values()].sort((a, b) => b.lastReadAt - a.lastReadAt);
+  }, [downloadList, readingHistory]);
+  const seriesCount = shelf.length;
+  const shelfPreview = shelf.slice(0, 12);
+
+  const handleOpenGallery = async () => {
+    if (await openGallery(latestDownloadTitle)) return;
+    pushToast('No gallery app could be opened on this device.', 'error');
+  };
 
   return (
     <Screen edges={['top']}>
@@ -96,14 +233,17 @@ export function ReaderHomeScreen() {
           </>
         }
       />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-xl pb-3xl pt-lg">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-2xl pb-3xl pt-lg">
         <View className="px-lg">
-          <Text className="text-display font-inter-bold text-foreground">
+          <Text className="text-overline font-inter-semibold text-muted">YOUR READING SPACE</Text>
+          <Text className="mt-1 text-display font-inter-bold text-foreground">
             {greeting()}
             {username ? `, ${username}` : ''}
           </Text>
-          <Text className="mt-0.5 text-callout text-muted">
-            {hero ? 'Your stories are right where you left them.' : 'Ready when you are.'}
+          <Text className="mt-1 text-callout text-muted">
+            {hero
+              ? 'Pick up where you left off, or open any series to see every chapter.'
+              : 'Download a chapter and it will be waiting here, on this device.'}
           </Text>
         </View>
 
@@ -121,28 +261,88 @@ export function ReaderHomeScreen() {
           </View>
         )}
 
-        {rest.length > 0 ? (
-          <View>
-            <SectionHeader
-              title="Continue reading"
-              onPress={() => router.push('/history')}
-              accessibilityLabel="View reading history"
-            />
+        <View className="mx-lg flex-row rounded-xl border border-border bg-card">
+          <Stat value={String(seriesCount)} label="Series" />
+          <View className="my-md w-px bg-border" />
+          <Stat value={String(finishedCount)} label="Finished" />
+          <View className="my-md w-px bg-border" />
+          <Stat value={String(downloadCount)} label="Offline" />
+        </View>
+
+        <View>
+          <SectionHeader
+            title="Your series"
+            onPressMore={() => router.push('/history')}
+            accessibilityLabel="Open reading history"
+          />
+          {shelfPreview.length > 0 ? (
             <ScrollRow>
-              {rest.map((entry) => (
-                <ContinueReadingCard key={entry.slug} entry={entry} />
+              {shelfPreview.map((item) => (
+                <ShelfCard
+                  key={item.slug}
+                  item={item}
+                  onPress={() => openChapterList(item.slug)}
+                />
               ))}
             </ScrollRow>
-          </View>
-        ) : null}
+          ) : (
+            <View className="mx-lg">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Find your first series"
+                onPress={openCatalogue}
+                className="flex-row items-center gap-md rounded-lg border border-border bg-card p-lg active:bg-elevated"
+              >
+                <View className="h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
+                  <BookOpen size={22} color={colors.primary} />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-body font-inter-semibold text-foreground">
+                    Build your shelf
+                  </Text>
+                  <Text className="text-caption text-muted">
+                    Read a chapter and its series appears here with every chapter one tap away.
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={colors.muted} />
+              </Pressable>
+            </View>
+          )}
+        </View>
 
-        {readingHistory.length > 0 ? (
-          <View className="mx-lg flex-row rounded-lg border border-border bg-card">
-            <Stat value={String(continueReading.length)} label="Series" />
-            <View className="my-md w-px bg-border" />
-            <Stat value={String(finishedCount)} label="Chapters read" />
-            <View className="my-md w-px bg-border" />
-            <Stat value={String(downloadCount)} label="Offline" />
+        {downloadCount > 0 ? (
+          <View className="mx-lg gap-md rounded-xl border border-border bg-card p-lg">
+            <View className="flex-row items-center gap-md">
+              <View className="h-10 w-10 items-center justify-center rounded-md bg-primary-soft">
+                <ImageIcon size={20} color={colors.primary} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-body font-inter-semibold text-foreground">
+                  {downloadCount} {downloadCount === 1 ? 'chapter' : 'chapters'} offline
+                </Text>
+                <Text className="text-caption text-muted">
+                  {formatBytes(downloadBytes)}
+                  {gallerySupported ? ` · also in your ${galleryLocationLabel()}` : ''}
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row gap-sm">
+              <Button
+                label="Manage downloads"
+                variant="secondary"
+                size="sm"
+                onPress={() => router.push('/downloads')}
+              />
+              {gallerySupported ? (
+                <Button
+                  label="Open gallery"
+                  variant="outline"
+                  size="sm"
+                  icon={ImageIcon}
+                  onPress={() => void handleOpenGallery()}
+                />
+              ) : null}
+            </View>
           </View>
         ) : null}
 
@@ -152,7 +352,7 @@ export function ReaderHomeScreen() {
             title="Downloads"
             subtitle={
               downloadCount === 0
-                ? 'Save chapters to read without a connection'
+                ? 'Saved chapters and their gallery copies'
                 : `${downloadCount} ${downloadCount === 1 ? 'chapter' : 'chapters'} · ${formatBytes(downloadBytes)}`
             }
             onPress={() => router.push('/downloads')}

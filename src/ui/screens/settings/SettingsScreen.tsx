@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import {
   ArrowLeft,
   Check,
   Download,
   ExternalLink,
-  FolderOpen,
   HardDrive,
+  Image as ImageIcon,
   Info,
   KeyRound,
   LogOut,
@@ -15,18 +16,20 @@ import {
 } from '@/ui/icons';
 
 import { cacheEntryCount, clearCache } from '@/api/cache';
+import { asyncStoragePersister } from '@/logic/query/persistence';
 import {
   downloadsSupported,
-  phoneFolderLabel,
-  phoneFolderNeedsPicking,
-  phoneStorageSupported,
-  pickPhoneFolder,
+  galleryLocationLabel,
+  gallerySupported,
+  openGallery,
   useDownloadsStore,
 } from '@/logic/downloads';
+import { estimateCacheBytes } from '@/shared/lib/storage';
 import { formatBytes } from '@/shared/lib/format';
 import { disconnectAccount } from '@/logic/usecases/connectAccount';
 import { useRootStore } from '@/logic/store';
 import { useSafeBack } from '@/shared/lib/navigation';
+import { loadApiKey, maskApiKey, peekApiKey } from '@/shared/lib/secure';
 import type { AccentColor, TextSize, ThemeMode } from '@/shared/types/filters';
 import { Avatar } from '@/ui/components/primitives/Avatar';
 import { GlassHeader } from '@/ui/components/layout/GlassHeader';
@@ -34,7 +37,6 @@ import { ListAction, ListItem, ListSection } from '@/ui/components/layout/ListGr
 import { IconButton } from '@/ui/components/primitives/IconButton';
 import { Screen } from '@/ui/components/layout/Screen';
 import { Segmented } from '@/ui/components/primitives/Segmented';
-import { Switch } from '@/ui/components/primitives/Switch';
 import { ACCENT_PALETTES } from '@/ui/theme/tokens';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 
@@ -52,6 +54,7 @@ function Field({ label, value, children }: { label: string; value?: string; chil
 
 export function SettingsScreen() {
   const { goBack, router } = useSafeBack();
+  const queryClient = useQueryClient();
   const themeColors = useThemeColors();
 
   const uid = useRootStore((state) => state.uid);
@@ -67,24 +70,44 @@ export function SettingsScreen() {
   const downloads = useDownloadsStore((state) => state.items);
   const downloadCount = Object.keys(downloads).length;
   const downloadBytes = Object.values(downloads).reduce((sum, item) => sum + item.bytes, 0);
-  const saveToPhone = useDownloadsStore((state) => state.saveToPhone);
-  const setSaveToPhone = useDownloadsStore((state) => state.setSaveToPhone);
-  const phoneFolderUri = useDownloadsStore((state) => state.phoneFolderUri);
-  const folderLabel = phoneFolderLabel(phoneFolderUri);
-
-  const handleSaveToPhone = (value: boolean) => {
-    setSaveToPhone(value);
-    if (value && phoneFolderNeedsPicking && !phoneFolderUri) void pickPhoneFolder();
-  };
 
   const [cacheCount, setCacheCount] = useState(() => cacheEntryCount());
+  const [cacheBytes, setCacheBytes] = useState(0);
+  const [maskedKey, setMaskedKey] = useState(() => maskApiKey(peekApiKey()));
+
+  useEffect(() => {
+    let active = true;
+    void estimateCacheBytes().then((bytes) => {
+      if (active) setCacheBytes(bytes);
+    });
+    return () => {
+      active = false;
+    };
+  }, [cacheCount]);
+
+  useEffect(() => {
+    let active = true;
+    void loadApiKey().then((key) => {
+      if (active) setMaskedKey(maskApiKey(key));
+    });
+    return () => {
+      active = false;
+    };
+  }, [uid]);
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
   const sdkVersion = Constants.expoConfig?.sdkVersion ?? '—';
 
-  const handleClearCache = () => {
+  const handleClearCache = async () => {
     clearCache();
+    queryClient.clear();
+    try {
+      await asyncStoragePersister.removeClient();
+    } catch {
+      // Nothing persisted to remove.
+    }
     setCacheCount(cacheEntryCount());
+    setCacheBytes(await estimateCacheBytes());
     pushToast('Cache cleared', 'success');
   };
 
@@ -193,8 +216,8 @@ export function SettingsScreen() {
           <ListSection
             title="Downloads"
             footer={
-              phoneStorageSupported
-                ? 'Phone copies are plain images in ManhwaDB/Series/Chapter folders, so they stay even if you remove them from the app.'
+              gallerySupported
+                ? 'Every downloaded chapter is copied automatically to your phone gallery, in a "ManhwaDB - Series" album. Nothing to save by hand.'
                 : undefined
             }
           >
@@ -208,34 +231,17 @@ export function SettingsScreen() {
               }
               onPress={() => router.push('/downloads')}
             />
-            {phoneStorageSupported ? (
+            {gallerySupported ? (
               <ListItem
-                icon={FolderOpen}
-                title="Also save to phone"
-                subtitle="Keep a copy in your phone's storage"
+                icon={ImageIcon}
+                title="Phone gallery"
+                subtitle={`Chapter images are added to ${galleryLocationLabel()} automatically`}
                 trailing={
-                  <Switch
-                    value={saveToPhone}
-                    onValueChange={handleSaveToPhone}
-                    accessibilityLabel="Save downloaded chapters to phone storage"
+                  <ListAction
+                    label="Open"
+                    accessibilityLabel="Open the phone gallery"
+                    onPress={() => void openGallery()}
                   />
-                }
-              />
-            ) : null}
-            {phoneStorageSupported && saveToPhone ? (
-              <ListItem
-                icon={HardDrive}
-                tone="muted"
-                title="Folder"
-                subtitle={folderLabel ?? 'Not chosen yet'}
-                trailing={
-                  phoneFolderNeedsPicking ? (
-                    <ListAction
-                      label={phoneFolderUri ? 'Change' : 'Choose'}
-                      accessibilityLabel={phoneFolderUri ? 'Change download folder' : 'Choose download folder'}
-                      onPress={() => void pickPhoneFolder()}
-                    />
-                  ) : undefined
                 }
               />
             ) : null}
@@ -249,18 +255,28 @@ export function SettingsScreen() {
             subtitle={
               cacheCount === 0
                 ? 'Nothing cached right now'
-                : `${cacheCount} cached ${cacheCount === 1 ? 'response' : 'responses'}`
+                : `${cacheCount} cached ${cacheCount === 1 ? 'response' : 'responses'}${
+                    cacheBytes > 0 ? ` · ${formatBytes(cacheBytes)}` : ''
+                  }`
             }
             trailing={
               cacheCount > 0 ? (
-                <ListAction label="Clear" accessibilityLabel="Clear cached data" onPress={handleClearCache} />
+                <ListAction
+                  label="Clear"
+                  accessibilityLabel="Clear cached data"
+                  onPress={() => void handleClearCache()}
+                />
               ) : undefined
             }
           />
         </ListSection>
 
         <ListSection title="Account & security">
-          <ListItem icon={KeyRound} title="Personal API key" subtitle="phdb_live_••••••••••••" />
+          <ListItem
+            icon={KeyRound}
+            title="Personal API key"
+            subtitle={maskedKey || 'Not available'}
+          />
           <ListItem
             icon={LogOut}
             tone="destructive"

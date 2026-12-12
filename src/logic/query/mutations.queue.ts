@@ -29,6 +29,7 @@ import {
 } from '@/api/endpoints/reviews';
 import { ApiError, AuthError, RateLimitError } from '@/api/errors';
 import { RETRY } from '@/shared/constants/caps';
+import { logger } from '@/shared/lib/logger';
 import { STORAGE_KEYS, readJson, writeJson } from '@/shared/lib/storage';
 
 import { queryClient } from './client';
@@ -75,11 +76,25 @@ let counter = 0;
 let flushing = false;
 let hydrated = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
+let persistHandle: ReturnType<typeof setTimeout> | null = null;
+let lastDropNoticeAt = 0;
+
+/**
+ * Persist at most once per interval. Enqueuing a burst (e.g. marking several
+ * chapters read) used to write the whole queue to AsyncStorage on every item.
+ */
+function schedulePersist(): void {
+  if (persistHandle) return;
+  persistHandle = setTimeout(() => {
+    persistHandle = null;
+    void writeJson(STORAGE_KEYS.writeQueue, [...items]);
+  }, 500);
+}
 
 function notify(): void {
   const snapshot = [...items];
   listeners.forEach((listener) => listener(snapshot));
-  void writeJson(STORAGE_KEYS.writeQueue, snapshot);
+  schedulePersist();
   scheduleFlush();
 }
 
@@ -145,7 +160,19 @@ export function enqueueWrite(write: QueuedWrite, accountId?: string): string {
   counter += 1;
   const id = `w${Date.now()}-${counter}`;
   if (items.length >= MAX_QUEUE_ITEMS) {
-    items.shift();
+    const dropped = items.shift();
+    logger.warn('Write queue full; dropping the oldest pending change', {
+      droppedId: dropped?.id,
+      droppedKind: dropped?.write.kind,
+      accountId: dropped?.accountId,
+    });
+    // At most one warning per minute so a queued burst cannot spam the UI.
+    if (Date.now() - lastDropNoticeAt > 60_000) {
+      lastDropNoticeAt = Date.now();
+      useRootStore
+        .getState()
+        .pushToast('Pending changes are full; the oldest one was dropped.', 'error');
+    }
   }
   items.push({
     id,
@@ -226,6 +253,8 @@ export async function flushQueue(): Promise<void> {
   if (!hasKey || !currentUid) return;
 
   flushing = true;
+  let synced = 0;
+  let changed = false;
   try {
     let index = 0;
     while (index < items.length) {
@@ -245,18 +274,15 @@ export async function flushQueue(): Promise<void> {
       try {
         await execute(head.write);
         items.splice(index, 1);
-        useRootStore.getState().pushToast('Synced pending change', 'success');
-        void queryClient.invalidateQueries({ queryKey: ['tracking'] });
-        void queryClient.invalidateQueries({ queryKey: ['me'] });
-        notify();
+        synced += 1;
+        changed = true;
       } catch (error) {
         if (error instanceof RateLimitError) {
           head.nextAttemptAt = Date.now() + error.retryAfterSeconds * 1_000;
-          notify();
+          changed = true;
           break;
         }
         if (error instanceof AuthError) {
-          notify();
           break;
         }
         if (
@@ -266,22 +292,44 @@ export async function flushQueue(): Promise<void> {
           error.status !== 429
         ) {
           items.splice(index, 1);
+          changed = true;
+          logger.warn('Dropping rejected queued change', {
+            kind: head.write.kind,
+            status: error.status,
+            message: error.message,
+          });
           useRootStore.getState().pushToast(error.message, 'error');
-          notify();
           continue;
         }
         head.attempts += 1;
         if (head.attempts >= RETRY.queueMaxAttempts) {
           items.splice(index, 1);
+          logger.error('Queued change exhausted its retries', {
+            kind: head.write.kind,
+            attempts: head.attempts,
+          });
           useRootStore.getState().pushToast('A queued change could not be synced.', 'error');
         } else {
           head.nextAttemptAt = Date.now() + backoffMs(head.attempts);
         }
-        notify();
+        changed = true;
         break;
       }
     }
   } finally {
     flushing = false;
+    // One toast and one invalidation per flush instead of one per item.
+    if (synced > 0) {
+      const store = useRootStore.getState();
+      store.pushToast(
+        synced === 1 ? 'Synced pending change' : `Synced ${synced} pending changes`,
+        'success',
+      );
+      void queryClient.invalidateQueries({ queryKey: ['tracking'] });
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+    }
+    // Only re-notify when the queue actually changed. Otherwise a queue that
+    // holds another account's writes would reschedule itself every 250 ms.
+    if (changed) notify();
   }
 }

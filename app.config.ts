@@ -52,6 +52,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-image',
     'expo-status-bar',
     [
+      'expo-media-library',
+      {
+        // Downloaded chapters are mirrored to the phone gallery automatically.
+        photosPermission:
+          'Pornhwa Reader adds chapters you download to your photo library so you can view them in your gallery app.',
+        savePhotosPermission:
+          'Pornhwa Reader saves chapters you download to your photo library.',
+        granularPermissions: ['photo'],
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         image: './assets/images/splash.png',

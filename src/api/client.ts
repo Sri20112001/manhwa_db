@@ -1,10 +1,12 @@
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios';
 
 import { API_BASE_URL, API_KEY_HEADER, REQUEST_TIMEOUT_MS } from '@/shared/constants/config';
+import { logger } from '@/shared/lib/logger';
 import { loadApiKey } from '@/shared/lib/secure';
 
 import {
   cacheKey,
+  deleteCacheEntry,
   getCacheEntry,
   isNoStore,
   parseMaxAge,
@@ -84,6 +86,19 @@ http.interceptors.response.use(
         response.data = cached.payload;
         return response;
       }
+
+      // The entry was evicted between sending If-None-Match and receiving the
+      // 304, so there is no body to replay. Drop any leftover entry and reject:
+      // the next attempt sends no conditional header and gets a fresh 200
+      // instead of resolving `undefined` as if it were valid data.
+      if (requestKey) deleteCacheEntry(requestKey);
+      logger.warn('304 without cached payload; forcing a fresh request', {
+        requestKey,
+        url: response.config.url,
+      });
+      return Promise.reject(
+        new NetworkError('The cached copy expired. Please try again.'),
+      );
     }
 
     if (requestKey && response.status === 200 && !isNoStore(cacheControl)) {

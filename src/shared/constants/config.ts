@@ -1,3 +1,5 @@
+import { INFO_APP_SCHEME, IS_READER_APP, READER_APP_SCHEME } from './variant';
+
 /**
  * Expo web in development: browsers enforce CORS, and pornhwadb.com /
  * pornhwareader.com do not allow cross-origin calls from localhost. In that
@@ -42,8 +44,6 @@ export const READER_BASE_URL =
  * Where reader chapter pages are fetched from.
  */
 export const READER_FETCH_BASE_URL = viaWebDevProxy('reader', READER_BASE_URL);
-
-import { INFO_APP_SCHEME, IS_READER_APP, READER_APP_SCHEME } from './variant';
 
 export const APP_NAME = IS_READER_APP ? 'Pornhwa Reader' : 'Pornhwa DB';
 export const APP_SCHEME = IS_READER_APP ? READER_APP_SCHEME : INFO_APP_SCHEME;

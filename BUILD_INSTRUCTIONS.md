@@ -85,8 +85,8 @@ npx create-expo-app@latest pornhwa-db-mobile --template expo-template-blank-type
 ```
 
 Runtime deps (install with `npx expo install` where an Expo config exists, else `npm i`):
-- `expo` (SDK 57), `expo-router`, `expo-secure-store`, `expo-image`, `expo-font`,
-  `expo-constants`, `expo-linking`, `expo-status-bar`, `expo-haptics`
+- `expo` (SDK 58), `expo-router`, `expo-secure-store`, `expo-image`, `expo-font`,
+  `expo-constants`, `expo-linking`, `expo-status-bar`
 - `react-native`, `react`, `react-native-safe-area-context`, `react-native-screens`,
   `react-native-svg`, `react-native-reanimated`, `react-native-gesture-handler`
 - `@react-native-async-storage/async-storage`
@@ -98,7 +98,6 @@ Runtime deps (install with `npx expo install` where an Expo config exists, else 
 - `nativewind`, `tailwindcss`
 - `lucide-react-native`
 - `date-fns`
-- `zod`, `react-hook-form`, `@hookform/resolvers`
 
 Dev deps & test runner:
 - `openapi-typescript`, `typescript`, `eslint`, `prettier`, `tsx` (test runner via Node 22 `node:test`)
@@ -456,7 +455,7 @@ Lists (browse/detail/create), Profile, Activity feed, Notifications tray, Stats/
 *Exit:* all listed screens functional with live data.
 
 **M4 — Authoring**
-Write/edit review + rating flow (react-hook-form + zod, optimistic + queued writes).
+Write/edit review + rating flow (controlled inputs backed by the store, optimistic + queued writes).
 *Exit:* create/edit/delete review and rating; reflected in library & series detail.
 
 **M5 — Settings & polish**

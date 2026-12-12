@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, SectionList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
@@ -6,11 +6,9 @@ import {
   deleteAllDownloads,
   deleteDownload,
   downloadsSupported,
-  hasPhoneFolder,
-  phoneFolderLabel,
-  phoneStorageSupported,
-  pickPhoneFolder,
-  saveDownloadToPhone,
+  galleryLocationLabel,
+  gallerySupported,
+  openGallery,
   useDownloadsStore,
   type DownloadedChapter,
 } from '@/logic/downloads';
@@ -19,13 +17,12 @@ import { confirmAction } from '@/shared/lib/confirm';
 import { formatBytes } from '@/shared/lib/format';
 import { useSafeBack } from '@/shared/lib/navigation';
 import { CoverThumb } from '@/ui/components/cover/CoverThumb';
-import { ProgressBar } from '@/ui/components/domain/ProgressBar';
 import { EmptyState } from '@/ui/components/feedback/EmptyState';
 import { GlassHeader } from '@/ui/components/layout/GlassHeader';
 import { Screen } from '@/ui/components/layout/Screen';
 import { Button } from '@/ui/components/primitives/Button';
 import { IconButton } from '@/ui/components/primitives/IconButton';
-import { ArrowLeft, Download, FolderOpen, HardDrive, Trash2 } from '@/ui/icons';
+import { ArrowLeft, Download, HardDrive, Image as ImageIcon, Trash2 } from '@/ui/icons';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 
 interface SeriesGroup {
@@ -43,7 +40,7 @@ function DownloadRow({ item, last }: { item: DownloadedChapter; last: boolean })
     confirmAction(
       {
         title: 'Remove download?',
-        message: `${item.seriesTitle} · ${item.chapterTitle} will be removed from the app's offline downloads. Any copy in your phone folder is kept.`,
+        message: `${item.seriesTitle} · ${item.chapterTitle} will be removed from the app's offline downloads. Any copy in your phone gallery is kept.`,
         confirmLabel: 'Remove',
         destructive: true,
       },
@@ -100,11 +97,8 @@ export function DownloadsScreen() {
   const { goBack } = useSafeBack('/(tabs)/profile');
   const items = useDownloadsStore((state) => state.items);
   const active = useDownloadsStore((state) => state.active);
-  const saveToPhone = useDownloadsStore((state) => state.saveToPhone);
-  const phoneFolderUri = useDownloadsStore((state) => state.phoneFolderUri);
   const pushToast = useRootStore((state) => state.pushToast);
   const colors = useThemeColors();
-  const [copying, setCopying] = useState<{ done: number; total: number } | null>(null);
 
   const list = useMemo(
     () => Object.values(items).sort((a, b) => b.downloadedAt - a.downloadedAt),
@@ -137,28 +131,16 @@ export function DownloadsScreen() {
     }));
   }, [list]);
 
-  const handleCopyAll = async () => {
-    if (!hasPhoneFolder() && !(await pickPhoneFolder())) return;
-    setCopying({ done: 0, total: list.length });
-    let saved = 0;
-    for (const [index, item] of list.entries()) {
-      if (await saveDownloadToPhone(item.slug, item.chapter)) saved += 1;
-      setCopying({ done: index + 1, total: list.length });
-    }
-    setCopying(null);
-    if (saved === list.length) {
-      const where = phoneFolderLabel(useDownloadsStore.getState().phoneFolderUri) ?? 'your phone';
-      pushToast(`Saved ${saved} ${saved === 1 ? 'chapter' : 'chapters'} to ${where}`, 'success');
-    } else {
-      pushToast(`Saved ${saved} of ${list.length} chapters to your phone. Check the folder in Settings.`, 'error');
-    }
+  const handleOpenGallery = async () => {
+    if (await openGallery(list[0]?.seriesTitle)) return;
+    pushToast('No gallery app could be opened on this device.', 'error');
   };
 
   const handleClear = () =>
     confirmAction(
       {
         title: 'Remove all downloads?',
-        message: `${list.length} ${list.length === 1 ? 'chapter' : 'chapters'} (${formatBytes(totalBytes)}) will be removed from the app's offline downloads. Copies in your phone folder are kept.`,
+        message: `${list.length} ${list.length === 1 ? 'chapter' : 'chapters'} (${formatBytes(totalBytes)}) will be removed from the app's offline downloads. Copies in your phone gallery are kept.`,
         confirmLabel: 'Remove all',
         destructive: true,
       },
@@ -182,34 +164,26 @@ export function DownloadsScreen() {
           </View>
         </View>
 
-        {phoneStorageSupported && saveToPhone ? (
+        {gallerySupported ? (
           <>
             <View className="h-px bg-border" />
             <View className="flex-row items-center gap-sm">
-              <FolderOpen size={16} color={colors.muted} />
+              <ImageIcon size={16} color={colors.muted} />
               <Text className="flex-1 text-caption text-muted" numberOfLines={2}>
-                Also saved to{' '}
+                Also in{' '}
                 <Text className="font-inter-semibold text-foreground">
-                  {phoneFolderLabel(phoneFolderUri) ?? 'a phone folder (not chosen yet)'}
-                </Text>
+                  {galleryLocationLabel()}
+                </Text>{' '}
+                automatically · ManhwaDB albums
               </Text>
             </View>
-            {copying ? (
-              <View className="gap-xs">
-                <ProgressBar ratio={copying.total ? copying.done / copying.total : 0} />
-                <Text className="text-micro text-muted">
-                  Saving {copying.done} of {copying.total}…
-                </Text>
-              </View>
-            ) : (
-              <Button
-                label="Save all to phone"
-                icon={Download}
-                variant="secondary"
-                size="sm"
-                onPress={() => void handleCopyAll()}
-              />
-            )}
+            <Button
+              label="Open phone gallery"
+              icon={ImageIcon}
+              variant="secondary"
+              size="sm"
+              onPress={() => void handleOpenGallery()}
+            />
           </>
         ) : null}
       </View>
@@ -222,7 +196,16 @@ export function DownloadsScreen() {
         title="Downloads"
         right={
           list.length > 0 ? (
-            <IconButton icon={Trash2} accessibilityLabel="Remove all downloads" onPress={handleClear} />
+            <>
+              {gallerySupported ? (
+                <IconButton
+                  icon={ImageIcon}
+                  accessibilityLabel="Open the phone gallery"
+                  onPress={() => void handleOpenGallery()}
+                />
+              ) : null}
+              <IconButton icon={Trash2} accessibilityLabel="Remove all downloads" onPress={handleClear} />
+            </>
           ) : null
         }
       />
@@ -243,7 +226,7 @@ export function DownloadsScreen() {
               title={downloadsSupported ? 'No downloads yet' : 'Downloads need the mobile app'}
               description={
                 downloadsSupported
-                  ? 'Tap the download button in the reader to keep a chapter for reading without a connection.'
+                  ? `Tap download in the reader. The chapter is kept for offline reading and copied to your ${gallerySupported ? galleryLocationLabel() : 'phone'} automatically.`
                   : 'Saving chapters for offline reading works in the Android and iOS apps.'
               }
             />

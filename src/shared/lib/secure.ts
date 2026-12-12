@@ -2,9 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+import { logger } from './logger';
+
 const API_KEY_SLOT = 'phdb.api-key';
 
 let cached: string | null | undefined;
+let warnedPlaintext = false;
 
 async function canUseSecureStore(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
@@ -26,6 +29,10 @@ async function readPlaintextKey(): Promise<string | null> {
 async function writePlaintextKey(key: string): Promise<void> {
   try {
     await AsyncStorage.setItem(API_KEY_SLOT, key);
+    if (!warnedPlaintext && Platform.OS !== 'web') {
+      warnedPlaintext = true;
+      logger.warn('Secure storage unavailable; API key is stored without OS encryption');
+    }
   } catch {
     // The in-memory cache is authoritative for this session.
   }

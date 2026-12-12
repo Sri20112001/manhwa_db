@@ -38,6 +38,10 @@ export function getCacheEntry(key: string): CacheEntry | undefined {
   return store.get(key);
 }
 
+export function deleteCacheEntry(key: string): void {
+  if (store.delete(key)) schedulePersist();
+}
+
 export function setCacheEntry(key: string, entry: CacheEntry): void {
   if (!store.has(key) && store.size >= MAX_ENTRIES) {
     let oldestKey: string | undefined;

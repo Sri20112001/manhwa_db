@@ -3,15 +3,18 @@ import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { RotateCcw } from '@/ui/icons';
 
+import { useGenreTags } from '@/logic/hooks/useGenreTags';
 import { useRootStore } from '@/logic/store';
 import { Button } from '@/ui/components/primitives/Button';
 import { Chip } from '@/ui/components/primitives/Chip';
 import { IconButton } from '@/ui/components/primitives/IconButton';
 import { RangeSlider } from '@/ui/components/primitives/Slider';
 import { Segmented } from '@/ui/components/primitives/Segmented';
+import { CHAPTER_BOUNDS, YEAR_BOUNDS } from '@/shared/types/filters';
 import type { BrowseFilters, SeriesStatus } from '@/shared/types/filters';
 
-const TAG_OPTIONS = [
+/** Shown only while the tag list loads (or when offline with no cache). */
+const FALLBACK_TAG_OPTIONS = [
   'Action',
   'Harem',
   'Romance',
@@ -39,6 +42,9 @@ export function FilterSheetModal() {
   const currentFilters = useRootStore((state) => state.browseFilters);
   const patchFilters = useRootStore((state) => state.patchFilters);
   const resetFilters = useRootStore((state) => state.resetFilters);
+  const { tags, isPending: tagsPending } = useGenreTags();
+
+  const tagOptions = tags.length > 0 ? tags : FALLBACK_TAG_OPTIONS;
 
   const [draft, setDraft] = useState<BrowseFilters>({ ...currentFilters });
 
@@ -110,9 +116,12 @@ export function FilterSheetModal() {
                 { label: 'Any', value: 'any' },
                 { label: 'Yaoi', value: 'yaoi' },
                 { label: 'Yuri', value: 'yuri' },
+                { label: 'None', value: 'none' },
               ]}
               value={draft.orientation}
-              onChange={(val) => setDraft((prev) => ({ ...prev, orientation: val as 'any' | 'yaoi' | 'yuri' }))}
+              onChange={(val) =>
+                setDraft((prev) => ({ ...prev, orientation: val as BrowseFilters['orientation'] }))
+              }
             />
           </View>
 
@@ -133,7 +142,10 @@ export function FilterSheetModal() {
               </View>
             </View>
             <View className="flex-row flex-wrap gap-sm">
-              {TAG_OPTIONS.map((tag) => (
+              {tagsPending && tags.length === 0 ? (
+                <Text className="text-caption text-muted">Loading tags…</Text>
+              ) : null}
+              {tagOptions.map((tag) => (
                 <Chip
                   key={tag}
                   label={tag}
@@ -163,8 +175,8 @@ export function FilterSheetModal() {
               RELEASE YEAR ({draft.year.min} – {draft.year.max})
             </Text>
             <RangeSlider
-              min={1995}
-              max={2026}
+              min={YEAR_BOUNDS.min}
+              max={YEAR_BOUNDS.max}
               step={1}
               value={draft.year}
               onChange={(year) => setDraft((prev) => ({ ...prev, year }))}
@@ -176,8 +188,8 @@ export function FilterSheetModal() {
               CHAPTERS ({draft.chapters.min} – {draft.chapters.max})
             </Text>
             <RangeSlider
-              min={1}
-              max={500}
+              min={CHAPTER_BOUNDS.min}
+              max={CHAPTER_BOUNDS.max}
               step={5}
               value={draft.chapters}
               onChange={(chapters) => setDraft((prev) => ({ ...prev, chapters }))}

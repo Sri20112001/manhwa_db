@@ -64,6 +64,27 @@ test('Client - revalidates with If-None-Match and replays the cached 304 payload
   assert.deepEqual(replayed, envelope, '304 must replay the cached payload');
 });
 
+test('Client - rejects a 304 that has no cached payload', async () => {
+  clearCache();
+  useRootStore.getState().setSession({ uid: 'user-Z', username: 'zed', scopes: [] });
+
+  await assert.rejects(
+    () =>
+      apiRequest({
+        url: '/me',
+        adapter: (config) =>
+          Promise.resolve({
+            data: undefined,
+            status: 304,
+            statusText: 'Not Modified',
+            headers: {},
+            config,
+          }),
+      }),
+    /cached copy expired/i,
+  );
+});
+
 test('Client - does not cache responses marked no-store', async () => {
   clearCache();
   useRootStore.getState().setSession({ uid: 'user-Z', username: 'zed', scopes: [] });

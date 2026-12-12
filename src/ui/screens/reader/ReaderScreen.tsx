@@ -15,6 +15,7 @@ import { useSafeBack } from '@/shared/lib/navigation';
 import type { Chapter } from '@/shared/types/models';
 import { ChapterRow } from '@/ui/components/domain/ChapterRow';
 import { Avatar } from '@/ui/components/primitives/Avatar';
+import { Button } from '@/ui/components/primitives/Button';
 import { EmptyState } from '@/ui/components/feedback/EmptyState';
 import { ErrorState } from '@/ui/components/feedback/ErrorState';
 import { GlassHeader } from '@/ui/components/layout/GlassHeader';
@@ -130,7 +131,16 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
   const [segment, setSegment] = useState<'chapters' | 'scenes'>('chapters');
 
   const { series } = useSeries(slug);
-  const { chapters, isPending, isError, refetch } = useChapters(slug, series?.id ?? 0);
+  const {
+    chapters,
+    total,
+    isPending,
+    isError,
+    refetch,
+    hasNextPage,
+    fetchAll,
+    isFetchingNextPage,
+  } = useChapters(slug, series?.id ?? 0);
   const { isFavorited, setFavorited } = useFavorite(slug);
   const { favorite } = useTrackingMutations();
   const { total: bookmarkTotal } = useBookmarks();
@@ -208,8 +218,8 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
       <View className="border-b border-border px-lg py-sm">
         <Segmented
           options={[
-            { label: `Chapters (${chapters.length})`, value: 'chapters' },
-            { label: `Scenes (${chapters.length})`, value: 'scenes' },
+            { label: `Chapters (${total})`, value: 'chapters' },
+            { label: `Scenes (${total})`, value: 'scenes' },
           ]}
           value={segment}
           onChange={(val) => setSegment(val as 'chapters' | 'scenes')}
@@ -239,33 +249,52 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
               description="No chapters or scenes listed for this manhwa."
             />
           </View>
-        ) : segment === 'chapters' ? (
-          <View>
-            {chapters.map((ch) => (
-              <ChapterRow
-                key={ch.id}
-                chapter={ch}
-                pornhwaId={series?.id}
-                slug={slug}
-                seriesTitle={series?.title ?? ''}
-                coverImage={series?.coverImage ?? null}
-                showCharacters={true}
-              />
-            ))}
-          </View>
         ) : (
-          <View className="flex-row flex-wrap gap-sm p-lg">
-            {chapters.map((ch) => (
-              <SceneCard
-                key={ch.id}
-                chapter={ch}
-                slug={slug}
-                pornhwaId={series?.id}
-                seriesTitle={series?.title ?? ''}
-                coverImage={series?.coverImage ?? null}
-              />
-            ))}
-          </View>
+          <>
+            {segment === 'chapters' ? (
+              <View>
+                {chapters.map((ch) => (
+                  <ChapterRow
+                    key={ch.id}
+                    chapter={ch}
+                    pornhwaId={series?.id}
+                    slug={slug}
+                    seriesTitle={series?.title ?? ''}
+                    coverImage={series?.coverImage ?? null}
+                    showCharacters={true}
+                  />
+                ))}
+              </View>
+            ) : (
+              <View className="flex-row flex-wrap gap-sm p-lg">
+                {chapters.map((ch) => (
+                  <SceneCard
+                    key={ch.id}
+                    chapter={ch}
+                    slug={slug}
+                    pornhwaId={series?.id}
+                    seriesTitle={series?.title ?? ''}
+                    coverImage={series?.coverImage ?? null}
+                  />
+                ))}
+              </View>
+            )}
+
+            {hasNextPage ? (
+              <View className="items-center px-lg pb-3xl pt-lg">
+                <Button
+                  label={
+                    isFetchingNextPage
+                      ? 'Loading chapters…'
+                      : `Show all ${total} ${total === 1 ? 'chapter' : 'chapters'}`
+                  }
+                  variant="outline"
+                  disabled={isFetchingNextPage}
+                  onPress={() => void fetchAll()}
+                />
+              </View>
+            ) : null}
+          </>
         )}
       </ScrollView>
 

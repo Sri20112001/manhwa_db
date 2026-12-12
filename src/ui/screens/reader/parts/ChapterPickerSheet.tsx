@@ -5,9 +5,10 @@ import { useChapters } from '@/logic/hooks/useChapters';
 import { useDownloadsStore, downloadId } from '@/logic/downloads/store';
 import { useRootStore } from '@/logic/store';
 import { findHistory } from '@/logic/reading/history';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { Spinner } from '@/ui/components/feedback/Spinner';
 import { Sheet } from '@/ui/components/primitives/Sheet';
-import { Check, Download } from '@/ui/icons';
+import { Check, ChevronRight, Download } from '@/ui/icons';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 
 interface ChapterPickerSheetProps {
@@ -29,7 +30,8 @@ export function ChapterPickerSheet({
   onSelect,
 }: ChapterPickerSheetProps) {
   const colors = useThemeColors();
-  const { chapters, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } = useChapters(
+  const { openChapterList } = useCrossAppNav();
+  const { chapters, total, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } = useChapters(
     visible ? slug : '',
     pornhwaId,
   );
@@ -49,8 +51,23 @@ export function ChapterPickerSheet({
 
   return (
     <Sheet visible={visible} onClose={onClose} accessibilityLabel="Choose a chapter">
-      <View className="px-lg pb-sm">
-        <Text className="text-h3 font-inter-bold text-foreground">Chapters</Text>
+      <View className="flex-row items-center justify-between px-lg pb-sm">
+        <Text className="text-h3 font-inter-bold text-foreground">
+          Chapters{total > 0 ? ` (${total})` : ''}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="See all chapters"
+          hitSlop={8}
+          onPress={() => {
+            onClose();
+            openChapterList(slug);
+          }}
+          className="flex-row items-center gap-1 active:opacity-70"
+        >
+          <Text className="text-caption font-inter-semibold text-primary">See all</Text>
+          <ChevronRight size={14} color={colors.primary} />
+        </Pressable>
       </View>
       {isPending ? (
         <View className="items-center py-xl">

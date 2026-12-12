@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
@@ -44,7 +43,12 @@ export function LibraryScreen() {
   const setLibrarySort = useRootStore((state) => state.setLibrarySort);
   const setLibraryViewMode = useRootStore((state) => state.setLibraryViewMode);
 
-  const [sortIndex, setSortIndex] = useState(0);
+  // Keep the icon/label in sync with the persisted sort instead of a local counter;
+  // otherwise reopening the screen shows "Updated" while the list is sorted differently.
+  const sortIndex = Math.max(
+    0,
+    SORTS.findIndex((sort) => sort.value === librarySort),
+  );
 
   const {
     entries,
@@ -63,9 +67,8 @@ export function LibraryScreen() {
 
   const handleCycleSort = () => {
     const next = (sortIndex + 1) % SORTS.length;
-    setSortIndex(next);
-    const selected = SORTS[next]!;
-    setLibrarySort(selected.value);
+    const selected = SORTS[next];
+    if (selected) setLibrarySort(selected.value);
   };
 
   const handleToggleView = () => {

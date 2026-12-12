@@ -27,7 +27,6 @@ import {
 import {
   deleteDownload,
   downloadChapter,
-  ensurePhoneFolder,
   downloadId,
   downloadsSupported,
   useDownloadsStore,
@@ -267,7 +266,7 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
       confirmAction(
         {
           title: 'Remove download?',
-          message: `${chapterDetail.title} will be removed from the app's offline downloads. Any copy saved in your phone folder is kept.`,
+          message: `${chapterDetail.title} will be removed from the app's offline downloads. Any copy saved in your phone gallery is kept.`,
           confirmLabel: 'Remove',
           destructive: true,
         },
@@ -279,17 +278,14 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
       );
       return;
     }
-    void ensurePhoneFolder()
-      .then(() => {
-        pushToast(`Downloading ${chapterDetail.title}…`, 'info');
-        return downloadChapter(chapterDetail, slug);
-      })
+    pushToast(`Downloading ${chapterDetail.title}…`, 'info');
+    void downloadChapter(chapterDetail, slug)
       .then((result) => {
-        if (result.phonePath) {
-          pushToast(`Saved to your phone in ${result.phonePath}`, 'success');
-        } else if (result.phoneFailed) {
+        if (result.gallerySaved) {
+          pushToast(`${chapterDetail.title} saved to your phone gallery`, 'success');
+        } else if (result.galleryFailed) {
           pushToast(
-            `${chapterDetail.title} saved for offline reading, but not to your phone folder. Choose a folder in Settings.`,
+            `${chapterDetail.title} saved for offline reading. Allow photo access to add it to your gallery.`,
             'error',
           );
         } else {
