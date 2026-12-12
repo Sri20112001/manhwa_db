@@ -27,6 +27,7 @@ import {
 import {
   deleteDownload,
   downloadChapter,
+  ensurePhoneFolder,
   downloadId,
   downloadsSupported,
   useDownloadsStore,
@@ -266,7 +267,7 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
       confirmAction(
         {
           title: 'Remove download?',
-          message: `${chapterDetail.title} will be deleted from this device. You can download it again later.`,
+          message: `${chapterDetail.title} will be removed from the app's offline downloads. Any copy saved in your phone folder is kept.`,
           confirmLabel: 'Remove',
           destructive: true,
         },
@@ -278,10 +279,22 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
       );
       return;
     }
-    pushToast(`Downloading ${chapterDetail.title}…`, 'info');
-    downloadChapter(chapterDetail, slug)
+    void ensurePhoneFolder()
       .then(() => {
-        pushToast(`${chapterDetail.title} saved for offline reading`, 'success');
+        pushToast(`Downloading ${chapterDetail.title}…`, 'info');
+        return downloadChapter(chapterDetail, slug);
+      })
+      .then((result) => {
+        if (result.phonePath) {
+          pushToast(`Saved to your phone in ${result.phonePath}`, 'success');
+        } else if (result.phoneFailed) {
+          pushToast(
+            `${chapterDetail.title} saved for offline reading, but not to your phone folder. Choose a folder in Settings.`,
+            'error',
+          );
+        } else {
+          pushToast(`${chapterDetail.title} saved for offline reading`, 'success');
+        }
         void queryClient.invalidateQueries({ queryKey: queryKeys.readerChapter(slug, chapter) });
       })
       .catch(() => pushToast('Download failed. Check your connection and try again.', 'error'));

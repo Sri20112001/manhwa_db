@@ -3,9 +3,38 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 import type { ReaderChapterDetail, ReaderChapterPage } from '@/api/endpoints/reader';
 
+import { hasPhoneFolder, saveChapterToPhone } from './phoneStorage';
 import { downloadId, useDownloadsStore, type DownloadedChapter } from './store';
 
 export { downloadId, useDownloadsStore, type DownloadedChapter } from './store';
+export {
+  ensurePhoneFolder,
+  hasPhoneFolder,
+  phoneFolderLabel,
+  phoneFolderNeedsPicking,
+  phoneStorageSupported,
+  pickPhoneFolder,
+} from './phoneStorage';
+export { chapterDisplayPath } from './phoneNames';
+
+export interface DownloadResult {
+  /** Where the phone copy was saved ("ManhwaDB/Series/Chapter 012"), when it was. */
+  phonePath: string | null;
+  /** True when saving to the phone was on but failed; the offline copy is still fine. */
+  phoneFailed: boolean;
+}
+
+/** Copies a saved chapter to the phone folder if that setting is on. Never throws. */
+async function copyToPhoneIfEnabled(localDetail: ReaderChapterDetail): Promise<DownloadResult> {
+  const { saveToPhone } = useDownloadsStore.getState();
+  if (!saveToPhone) return { phonePath: null, phoneFailed: false };
+  if (!hasPhoneFolder()) return { phonePath: null, phoneFailed: true };
+  try {
+    return { phonePath: await saveChapterToPhone(localDetail), phoneFailed: false };
+  } catch {
+    return { phonePath: null, phoneFailed: true };
+  }
+}
 
 /** The web build has no app file system to save chapters into. */
 export const downloadsSupported = Platform.OS !== 'web';
@@ -41,14 +70,15 @@ async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promis
   await Promise.all(runners);
 }
 
-const inFlight = new Map<string, Promise<void>>();
+const inFlight = new Map<string, Promise<DownloadResult>>();
 
 /**
  * Saves every page of a chapter to the device, plus the chapter details with
  * local file paths, so it opens without a connection. Throws if any page
- * fails; partial downloads are removed.
+ * fails; partial downloads are removed. When "Save to phone" is on, also
+ * copies the pages to ManhwaDB/<Series>/Chapter NNN/ in the phone's storage.
  */
-export function downloadChapter(detail: ReaderChapterDetail, slug: string): Promise<void> {
+export function downloadChapter(detail: ReaderChapterDetail, slug: string): Promise<DownloadResult> {
   const id = downloadId(slug, detail.number);
   const existing = inFlight.get(id);
   if (existing) return existing;
@@ -94,6 +124,7 @@ export function downloadChapter(detail: ReaderChapterDetail, slug: string): Prom
         downloadedAt: Date.now(),
       };
       useDownloadsStore.getState().setItem(item);
+      return await copyToPhoneIfEnabled(localDetail);
     } catch (error) {
       try {
         if (dir.exists) dir.delete();
@@ -126,6 +157,20 @@ export async function getDownloadedChapter(
       return null;
     }
     return JSON.parse(await meta.text()) as ReaderChapterDetail;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Copies an already downloaded chapter to the phone folder. Returns the folder
+ * path, or null if the chapter is missing or the copy failed.
+ */
+export async function saveDownloadToPhone(slug: string, chapter: number): Promise<string | null> {
+  const detail = await getDownloadedChapter(slug, chapter);
+  if (!detail || !hasPhoneFolder()) return null;
+  try {
+    return await saveChapterToPhone(detail);
   } catch {
     return null;
   }

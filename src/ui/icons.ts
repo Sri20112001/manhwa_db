@@ -32,6 +32,7 @@ export {
   EyeOff,
   Filter,
   Flag,
+  FolderOpen,
   Globe,
   HardDrive,
   History,

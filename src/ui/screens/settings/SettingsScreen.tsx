@@ -8,13 +8,21 @@ import {
   Download,
   ExternalLink,
   HardDrive,
+  FolderOpen,
   KeyRound,
   LogOut,
   Trash2,
 } from '@/ui/icons';
 
 import { cacheEntryCount, clearCache } from '@/api/cache';
-import { downloadsSupported, useDownloadsStore } from '@/logic/downloads';
+import {
+  downloadsSupported,
+  phoneFolderLabel,
+  phoneFolderNeedsPicking,
+  phoneStorageSupported,
+  pickPhoneFolder,
+  useDownloadsStore,
+} from '@/logic/downloads';
 import { formatBytes } from '@/shared/lib/format';
 import { disconnectAccount } from '@/logic/usecases/connectAccount';
 import { useRootStore } from '@/logic/store';
@@ -25,6 +33,7 @@ import { GlassHeader } from '@/ui/components/layout/GlassHeader';
 import { IconButton } from '@/ui/components/primitives/IconButton';
 import { Screen } from '@/ui/components/layout/Screen';
 import { Segmented } from '@/ui/components/primitives/Segmented';
+import { Switch } from '@/ui/components/primitives/Switch';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 import { ACCENT_PALETTES } from '@/ui/theme/tokens';
 
@@ -44,6 +53,15 @@ export function SettingsScreen() {
   const downloads = useDownloadsStore((state) => state.items);
   const downloadCount = Object.keys(downloads).length;
   const downloadBytes = Object.values(downloads).reduce((sum, item) => sum + item.bytes, 0);
+  const saveToPhone = useDownloadsStore((state) => state.saveToPhone);
+  const setSaveToPhone = useDownloadsStore((state) => state.setSaveToPhone);
+  const phoneFolderUri = useDownloadsStore((state) => state.phoneFolderUri);
+  const folderLabel = phoneFolderLabel(phoneFolderUri);
+
+  const handleSaveToPhone = (value: boolean) => {
+    setSaveToPhone(value);
+    if (value && phoneFolderNeedsPicking && !phoneFolderUri) void pickPhoneFolder();
+  };
 
   const [cacheCount, setCacheCount] = useState(() => cacheEntryCount());
   const [cacheCleared, setCacheCleared] = useState(false);
@@ -263,6 +281,54 @@ export function SettingsScreen() {
             </View>
             <ChevronRight size={18} color={colors.muted} />
           </Pressable>
+        ) : null}
+
+        {downloadsSupported && phoneStorageSupported ? (
+          <View className="-mt-md gap-md rounded-md border border-border bg-card p-md">
+            <View className="flex-row items-center justify-between gap-md">
+              <View className="flex-1 flex-row items-center gap-md">
+                <FolderOpen size={20} color={colors.primary} />
+                <View className="flex-1">
+                  <Text className="text-body font-inter-semibold text-foreground">Save to phone</Text>
+                  <Text className="text-caption text-muted">
+                    Keep downloaded chapters as images in ManhwaDB/Series/Chapter folders
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={saveToPhone}
+                onValueChange={handleSaveToPhone}
+                accessibilityLabel="Save downloaded chapters to phone storage"
+              />
+            </View>
+
+            {saveToPhone ? (
+              <>
+                <View className="h-px bg-border" />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    phoneFolderNeedsPicking ? 'Choose download folder' : 'Download folder'
+                  }
+                  disabled={!phoneFolderNeedsPicking}
+                  onPress={() => void pickPhoneFolder()}
+                  className="flex-row items-center justify-between active:opacity-70"
+                >
+                  <View className="flex-1">
+                    <Text className="text-body text-foreground">Folder</Text>
+                    <Text className="text-caption font-inter-mono text-muted" numberOfLines={1}>
+                      {folderLabel ?? 'Not chosen yet'}
+                    </Text>
+                  </View>
+                  {phoneFolderNeedsPicking ? (
+                    <Text className="text-caption font-inter-semibold text-primary">
+                      {phoneFolderUri ? 'Change' : 'Choose'}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              </>
+            ) : null}
+          </View>
         ) : null}
 
         {/* About Section */}
