@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import type { Chapter, SeriesDetail } from '@/shared/types/models';
 import { ChapterRow } from '@/ui/components/domain/ChapterRow';
 import { EmptyState } from '@/ui/components/feedback/EmptyState';
@@ -14,7 +14,7 @@ interface SeriesChaptersTabProps {
 }
 
 export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChaptersTabProps) {
-  const router = useRouter();
+  const { openChapter, openChapterList } = useCrossAppNav();
   const colors = useThemeColors();
 
   if (chapters.length === 0 && !isPending) {
@@ -51,7 +51,7 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="View chapters and scenes list"
-          onPress={() => router.push(`/reader/${series.slug}`)}
+          onPress={() => openChapterList(series.slug)}
           className="flex-row items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 active:scale-[0.98] active:bg-elevated"
         >
           <Text className="text-caption font-inter-semibold text-foreground">
@@ -72,7 +72,7 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
             seriesTitle={series.title}
             coverImage={series.coverImage}
             isLast={idx === chapters.length - 1}
-            onPress={() => router.push(`/read/${series.slug}/${ch.chapterStart}`)}
+            onPress={() => openChapter(series.slug, ch.chapterStart)}
           />
         ))}
       </View>

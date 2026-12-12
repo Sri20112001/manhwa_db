@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 
 import { chapterProgress, resumeTarget, type ReadingHistoryEntry } from '@/logic/reading/history';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { CoverThumb } from '@/ui/components/cover/CoverThumb';
 import { ProgressBar } from '@/ui/components/domain/ProgressBar';
 
@@ -12,7 +12,7 @@ interface ContinueReadingCardProps {
 
 /** A cover with the chapter and how far through it the user got. */
 export function ContinueReadingCard({ entry, width = 120 }: ContinueReadingCardProps) {
-  const router = useRouter();
+  const { openChapter } = useCrossAppNav();
   const target = resumeTarget([entry], entry.slug);
   const chapter = target?.chapter ?? entry.chapter;
   const label =
@@ -26,7 +26,7 @@ export function ContinueReadingCard({ entry, width = 120 }: ContinueReadingCardP
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Continue ${entry.seriesTitle}, ${label}`}
-      onPress={() => router.push(`/read/${entry.slug}/${chapter}`)}
+      onPress={() => openChapter(entry.slug, chapter)}
       style={{ width }}
       className="gap-xs active:opacity-80"
     >

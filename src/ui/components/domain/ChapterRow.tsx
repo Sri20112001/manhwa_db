@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Bookmark, ChevronRight } from '@/ui/icons';
 
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { chapterRange } from '@/shared/lib/format';
 import type { Chapter } from '@/shared/types/models';
 import { useChapterBookmark } from '@/logic/hooks/useBookmarks';
@@ -32,7 +32,7 @@ export function ChapterRow({
   variant = 'row',
   isLast = false,
 }: ChapterRowProps) {
-  const router = useRouter();
+  const { openChapter } = useCrossAppNav();
   const colors = useThemeColors();
   const label = `Chapter ${chapterRange(chapter.chapterStart, chapter.chapterEnd)}`;
   const effectivePornhwaId = pornhwaId || chapter.pornhwaId || 0;
@@ -55,7 +55,7 @@ export function ChapterRow({
   });
 
   const handlePress =
-    onPress ?? (slug ? () => router.push(`/read/${slug}/${chapter.chapterStart}`) : undefined);
+    onPress ?? (slug ? () => openChapter(slug, chapter.chapterStart) : undefined);
 
   const bookmarkButton = canBookmark ? (
     <Pressable

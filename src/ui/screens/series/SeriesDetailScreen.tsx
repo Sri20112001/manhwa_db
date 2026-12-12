@@ -11,6 +11,7 @@ import {
 import { resumeTarget } from '@/logic/reading/history';
 import { useRootStore } from '@/logic/store';
 import type { TrackingStatus } from '@/shared/constants/status';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { useSafeBack } from '@/shared/lib/navigation';
 import { ErrorState } from '@/ui/components/feedback/ErrorState';
 import { SkeletonSeriesDetail } from '@/ui/components/feedback/Skeleton';
@@ -44,6 +45,7 @@ type DetailTab = (typeof DETAIL_TABS)[number]['id'];
 
 export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
   const { goBack, router } = useSafeBack();
+  const { openChapter } = useCrossAppNav();
   const [activeTab, setActiveTab] = useState<DetailTab>('info');
   const [showStatusMenu, setShowStatusMenu] = useState(false);
 
@@ -191,7 +193,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
             <Button
               label={readLabel}
               icon={Play}
-              onPress={() => router.push(`/read/${slug}/${readChapter}`)}
+              onPress={() => openChapter(slug, readChapter)}
               fullWidth
             />
           </View>

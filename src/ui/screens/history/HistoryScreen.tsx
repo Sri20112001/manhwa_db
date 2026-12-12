@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { Pressable, SectionList, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { format, isToday, isYesterday } from 'date-fns';
 
 import { chapterProgress, type ReadingHistoryEntry } from '@/logic/reading/history';
 import { useRootStore } from '@/logic/store';
 import { confirmAction } from '@/shared/lib/confirm';
+import { IS_READER_APP } from '@/shared/constants/variant';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { useSafeBack } from '@/shared/lib/navigation';
 import { CoverThumb } from '@/ui/components/cover/CoverThumb';
 import { ProgressBar } from '@/ui/components/domain/ProgressBar';
@@ -24,7 +25,7 @@ function dayLabel(timestamp: number): string {
 }
 
 function HistoryRow({ entry }: { entry: ReadingHistoryEntry }) {
-  const router = useRouter();
+  const { openChapter } = useCrossAppNav();
   const colors = useThemeColors();
   const removeReading = useRootStore((state) => state.removeReading);
   const status = entry.finished
@@ -35,7 +36,7 @@ function HistoryRow({ entry }: { entry: ReadingHistoryEntry }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${entry.seriesTitle}, chapter ${entry.chapter}, ${status}`}
-      onPress={() => router.push(`/read/${entry.slug}/${entry.chapter}`)}
+      onPress={() => openChapter(entry.slug, entry.chapter)}
       className="mx-lg mb-sm flex-row items-center gap-md rounded-md border border-border bg-card p-sm active:bg-elevated"
     >
       <CoverThumb uri={entry.coverImage} width={48} height={70} />
@@ -66,7 +67,7 @@ function HistoryRow({ entry }: { entry: ReadingHistoryEntry }) {
 }
 
 export function HistoryScreen() {
-  const { goBack } = useSafeBack('/(tabs)/profile');
+  const { goBack } = useSafeBack(IS_READER_APP ? '/(tabs)' : '/(tabs)/profile');
   const history = useRootStore((state) => state.readingHistory);
   const clearReadingHistory = useRootStore((state) => state.clearReadingHistory);
 

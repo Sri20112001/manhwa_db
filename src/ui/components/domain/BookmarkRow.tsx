@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Bookmark } from '@/ui/icons';
 
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { chapterRange } from '@/shared/lib/format';
 import type { ChapterBookmark } from '@/shared/types/models';
 import { CoverThumb } from '@/ui/components/cover/CoverThumb';
@@ -24,7 +24,7 @@ function formatBookmarkedAt(timestamp: number): string {
 }
 
 export function BookmarkRow({ bookmark, onRemove }: BookmarkRowProps) {
-  const router = useRouter();
+  const { openChapter, openSeriesInfo } = useCrossAppNav();
   const colors = useThemeColors();
   const label = `Chapter ${chapterRange(bookmark.chapterStart, bookmark.chapterEnd)}`;
   const secondary =
@@ -36,7 +36,7 @@ export function BookmarkRow({ bookmark, onRemove }: BookmarkRowProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${bookmark.seriesTitle}, ${label}`}
-      onPress={() => router.push(`/read/${bookmark.slug}/${bookmark.chapterStart}`)}
+      onPress={() => openChapter(bookmark.slug, bookmark.chapterStart)}
       className="mx-lg mb-md flex-row gap-md rounded-md border border-border bg-card p-md active:bg-elevated"
     >
       <Pressable
@@ -44,7 +44,7 @@ export function BookmarkRow({ bookmark, onRemove }: BookmarkRowProps) {
         accessibilityLabel={`View series ${bookmark.seriesTitle}`}
         onPress={(event) => {
           event.stopPropagation();
-          router.push(`/pornhwa/${bookmark.slug}`);
+          openSeriesInfo(bookmark.slug);
         }}
       >
         <CoverThumb uri={bookmark.coverImage} width={64} height={92} />
@@ -56,7 +56,7 @@ export function BookmarkRow({ bookmark, onRemove }: BookmarkRowProps) {
           accessibilityLabel={`View series ${bookmark.seriesTitle}`}
           onPress={(event) => {
             event.stopPropagation();
-            router.push(`/pornhwa/${bookmark.slug}`);
+            openSeriesInfo(bookmark.slug);
           }}
         >
           <Text numberOfLines={1} className="font-inter-semibold text-body text-foreground active:text-primary">

@@ -5,6 +5,10 @@
   "scripts": {
     "test": "tsx --import ./test/setup.ts --test \"test/**/*.test.ts\"",
     "start": "expo start",
+    "start:reader": "node scripts/variant.js reader expo start",
+    "android:reader": "node scripts/variant.js reader expo start --android",
+    "build:info": "eas build -p android --profile preview",
+    "build:reader": "eas build -p android --profile reader-preview",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",

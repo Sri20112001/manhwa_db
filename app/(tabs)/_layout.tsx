@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookMarked, Compass, Home, Search, User } from '@/ui/icons';
 
 import { useLibraryCounts } from '@/logic/hooks/useLibrary';
+import { IS_READER_APP } from '@/shared/constants/variant';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 import { iconTokens } from '@/ui/theme/tokens';
 
@@ -55,8 +56,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
-          tabBarAccessibilityLabel: 'Home tab',
+          title: IS_READER_APP ? 'Reading' : 'Home',
+          tabBarAccessibilityLabel: IS_READER_APP ? 'Reading tab' : 'Home tab',
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Home} />,
         }}
       />
@@ -64,6 +65,8 @@ export default function TabsLayout() {
         name="browse"
         options={{
           title: 'Browse',
+          // The reader app has no catalogue browsing; that lives in Pornhwa DB.
+          href: IS_READER_APP ? null : undefined,
           tabBarAccessibilityLabel: 'Browse tab',
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Compass} />,
         }}
@@ -98,6 +101,7 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Profile',
+          href: IS_READER_APP ? null : undefined,
           tabBarAccessibilityLabel: 'Profile tab',
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={User} />,
         }}

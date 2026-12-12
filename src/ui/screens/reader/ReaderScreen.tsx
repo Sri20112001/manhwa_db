@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Bookmark, Heart, Play, Share2 } from '@/ui/icons';
+import { ArrowLeft, Bookmark, Heart, Info, Play, Share2 } from '@/ui/icons';
 
 import { useBookmarks, useChapterBookmark } from '@/logic/hooks/useBookmarks';
 import { useChapters } from '@/logic/hooks/useChapters';
@@ -9,6 +9,8 @@ import { useFavorite, useTrackingMutations } from '@/logic/hooks/useTrackingMuta
 import { useSeries } from '@/logic/hooks/useSeries';
 import { resumeTarget } from '@/logic/reading/history';
 import { useRootStore } from '@/logic/store';
+import { IS_READER_APP } from '@/shared/constants/variant';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { useSafeBack } from '@/shared/lib/navigation';
 import type { Chapter } from '@/shared/types/models';
 import { ChapterRow } from '@/ui/components/domain/ChapterRow';
@@ -39,7 +41,7 @@ function SceneCard({
   seriesTitle,
   coverImage,
 }: SceneCardProps) {
-  const router = useRouter();
+  const { openChapter } = useCrossAppNav();
   const colors = useThemeColors();
   const label = `Chapter ${chapter.chapterStart}`;
 
@@ -59,7 +61,7 @@ function SceneCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Scene Chapter ${chapter.chapterStart}`}
-      onPress={() => router.push(`/read/${slug}/${chapter.chapterStart}`)}
+      onPress={() => openChapter(slug, chapter.chapterStart)}
       className="relative min-h-28 w-[31%] items-center justify-center rounded-md border border-border bg-card p-sm active:bg-elevated sm:w-[23%] md:w-[18%]"
     >
       {canBookmark && (
@@ -118,7 +120,9 @@ interface ReaderScreenProps {
 export function ReaderScreen({ slug }: ReaderScreenProps) {
   const router = useRouter();
   const colors = useThemeColors();
-  const { goBack } = useSafeBack(slug ? `/pornhwa/${slug}` : '/(tabs)');
+  const { openChapter, openSeriesInfo } = useCrossAppNav();
+  // In the reader app the series route is this screen, so fall back to home.
+  const { goBack } = useSafeBack(slug && !IS_READER_APP ? `/pornhwa/${slug}` : '/(tabs)');
   const pushToast = useRootStore((state) => state.pushToast);
   const lastChapter = useRootStore((state) => state.lastChapter[slug]);
   const readingHistory = useRootStore((state) => state.readingHistory);
@@ -173,6 +177,11 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
         title={series?.title ?? 'Chapters'}
         right={
           <>
+            <IconButton
+              icon={Info}
+              accessibilityLabel="Series info"
+              onPress={() => openSeriesInfo(slug)}
+            />
             <IconButton
               icon={Heart}
               accessibilityLabel={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
@@ -266,7 +275,7 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={continueLabel}
-            onPress={() => router.push(`/read/${slug}/${continueChapter}`)}
+            onPress={() => openChapter(slug, continueChapter)}
             className="flex-row items-center gap-sm rounded-full bg-primary px-lg py-md shadow-lg active:opacity-80"
           >
             <Play size={18} color={colors.onPrimary} fill={colors.onPrimary} />

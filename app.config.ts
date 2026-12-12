@@ -1,24 +1,41 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+/**
+ * One codebase, two apps. EXPO_PUBLIC_APP_VARIANT=reader builds Pornhwa
+ * Reader; anything else builds Pornhwa DB (the info app). Each has its own
+ * app id and URL scheme so both install side by side and open each other.
+ * Keep the schemes in sync with src/shared/constants/variant.ts.
+ */
+const IS_READER = process.env.EXPO_PUBLIC_APP_VARIANT === 'reader';
+
+const VARIANT = IS_READER
+  ? { name: 'Pornhwa Reader', scheme: 'pornhwareader', appId: 'com.pornhwadb.reader' }
+  : { name: 'Pornhwa DB', scheme: 'pornhwadb', appId: 'com.pornhwadb.mobile' };
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Pornhwa DB',
+  name: VARIANT.name,
   slug: 'manhwa-db-app',
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  scheme: 'pornhwadb',
+  scheme: VARIANT.scheme,
   userInterfaceStyle: 'dark',
   assetBundlePatterns: ['**/*'],
   ios: {
     supportsTablet: false,
-    bundleIdentifier: 'com.pornhwadb.mobile',
+    bundleIdentifier: VARIANT.appId,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
+      // Lets each app check whether the other one is installed.
+      LSApplicationQueriesSchemes: [IS_READER ? 'pornhwadb' : 'pornhwareader'],
+      // Show the app's Documents folder in the iOS Files app.
+      UIFileSharingEnabled: true,
+      LSSupportsOpeningDocumentsInPlace: true,
     },
   },
   android: {
-    package: 'com.pornhwadb.mobile',
+    package: VARIANT.appId,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
       backgroundColor: '#000000',

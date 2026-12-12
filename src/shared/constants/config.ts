@@ -43,8 +43,10 @@ export const READER_BASE_URL =
  */
 export const READER_FETCH_BASE_URL = viaWebDevProxy('reader', READER_BASE_URL);
 
-export const APP_NAME = 'Pornhwa DB';
-export const APP_SCHEME = 'pornhwadb';
+import { INFO_APP_SCHEME, IS_READER_APP, READER_APP_SCHEME } from './variant';
+
+export const APP_NAME = IS_READER_APP ? 'Pornhwa Reader' : 'Pornhwa DB';
+export const APP_SCHEME = IS_READER_APP ? READER_APP_SCHEME : INFO_APP_SCHEME;
 export const APP_VERSION = '1.0.0';
 
 export const API_KEY_HEADER = 'X-API-Key';
