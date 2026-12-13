@@ -19,6 +19,7 @@ import { useDiscover } from '@/logic/hooks/useDiscover';
 import { useRandomSeries } from '@/logic/hooks/useRandomSeries';
 import { latestPerSeries } from '@/logic/reading/history';
 import { useRootStore } from '@/logic/store';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { LogoMark } from '@/ui/components/brand/LogoMark';
 import { CharacterGrid } from '@/ui/components/cover/CharacterGrid';
 import { CoverCard } from '@/ui/components/cover/CoverCard';
@@ -41,6 +42,7 @@ const GENRES = ['All', 'Action', 'Harem', 'Romance', 'Fantasy', 'Drama', 'Colleg
 
 export function DiscoverScreen() {
   const router = useRouter();
+  const { openGallery } = useCrossAppNav();
   const readingHistory = useRootStore((state) => state.readingHistory);
   const continueReading = useMemo(() => latestPerSeries(readingHistory, 12), [readingHistory]);
   const colors = useThemeColors();
@@ -97,7 +99,7 @@ export function DiscoverScreen() {
             <IconButton
               icon={Image}
               accessibilityLabel="Gallery"
-              onPress={() => router.push('/gallery')}
+              onPress={() => openGallery()}
               size={20}
             />
             <IconButton

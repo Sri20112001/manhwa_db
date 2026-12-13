@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getFavorite, getTrackingEntry } from '@/api/endpoints/tracking';
 import { STALE } from '@/shared/constants/query';
 import { toTrackingEntry } from '@/logic/mappers/pornhwa';
+import { useRootStore } from '@/logic/store';
 import {
   enqueueFavorite,
   enqueueRating,
@@ -52,10 +53,11 @@ export function useTrackingMutations() {
 
 export function useFavorite(identifier: string) {
   const queryClient = useQueryClient();
+  const hasKey = useRootStore((state) => state.hasKey);
   const query = useQuery({
     queryKey: ['tracking', 'favorite', identifier],
     queryFn: async () => (await getFavorite(identifier)).data.favorited,
-    enabled: identifier.length > 0,
+    enabled: hasKey && identifier.length > 0,
     staleTime: STALE.tracking,
   });
 
@@ -74,10 +76,11 @@ export function useFavorite(identifier: string) {
 }
 
 export function useTrackingEntry(identifier: string) {
+  const hasKey = useRootStore((state) => state.hasKey);
   const query = useQuery({
     queryKey: queryKeys.trackingEntry(identifier),
     queryFn: async () => toTrackingEntry((await getTrackingEntry(identifier)).data),
-    enabled: identifier.length > 0,
+    enabled: hasKey && identifier.length > 0,
     staleTime: STALE.tracking,
   });
 

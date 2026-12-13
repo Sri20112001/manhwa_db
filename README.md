@@ -4,6 +4,20 @@ A dark-first, image-led mobile catalogue and reading-library application for the
 
 ---
 
+## Three Apps, One Codebase
+
+`EXPO_PUBLIC_APP_VARIANT` selects which app is built:
+
+| Variant | App | Android package | Scheme |
+|---|---|---|---|
+| `info` (default) | Pornhwa DB — catalogue, series pages, library | `com.pornhwadb.mobile` | `pornhwadb` |
+| `reader` | Pornhwa Reader — reading, chapter lists, downloads | `com.pornhwadb.reader` | `pornhwareader` |
+| `gallery` | Pornhwa Gallery — standalone series gallery | `com.pornhwadb.gallery` | `pornhwagallery` |
+
+The DB app's gallery buttons open Pornhwa Gallery when it is installed, and fall back to the in-app gallery when it is not. Each app can open the others through its URL scheme.
+
+---
+
 ## Architecture — Three Pillars
 
 The codebase enforces strict, unidirectional layer separation:
@@ -76,6 +90,11 @@ UI  →  Logic  →  API  →  Shared
 | `npm run lint` | Runs ESLint with Expo and Prettier rules |
 | `npm run build:web` | Exports the web distribution bundle into `dist/` |
 | `npm start` | Launches the Expo development server |
+| `npm run start:reader` | Starts the reader app in development |
+| `npm run start:gallery` | Starts the gallery app in development |
+| `npm run build:info` | Builds the Pornhwa DB Android APK with EAS |
+| `npm run build:reader` | Builds the Pornhwa Reader Android APK with EAS |
+| `npm run build:gallery` | Builds the Pornhwa Gallery Android APK with EAS |
 | `npm run android` | Starts Expo dev server with Android intent |
 | `npm run ios` | Starts Expo dev server with iOS intent |
 | `npm run format` | Formats all source files with Prettier |

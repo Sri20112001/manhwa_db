@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getMyTracking, type TrackingListParams } from '@/api/endpoints/tracking';
 import { STALE } from '@/shared/constants/query';
 import { TRACKING_STATUSES, type TrackingStatus } from '@/shared/constants/status';
+import { IS_GALLERY_APP } from '@/shared/constants/variant';
 import { toTrackingEntry } from '@/logic/mappers/pornhwa';
 import type { LibrarySort, LibraryStatusTab } from '@/shared/types/filters';
 
@@ -93,6 +94,8 @@ export function useLibraryCounts() {
   const query = useQuery({
     queryKey: queryKeys.tracking({ counts: true }),
     staleTime: STALE.tracking,
+    // The gallery app is public and has no account, so skip the private call.
+    enabled: !IS_GALLERY_APP,
     queryFn: () => fetchLibraryCounts(),
   });
 

@@ -1,16 +1,31 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
- * One codebase, two apps. EXPO_PUBLIC_APP_VARIANT=reader builds Pornhwa
- * Reader; anything else builds Pornhwa DB (the info app). Each has its own
- * app id and URL scheme so both install side by side and open each other.
+ * One codebase, three apps. EXPO_PUBLIC_APP_VARIANT selects which one gets
+ * built: reader → Pornhwa Reader, gallery → Pornhwa Gallery, anything else →
+ * Pornhwa DB (the info app). Each has its own app id and URL scheme so they
+ * install side by side and open each other.
  * Keep the schemes in sync with src/shared/constants/variant.ts.
  */
-const IS_READER = process.env.EXPO_PUBLIC_APP_VARIANT === 'reader';
+const REQUESTED_VARIANT = process.env.EXPO_PUBLIC_APP_VARIANT;
 
-const VARIANT = IS_READER
-  ? { name: 'Pornhwa Reader', scheme: 'pornhwareader', appId: 'com.pornhwadb.reader' }
-  : { name: 'Pornhwa DB', scheme: 'pornhwadb', appId: 'com.pornhwadb.mobile' };
+const VARIANTS = {
+  reader: { name: 'Pornhwa Reader', scheme: 'pornhwareader', appId: 'com.pornhwadb.reader' },
+  gallery: { name: 'Pornhwa Gallery', scheme: 'pornhwagallery', appId: 'com.pornhwadb.gallery' },
+  info: { name: 'Pornhwa DB', scheme: 'pornhwadb', appId: 'com.pornhwadb.mobile' },
+} as const;
+
+type VariantKey = keyof typeof VARIANTS;
+
+const VARIANT_KEY: VariantKey =
+  REQUESTED_VARIANT === 'reader' || REQUESTED_VARIANT === 'gallery' ? REQUESTED_VARIANT : 'info';
+
+const VARIANT = VARIANTS[VARIANT_KEY];
+
+/** Schemes of the other apps, so each can check whether they are installed. */
+const OTHER_APP_SCHEMES = (Object.keys(VARIANTS) as VariantKey[])
+  .filter((key) => key !== VARIANT_KEY)
+  .map((key) => VARIANTS[key].scheme);
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -27,8 +42,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: VARIANT.appId,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
-      // Lets each app check whether the other one is installed.
-      LSApplicationQueriesSchemes: [IS_READER ? 'pornhwadb' : 'pornhwareader'],
+      // Lets each app check whether the other ones are installed.
+      LSApplicationQueriesSchemes: OTHER_APP_SCHEMES,
       // Show the app's Documents folder in the iOS Files app.
       UIFileSharingEnabled: true,
       LSSupportsOpeningDocumentsInPlace: true,

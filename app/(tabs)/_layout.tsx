@@ -1,10 +1,10 @@
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookMarked, Compass, Home, Search, User } from '@/ui/icons';
+import { BookMarked, Compass, Home, Image as ImageIcon, Search, User } from '@/ui/icons';
 
 import { useLibraryCounts } from '@/logic/hooks/useLibrary';
-import { IS_READER_APP } from '@/shared/constants/variant';
+import { IS_GALLERY_APP, IS_READER_APP } from '@/shared/constants/variant';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 import { iconTokens } from '@/ui/theme/tokens';
 
@@ -41,32 +41,40 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
-        tabBarStyle: {
-          backgroundColor: colors.background,
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          height: 56 + bottomPad,
-          paddingTop: 8,
-          paddingBottom: bottomPad,
-          elevation: 0,
-          shadowOpacity: 0,
-        },
+        tabBarStyle: IS_GALLERY_APP
+          ? { display: 'none' }
+          : {
+              backgroundColor: colors.background,
+              borderTopColor: colors.border,
+              borderTopWidth: 1,
+              height: 56 + bottomPad,
+              paddingTop: 8,
+              paddingBottom: bottomPad,
+              elevation: 0,
+              shadowOpacity: 0,
+            },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: IS_READER_APP ? 'Reading' : 'Home',
-          tabBarAccessibilityLabel: IS_READER_APP ? 'Reading tab' : 'Home tab',
-          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Home} />,
+          title: IS_GALLERY_APP ? 'Gallery' : IS_READER_APP ? 'Reading' : 'Home',
+          tabBarAccessibilityLabel: IS_GALLERY_APP
+            ? 'Gallery tab'
+            : IS_READER_APP
+              ? 'Reading tab'
+              : 'Home tab',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon focused={focused} Icon={IS_GALLERY_APP ? ImageIcon : Home} />
+          ),
         }}
       />
       <Tabs.Screen
         name="browse"
         options={{
           title: 'Browse',
-          // The reader app has no catalogue browsing; that lives in Pornhwa DB.
-          href: IS_READER_APP ? null : undefined,
+          // The reader and gallery apps have no catalogue browsing.
+          href: IS_READER_APP || IS_GALLERY_APP ? null : undefined,
           tabBarAccessibilityLabel: 'Browse tab',
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Compass} />,
         }}
@@ -75,6 +83,7 @@ export default function TabsLayout() {
         name="search"
         options={{
           title: 'Search',
+          href: IS_GALLERY_APP ? null : undefined,
           tabBarAccessibilityLabel: 'Search tab',
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Search} />,
         }}
@@ -83,6 +92,7 @@ export default function TabsLayout() {
         name="library"
         options={{
           title: 'Library',
+          href: IS_GALLERY_APP ? null : undefined,
           tabBarAccessibilityLabel: 'Library tab',
           tabBarBadge: total > 0 ? total : undefined,
           tabBarBadgeStyle: {
@@ -101,7 +111,7 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          href: IS_READER_APP ? null : undefined,
+          href: IS_READER_APP || IS_GALLERY_APP ? null : undefined,
           tabBarAccessibilityLabel: 'Profile tab',
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={User} />,
         }}

@@ -6,6 +6,8 @@ import { ArrowLeft, ExternalLink, RefreshCcw, Search, X } from '@/ui/icons';
 import type { GalleryPanel, GallerySort } from '@/api/endpoints/gallery';
 import { useGallery } from '@/logic/hooks/useGallery';
 import { SITE_BASE_URL } from '@/shared/constants/config';
+import { IS_GALLERY_APP } from '@/shared/constants/variant';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { GalleryGrid } from '@/ui/components/cover/GalleryGrid';
 import { GalleryViewer } from '@/ui/components/domain/GalleryViewer';
 import { ErrorState } from '@/ui/components/feedback/ErrorState';
@@ -36,6 +38,7 @@ export function GalleryScreen({
   initialCharacterName,
 }: GalleryScreenProps) {
   const router = useRouter();
+  const { openSeriesInfo } = useCrossAppNav();
 
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -96,10 +99,14 @@ export function GalleryScreen({
       : 'Gallery';
 
   return (
-    <Screen edges={['top']}>
+    <Screen edges={IS_GALLERY_APP ? ['top', 'bottom'] : ['top']}>
       <GlassHeader
         edge={false}
-        left={<IconButton icon={ArrowLeft} accessibilityLabel="Go back" onPress={goBack} />}
+        left={
+          router.canGoBack() ? (
+            <IconButton icon={ArrowLeft} accessibilityLabel="Go back" onPress={goBack} />
+          ) : undefined
+        }
         title={title}
         right={
           <IconButton icon={RefreshCcw} accessibilityLabel="Refresh gallery" onPress={refetch} />
@@ -200,7 +207,7 @@ export function GalleryScreen({
         onClose={() => setActivePanel(null)}
         onOpenSeries={(slug) => {
           setActivePanel(null);
-          router.push(`/pornhwa/${slug}`);
+          openSeriesInfo(slug);
         }}
       />
     </Screen>

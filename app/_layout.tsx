@@ -16,6 +16,7 @@ import { hydrateQueue } from '@/logic/query/mutations.queue';
 import { persistOptions } from '@/logic/query/persistence';
 import { useRootStore } from '@/logic/store';
 import { disconnectAccount, refreshSession } from '@/logic/usecases/connectAccount';
+import { IS_GALLERY_APP } from '@/shared/constants/variant';
 import { loadApiKey } from '@/shared/lib/secure';
 import { ConnectivityBanner } from '@/ui/components/feedback/ConnectivityBanner';
 import { ToastHost } from '@/ui/components/feedback/Toast';
@@ -37,6 +38,7 @@ function RootNavigation() {
   const [storeHydrated, setStoreHydrated] = useState(false);
 
   useEffect(() => {
+    if (IS_GALLERY_APP) return;
     setAuthFailureHandler(async (failedKey) => {
       const currentKey = await loadApiKey();
       if (!failedKey || !currentKey || failedKey === currentKey) {
@@ -81,6 +83,8 @@ function RootNavigation() {
 
   useEffect(() => {
     if (!storeHydrated) return;
+    // The gallery app is public: it needs no account or API key.
+    if (IS_GALLERY_APP) return;
     const inAuthGroup = segments[0] === '(auth)';
     if (!hasKey && !inAuthGroup) {
       router.replace('/(auth)/onboarding');

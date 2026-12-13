@@ -2,6 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import type { TrackingStatus } from '@/shared/constants/status';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { Chip } from '@/ui/components/primitives/Chip';
 import { IconButton } from '@/ui/components/primitives/IconButton';
 import { Heart, Image as ImageIcon, List, PlusSquare, Star } from '@/ui/icons';
@@ -42,6 +43,7 @@ export function SeriesActionRow({
   onToggleFavorite,
 }: SeriesActionRowProps) {
   const router = useRouter();
+  const { openGallery } = useCrossAppNav();
   const colors = useThemeColors();
 
   return (
@@ -79,12 +81,7 @@ export function SeriesActionRow({
       <IconButton
         icon={ImageIcon}
         accessibilityLabel="View series gallery"
-        onPress={() =>
-          router.push({
-            pathname: '/gallery',
-            params: { pornhwaId: String(seriesId), pornhwaTitle: seriesTitle },
-          })
-        }
+        onPress={() => openGallery({ pornhwaId: seriesId, pornhwaTitle: seriesTitle })}
         variant="surface"
       />
     </View>

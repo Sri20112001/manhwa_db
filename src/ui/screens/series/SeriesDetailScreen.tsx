@@ -44,8 +44,8 @@ const DETAIL_TABS = [
 type DetailTab = (typeof DETAIL_TABS)[number]['id'];
 
 export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
-  const { goBack, router } = useSafeBack();
-  const { openChapter } = useCrossAppNav();
+  const { goBack } = useSafeBack();
+  const { openChapter, openGallery } = useCrossAppNav();
   const [activeTab, setActiveTab] = useState<DetailTab>('info');
   const [showStatusMenu, setShowStatusMenu] = useState(false);
 
@@ -93,11 +93,8 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
         : `Continue Ch. ${resume.chapter}`
     : `Start reading`;
 
-  const openGallery = () =>
-    router.push({
-      pathname: '/gallery',
-      params: { pornhwaId: String(series.id), pornhwaTitle: series.title },
-    });
+  const openSeriesGallery = () =>
+    openGallery({ pornhwaId: series.id, pornhwaTitle: series.title });
 
   const handleShare = async () => {
     try {
@@ -128,7 +125,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
           <IconButton
             icon={ImageIcon}
             accessibilityLabel="View series gallery"
-            onPress={openGallery}
+            onPress={openSeriesGallery}
             variant="surface"
           />
           <IconButton

@@ -50,6 +50,26 @@
         "EAS_BUILD_NO_EXPO_GO_WARNING": "true",
         "EXPO_PUBLIC_APP_VARIANT": "reader"
       }
+    },
+    "gallery-development": {
+      "extends": "development",
+      "env": {
+        "EXPO_PUBLIC_APP_VARIANT": "gallery"
+      }
+    },
+    "gallery-preview": {
+      "extends": "preview",
+      "env": {
+        "EAS_BUILD_NO_EXPO_GO_WARNING": "true",
+        "EXPO_PUBLIC_APP_VARIANT": "gallery"
+      }
+    },
+    "gallery-production": {
+      "extends": "production",
+      "env": {
+        "EAS_BUILD_NO_EXPO_GO_WARNING": "true",
+        "EXPO_PUBLIC_APP_VARIANT": "gallery"
+      }
     }
   },
   "submit": {

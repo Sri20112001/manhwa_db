@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 
 const [variant, ...command] = process.argv.slice(2);
 if (!variant || command.length === 0) {
-  console.error('Usage: node scripts/variant.js <info|reader> <command...>');
+  console.error('Usage: node scripts/variant.js <info|reader|gallery> <command...>');
   process.exit(1);
 }
 

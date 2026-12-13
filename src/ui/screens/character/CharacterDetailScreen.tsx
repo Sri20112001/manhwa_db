@@ -2,6 +2,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ArrowLeft, Bookmark, ChevronRight, Image, Star } from '@/ui/icons';
 
 import { useCharacter } from '@/logic/hooks/useCharacter';
+import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { formatRating } from '@/shared/lib/format';
 import { useSafeBack } from '@/shared/lib/navigation';
 import { Avatar } from '@/ui/components/primitives/Avatar';
@@ -23,6 +24,7 @@ interface CharacterDetailScreenProps {
 
 export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
   const { goBack, router } = useSafeBack();
+  const { openGallery } = useCrossAppNav();
   const colors = useThemeColors();
   const { character, isPending, isError, refetch, averageRating, ratingCount, reviews } =
     useCharacter(id);
@@ -66,10 +68,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
               icon={Image}
               accessibilityLabel="View character gallery"
               onPress={() =>
-                router.push({
-                  pathname: '/gallery',
-                  params: { characterId: String(character.id), characterName: character.name },
-                })
+                openGallery({ characterId: character.id, characterName: character.name })
               }
             />
             <IconButton
@@ -108,10 +107,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
             size="sm"
             icon={Image}
             onPress={() =>
-              router.push({
-                pathname: '/gallery',
-                params: { characterId: String(character.id), characterName: character.name },
-              })
+              openGallery({ characterId: character.id, characterName: character.name })
             }
           />
 

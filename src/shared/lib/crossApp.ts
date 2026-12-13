@@ -3,7 +3,9 @@ import { Linking, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import {
+  GALLERY_APP_SCHEME,
   INFO_APP_SCHEME,
+  IS_GALLERY_APP,
   IS_INFO_APP,
   IS_READER_APP,
   READER_APP_SCHEME,
@@ -28,11 +30,28 @@ function enc(value: string | number): string {
   return encodeURIComponent(String(value));
 }
 
+export interface GalleryTarget {
+  pornhwaId?: number;
+  pornhwaTitle?: string;
+  characterId?: number;
+  characterName?: string;
+}
+
+/** `/gallery` with an optional series or character filter. */
+export function galleryPath(target: GalleryTarget = {}): string {
+  const params: string[] = [];
+  if (target.pornhwaId) params.push(`pornhwaId=${enc(target.pornhwaId)}`);
+  if (target.pornhwaTitle) params.push(`pornhwaTitle=${enc(target.pornhwaTitle)}`);
+  if (target.characterId) params.push(`characterId=${enc(target.characterId)}`);
+  if (target.characterName) params.push(`characterName=${enc(target.characterName)}`);
+  return params.length > 0 ? `/gallery?${params.join('&')}` : '/gallery';
+}
+
 /**
- * Navigation that crosses between the info app and the reader app.
- * Reading goes to the reader app; series details go to the info app. When the
- * other app is missing, the screen opens inside this app instead, so each app
- * still works on its own.
+ * Navigation that crosses between the three apps.
+ * Reading goes to the reader app, series details to the info app, and the
+ * image gallery to the gallery app. When the other app is missing, the screen
+ * opens inside this app instead, so each app still works on its own.
  */
 export function useCrossAppNav() {
   const router = useRouter();
@@ -71,6 +90,18 @@ export function useCrossAppNav() {
       });
     };
 
+    /** Opens the gallery app, optionally filtered to one series or character. */
+    const openGallery = (target: GalleryTarget = {}) => {
+      const path = galleryPath(target);
+      if (IS_GALLERY_APP) {
+        router.push(path as never);
+        return;
+      }
+      void openInOtherApp(GALLERY_APP_SCHEME, path).then((opened) => {
+        if (!opened) router.push(path as never);
+      });
+    };
+
     /** Reader app: go find something new to read in the info app. */
     const openCatalogue = () => {
       if (IS_INFO_APP) {
@@ -82,6 +113,6 @@ export function useCrossAppNav() {
       });
     };
 
-    return { openChapter, openChapterList, openSeriesInfo, openCatalogue };
+    return { openChapter, openChapterList, openSeriesInfo, openGallery, openCatalogue };
   }, [router]);
 }
