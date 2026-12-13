@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   BarChart3,
   Bell,
   BookOpen,
+  ChevronRight,
   Dices,
   Image,
   Layers,
   Search,
   Shuffle,
+  Sparkles,
   Star,
   Users,
 } from '@/ui/icons';
@@ -19,6 +21,7 @@ import { useDiscover } from '@/logic/hooks/useDiscover';
 import { useRandomSeries } from '@/logic/hooks/useRandomSeries';
 import { latestPerSeries } from '@/logic/reading/history';
 import { useRootStore } from '@/logic/store';
+import { waifuIndex } from '@/logic/waifudb';
 import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { LogoMark } from '@/ui/components/brand/LogoMark';
 import { CharacterGrid } from '@/ui/components/cover/CharacterGrid';
@@ -209,6 +212,25 @@ export function DiscoverScreen() {
               </ScrollRow>
             </View>
           ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Browse WaifuDB character art"
+            onPress={() => router.push('/waifus')}
+            className="mx-lg mt-xl flex-row items-center gap-md rounded-lg border border-border bg-card p-lg active:bg-elevated"
+          >
+            <View className="h-12 w-12 items-center justify-center rounded-md bg-primary/15">
+              <Sparkles size={22} color={colors.primary} />
+            </View>
+            <View className="flex-1 gap-0.5">
+              <Text className="font-inter-bold text-h3 text-foreground">WaifuDB</Text>
+              <Text className="text-caption text-muted">
+                {waifuIndex.characterCount.toLocaleString()} characters ·{' '}
+                {waifuIndex.imageCount.toLocaleString()} curated images
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.muted} />
+          </Pressable>
 
           {isError && sections.every((s) => s.data.length === 0) ? (
             <View className="px-lg py-xl">

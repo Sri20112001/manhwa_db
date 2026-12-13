@@ -6,7 +6,7 @@ import { ArrowLeft, Bookmark, Heart, Info, Play, Share2 } from '@/ui/icons';
 import { useBookmarks, useChapterBookmark } from '@/logic/hooks/useBookmarks';
 import { useChapters } from '@/logic/hooks/useChapters';
 import { useFavorite, useTrackingMutations } from '@/logic/hooks/useTrackingMutations';
-import { useSeries } from '@/logic/hooks/useSeries';
+import { useSeries, useSeriesCharacters } from '@/logic/hooks/useSeries';
 import { resumeTarget } from '@/logic/reading/history';
 import { useRootStore } from '@/logic/store';
 import { IS_READER_APP } from '@/shared/constants/variant';
@@ -26,6 +26,7 @@ import { SkeletonSeriesRow } from '@/ui/components/feedback/Skeleton';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 import { iconTokens } from '@/ui/theme/tokens';
 import { BookOpen as EmptyBookOpen } from '@/ui/icons';
+import { SeriesCharactersTab } from '@/ui/screens/series/parts/SeriesCharactersTab';
 
 interface SceneCardProps {
   chapter: Chapter;
@@ -35,18 +36,16 @@ interface SceneCardProps {
   coverImage: string | null;
 }
 
-function SceneCard({
-  chapter,
-  slug,
-  pornhwaId,
-  seriesTitle,
-  coverImage,
-}: SceneCardProps) {
+function SceneCard({ chapter, slug, pornhwaId, seriesTitle, coverImage }: SceneCardProps) {
   const { openChapter } = useCrossAppNav();
   const colors = useThemeColors();
   const label = `Chapter ${chapter.chapterStart}`;
 
-  const { isBookmarked, toggle: toggleBookmark, enabled: canBookmark } = useChapterBookmark({
+  const {
+    isBookmarked,
+    toggle: toggleBookmark,
+    enabled: canBookmark,
+  } = useChapterBookmark({
     pornhwaId: pornhwaId || chapter.pornhwaId || 0,
     slug,
     seriesTitle,
@@ -74,7 +73,7 @@ function SceneCard({
             event.stopPropagation();
             toggleBookmark();
           }}
-          className="absolute top-1 right-1 h-7 w-7 items-center justify-center rounded-full active:opacity-70"
+          className="absolute right-1 top-1 h-7 w-7 items-center justify-center rounded-full active:opacity-70"
         >
           <Bookmark
             size={14}
@@ -86,9 +85,7 @@ function SceneCard({
       )}
 
       <View className="rounded-sm bg-primary-soft px-sm py-xs">
-        <Text className="text-caption font-inter-bold text-primary">
-          Ch {chapter.chapterStart}
-        </Text>
+        <Text className="font-inter-bold text-caption text-primary">Ch {chapter.chapterStart}</Text>
       </View>
       <Text className="mt-xs text-center text-caption text-muted" numberOfLines={2}>
         {chapter.description ?? `Scene ${chapter.chapterStart}`}
@@ -96,17 +93,10 @@ function SceneCard({
       {chapter.characters.length > 0 ? (
         <View className="mt-xs flex-row flex-wrap items-center justify-center gap-xs">
           {chapter.characters.slice(0, 3).map((character) => (
-            <Avatar
-              key={character.id}
-              uri={character.image}
-              name={character.name}
-              size={16}
-            />
+            <Avatar key={character.id} uri={character.image} name={character.name} size={16} />
           ))}
           {chapter.characters.length > 3 ? (
-            <Text className="text-overline text-muted">
-              +{chapter.characters.length - 3}
-            </Text>
+            <Text className="text-overline text-muted">+{chapter.characters.length - 3}</Text>
           ) : null}
         </View>
       ) : null}
@@ -128,9 +118,10 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
   const lastChapter = useRootStore((state) => state.lastChapter[slug]);
   const readingHistory = useRootStore((state) => state.readingHistory);
   const resume = resumeTarget(readingHistory, slug);
-  const [segment, setSegment] = useState<'chapters' | 'scenes'>('chapters');
+  const [segment, setSegment] = useState<'chapters' | 'scenes' | 'cast'>('chapters');
 
   const { series } = useSeries(slug);
+  const { items: cast } = useSeriesCharacters(slug, true);
   const {
     chapters,
     total,
@@ -177,13 +168,7 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
   return (
     <Screen edges={['top']}>
       <GlassHeader
-        left={
-          <IconButton
-            icon={ArrowLeft}
-            accessibilityLabel="Back"
-            onPress={goBack}
-          />
-        }
+        left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />}
         title={series?.title ?? 'Chapters'}
         right={
           <>
@@ -220,14 +205,19 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
           options={[
             { label: `Chapters (${total})`, value: 'chapters' },
             { label: `Scenes (${total})`, value: 'scenes' },
+            { label: `Cast (${cast.length})`, value: 'cast' },
           ]}
           value={segment}
-          onChange={(val) => setSegment(val as 'chapters' | 'scenes')}
+          onChange={(val) => setSegment(val as 'chapters' | 'scenes' | 'cast')}
         />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="pb-3xl">
-        {isPending ? (
+        {segment === 'cast' ? (
+          <View className="p-lg">
+            <SeriesCharactersTab slug={slug} pornhwaId={series?.id} />
+          </View>
+        ) : isPending ? (
           <View className="gap-md p-lg">
             <SkeletonSeriesRow />
             <SkeletonSeriesRow />
@@ -308,9 +298,7 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
             className="flex-row items-center gap-sm rounded-full bg-primary px-lg py-md shadow-lg active:opacity-80"
           >
             <Play size={18} color={colors.onPrimary} fill={colors.onPrimary} />
-            <Text className="text-body font-inter-semibold text-on-primary">
-              {continueLabel}
-            </Text>
+            <Text className="font-inter-semibold text-body text-on-primary">{continueLabel}</Text>
           </Pressable>
         </View>
       ) : null}

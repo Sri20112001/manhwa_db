@@ -1,11 +1,12 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { getWaifuToonByPornhwaId } from '@/logic/waifudb';
 import type { TrackingStatus } from '@/shared/constants/status';
 import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { Chip } from '@/ui/components/primitives/Chip';
 import { IconButton } from '@/ui/components/primitives/IconButton';
-import { Heart, Image as ImageIcon, List, PlusSquare, Star } from '@/ui/icons';
+import { Heart, Image as ImageIcon, List, PlusSquare, Sparkles, Star } from '@/ui/icons';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 
 export const TRACKING_OPTIONS: { label: string; value: TrackingStatus }[] = [
@@ -45,6 +46,7 @@ export function SeriesActionRow({
   const router = useRouter();
   const { openGallery } = useCrossAppNav();
   const colors = useThemeColors();
+  const waifuToon = getWaifuToonByPornhwaId(seriesId);
 
   return (
     <View className="mt-md flex-row items-center justify-around border-y border-border px-lg py-sm">
@@ -78,6 +80,14 @@ export function SeriesActionRow({
         onPress={() => router.push(`/review/${slug}`)}
         variant="surface"
       />
+      {waifuToon ? (
+        <IconButton
+          icon={Sparkles}
+          accessibilityLabel="View character art on WaifuDB"
+          onPress={() => router.push(`/waifus/${waifuToon.slug}`)}
+          variant="surface"
+        />
+      ) : null}
       <IconButton
         icon={ImageIcon}
         accessibilityLabel="View series gallery"

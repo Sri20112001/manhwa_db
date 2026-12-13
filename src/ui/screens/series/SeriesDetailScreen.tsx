@@ -171,7 +171,9 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
 
         <View className="p-lg">
           {activeTab === 'info' && <SeriesInfoTab series={series} />}
-          {activeTab === 'characters' && <SeriesCharactersTab slug={slug} />}
+          {activeTab === 'characters' && (
+            <SeriesCharactersTab slug={slug} pornhwaId={series.id} />
+          )}
           {activeTab === 'chapters' && (
             <SeriesChaptersTab
               series={series}

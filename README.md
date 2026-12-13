@@ -70,6 +70,23 @@ UI  →  Logic  →  API  →  Shared
 
 ---
 
+## WaifuDB Character Art
+
+[WaifuDB](https://waifudb.org) is the companion character-art site. It has no public JSON API, so the app ships a build-time index instead of crawling at runtime:
+
+- `scripts/waifudb-index.mjs` walks the sitemap, toon pages and waifu pages once, then writes `src/data/waifudb.json` — currently 389 toons, 1,400+ characters and 5,000+ images.
+- Refresh it with `npm run index:waifudb` whenever the site changes, and commit the regenerated JSON. `npm run index:waifudb -- --toons 5 --waifus 40` builds a quick sample.
+- Toons are matched to catalogue series by the numeric `pornhwaId` their pages link to, so even when slugs differ the right art appears.
+- Artwork loads through the site's `/_next/image` route and carries the `Referer: https://waifudb.org/` header it requires.
+
+Where the art appears:
+
+- **DB app** — a first-class WaifuDB browser at `/waifus`, `/waifus/[slug]` and `/waifu/[id]`, with search and a full-screen swipeable lightbox. Series pages link to their matching toon, and character pages show that character's multi-image gallery.
+- **Reader app** — series pages have a **Cast** tab listing every character with their available art count and WaifuDB entry.
+- **Gallery app** remains the series panel gallery and is unchanged.
+
+---
+
 ## Account Isolation & Security
 
 - **In-flight Request Abort**: Disconnecting or switching accounts immediately aborts all pending authenticated Axios requests via `AbortController`.
@@ -95,6 +112,7 @@ UI  →  Logic  →  API  →  Shared
 | `npm run build:info` | Builds the Pornhwa DB Android APK with EAS |
 | `npm run build:reader` | Builds the Pornhwa Reader Android APK with EAS |
 | `npm run build:gallery` | Builds the Pornhwa Gallery Android APK with EAS |
+| `npm run index:waifudb` | Regenerates `src/data/waifudb.json` from waifudb.org (optional `-- --toons N --waifus N`) |
 | `npm run android` | Starts Expo dev server with Android intent |
 | `npm run ios` | Starts Expo dev server with iOS intent |
 | `npm run format` | Formats all source files with Prettier |

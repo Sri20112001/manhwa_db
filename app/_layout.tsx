@@ -109,6 +109,9 @@ function RootNavigation() {
         <Stack.Screen name="pornhwa/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="character/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="reader/[slug]" options={{ headerShown: false }} />
+        <Stack.Screen name="waifus" options={{ headerShown: false }} />
+        <Stack.Screen name="waifus/[slug]" options={{ headerShown: false }} />
+        <Stack.Screen name="waifu/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="info/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="bookmarks" options={{ headerShown: false }} />
         <Stack.Screen name="lists/index" options={{ headerShown: false }} />

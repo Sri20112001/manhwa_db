@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { ArrowLeft, Bookmark, ChevronRight, Image, Star } from '@/ui/icons';
+import { ArrowLeft, Bookmark, ChevronRight, Image, Sparkles, Star } from '@/ui/icons';
 
 import { useCharacter } from '@/logic/hooks/useCharacter';
+import { findWaifuCharacterForSeries } from '@/logic/waifudb';
 import { useCrossAppNav } from '@/shared/lib/crossApp';
 import { formatRating } from '@/shared/lib/format';
 import { useSafeBack } from '@/shared/lib/navigation';
@@ -15,6 +17,8 @@ import { IconButton } from '@/ui/components/primitives/IconButton';
 import { RatingStars } from '@/ui/components/domain/RatingStars';
 import { Screen } from '@/ui/components/layout/Screen';
 import { SkeletonCharacterDetail } from '@/ui/components/feedback/Skeleton';
+import { WaifuImage } from '@/ui/components/waifu/WaifuImage';
+import { WaifuLightbox } from '@/ui/components/waifu/WaifuLightbox';
 import { useThemeColors } from '@/ui/theme/ThemeProvider';
 import { MessageSquare as EmptyMessageSquare } from '@/ui/icons';
 
@@ -26,6 +30,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
   const { goBack, router } = useSafeBack();
   const { openGallery } = useCrossAppNav();
   const colors = useThemeColors();
+  const [artIndex, setArtIndex] = useState<number | null>(null);
   const { character, isPending, isError, refetch, averageRating, ratingCount, reviews } =
     useCharacter(id);
 
@@ -51,17 +56,13 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
 
   if (!character) return null;
 
+  const waifu = findWaifuCharacterForSeries(character.series?.id, character.name);
+
   return (
     <Screen edges={['top']}>
       <GlassHeader
         edge={false}
-        left={
-          <IconButton
-            icon={ArrowLeft}
-            accessibilityLabel="Back"
-            onPress={goBack}
-          />
-        }
+        left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />}
         right={
           <View className="flex-row items-center gap-xs">
             <IconButton
@@ -80,11 +81,14 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
         }
       />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-xl p-lg pb-3xl">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-xl p-lg pb-3xl"
+      >
         {/* Hero */}
         <View className="items-center gap-md">
           <Avatar uri={character.image} name={character.name} size={96} />
-          <Text className="text-h1 font-inter-bold text-foreground text-center">
+          <Text className="text-center font-inter-bold text-h1 text-foreground">
             {character.name}
           </Text>
 
@@ -95,7 +99,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
               onPress={() => router.push(`/pornhwa/${character.series?.slug}`)}
               className="active:opacity-70"
             >
-              <Text className="text-body font-inter-medium text-primary">
+              <Text className="font-inter-medium text-body text-primary">
                 Appears in {character.series.title}
               </Text>
             </Pressable>
@@ -122,7 +126,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
           <View className="flex-row items-center gap-md rounded-full border border-border bg-card px-lg py-xs">
             <View className="flex-row items-center gap-xs">
               <Star size={16} color={colors.primary} fill={colors.primary} />
-              <Text className="text-body font-inter-bold text-foreground">
+              <Text className="font-inter-bold text-body text-foreground">
                 {formatRating(averageRating)}
               </Text>
               <Text className="text-caption text-muted">({ratingCount})</Text>
@@ -133,7 +137,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
               accessibilityLabel="Rate character"
               onPress={() => router.push(`/review/character_${character.id}`)}
             >
-              <Text className="text-caption font-inter-bold text-primary">Rate</Text>
+              <Text className="font-inter-bold text-caption text-primary">Rate</Text>
             </Pressable>
           </View>
         </View>
@@ -141,11 +145,9 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
         {/* Tags */}
         {character.tags.length > 0 ? (
           <View className="gap-sm">
-            <Text className="text-overline font-inter-semibold text-muted">TAGS</Text>
+            <Text className="font-inter-semibold text-overline text-muted">TAGS</Text>
             <View className="flex-row flex-wrap gap-xs">
-              {character.role ? (
-                <Chip label={character.role} tone="primary" />
-              ) : null}
+              {character.role ? <Chip label={character.role} tone="primary" /> : null}
               {character.tags.map((t) => (
                 <Chip key={t} label={t} tone="soft" />
               ))}
@@ -156,21 +158,72 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
         {/* About */}
         {character.description ? (
           <View className="gap-xs">
-            <Text className="text-h3 font-inter-bold text-foreground">About</Text>
+            <Text className="font-inter-bold text-h3 text-foreground">About</Text>
             <Text className="text-body leading-6 text-muted">{character.description}</Text>
+          </View>
+        ) : null}
+
+        {/* WaifuDB artwork */}
+        {waifu && waifu.character.images.length > 0 ? (
+          <View className="gap-sm">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center gap-xs">
+                <Sparkles size={15} color={colors.primary} />
+                <Text className="font-inter-bold text-h3 text-foreground">WaifuDB art</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`See all ${waifu.character.images.length} images`}
+                onPress={() => router.push(`/waifu/${waifu.character.id}`)}
+              >
+                <Text className="font-inter-semibold text-caption text-primary">
+                  See all {waifu.character.images.length}
+                </Text>
+              </Pressable>
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerClassName="gap-sm"
+            >
+              {waifu.character.images.map((image, index) => (
+                <Pressable
+                  key={`${index}:${image}`}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`${character.name} artwork ${index + 1}`}
+                  onPress={() => setArtIndex(index)}
+                  className="overflow-hidden rounded-md border border-border bg-elevated active:opacity-80"
+                >
+                  <WaifuImage path={image} width={384} style={{ width: 124, height: 165 }} />
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${waifu.toon.title} on WaifuDB`}
+              onPress={() => router.push(`/waifus/${waifu.toon.slug}`)}
+              className="flex-row items-center gap-xs self-start active:opacity-70"
+            >
+              <Text className="font-inter-semibold text-caption text-primary">
+                More art from {waifu.toon.title}
+              </Text>
+              <ChevronRight size={14} color={colors.primary} />
+            </Pressable>
           </View>
         ) : null}
 
         {/* Reviews */}
         <View className="gap-md">
           <View className="flex-row items-center justify-between">
-            <Text className="text-h3 font-inter-bold text-foreground">Reviews</Text>
+            <Text className="font-inter-bold text-h3 text-foreground">Reviews</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Write review"
               onPress={() => router.push(`/review/character_${character.id}`)}
             >
-              <Text className="text-caption font-inter-semibold text-primary">Write review</Text>
+              <Text className="font-inter-semibold text-caption text-primary">Write review</Text>
             </Pressable>
           </View>
 
@@ -182,14 +235,11 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
             />
           ) : (
             reviews.map((rev) => (
-              <View
-                key={rev.id}
-                className="gap-sm rounded-md border border-border bg-card p-md"
-              >
+              <View key={rev.id} className="gap-sm rounded-md border border-border bg-card p-md">
                 <View className="flex-row items-center justify-between">
                   <View className="flex-row items-center gap-sm">
                     <Avatar uri={rev.avatarImage} name={rev.username} size={28} />
-                    <Text className="text-body font-inter-semibold text-foreground">
+                    <Text className="font-inter-semibold text-body text-foreground">
                       {rev.username}
                     </Text>
                   </View>
@@ -215,8 +265,8 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
             className="flex-row items-center justify-between rounded-md border border-border bg-card p-lg active:bg-elevated"
           >
             <View className="gap-xs">
-              <Text className="text-overline font-inter-semibold text-muted">SERIES</Text>
-              <Text className="text-h3 font-inter-semibold text-foreground">
+              <Text className="font-inter-semibold text-overline text-muted">SERIES</Text>
+              <Text className="font-inter-semibold text-h3 text-foreground">
                 {character.series.title}
               </Text>
             </View>
@@ -224,6 +274,15 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
           </Pressable>
         ) : null}
       </ScrollView>
+
+      {waifu ? (
+        <WaifuLightbox
+          images={waifu.character.images}
+          initialIndex={artIndex ?? 0}
+          visible={artIndex !== null}
+          onClose={() => setArtIndex(null)}
+        />
+      ) : null}
     </Screen>
   );
 }
