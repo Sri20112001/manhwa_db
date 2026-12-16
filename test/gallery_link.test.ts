@@ -2,7 +2,7 @@ import './setup';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { galleryPath } from '@/shared/lib/galleryLink';
+import { galleryPath } from '@manhwa/shared/lib/galleryLink';
 
 test('Gallery link - opens the full gallery without filters', () => {
   assert.equal(galleryPath(), '/gallery');

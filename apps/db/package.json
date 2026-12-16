@@ -1,0 +1,22 @@
+{
+  "name": "@manhwa/db-app",
+  "description": "Unified WaifuDB Android app: catalogue, reader, gallery and WaifuDB art.",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "build:web": "expo export -p web",
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@manhwa/api": "*",
+    "@manhwa/logic": "*",
+    "@manhwa/shared": "*",
+    "@manhwa/ui": "*"
+  }
+}

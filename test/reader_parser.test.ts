@@ -6,7 +6,7 @@ import {
   buildReaderChapterUrl,
   parseReaderHtml,
   ReaderError,
-} from '@/api/endpoints/reader';
+} from '@manhwa/api/endpoints/reader';
 
 test('Reader - buildReaderChapterUrl normalizes slug and chapter', () => {
   assert.equal(

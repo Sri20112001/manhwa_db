@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 
-import { apiRequest } from '@/api/client';
-import { clearCache, getCacheEntry } from '@/api/cache';
-import { useRootStore } from '@/logic/store';
-import { API_BASE_URL } from '@/shared/constants/config';
+import { apiRequest } from '@manhwa/api/client';
+import { clearCache, getCacheEntry } from '@manhwa/api/cache';
+import { useRootStore } from '@manhwa/logic/store';
+import { API_BASE_URL } from '@manhwa/shared/constants/config';
 
 function ok(config: InternalAxiosRequestConfig, body: unknown): Promise<AxiosResponse> {
   return Promise.resolve({

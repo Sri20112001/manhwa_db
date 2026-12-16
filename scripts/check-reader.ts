@@ -7,7 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parseReaderHtml } from '../src/api/endpoints/reader';
+import { parseReaderHtml } from '@manhwa/api/endpoints/reader';
 
 const READER = process.env.EXPO_PUBLIC_READER_BASE_URL || 'https://pornhwareader.com';
 

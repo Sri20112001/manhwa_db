@@ -9,10 +9,10 @@ import {
   bookmarkTagOptions,
   filterAndSortBookmarks,
   toggleBookmarkInList,
-} from '@/logic/bookmarks/selectors';
-import { useRootStore } from '@/logic/store';
-import { DEFAULT_BOOKMARK_FILTERS, type BookmarkFilters } from '@/shared/types/filters';
-import type { ChapterBookmark } from '@/shared/types/models';
+} from '@manhwa/logic/bookmarks/selectors';
+import { useRootStore } from '@manhwa/logic/store';
+import { DEFAULT_BOOKMARK_FILTERS, type BookmarkFilters } from '@manhwa/shared/types/filters';
+import type { ChapterBookmark } from '@manhwa/shared/types/models';
 
 function makeBookmark(
   overrides: Partial<ChapterBookmark> &

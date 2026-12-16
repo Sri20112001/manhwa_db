@@ -2,8 +2,8 @@ import './setup';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { filtersToParams } from '@/logic/hooks/useBrowse';
-import { DEFAULT_FILTERS } from '@/shared/types/filters';
+import { filtersToParams } from '@manhwa/logic/hooks/useBrowse';
+import { DEFAULT_FILTERS } from '@manhwa/shared/types/filters';
 
 test('Browse filters - sends year and chapter ranges as API bracket params', () => {
   const params = filtersToParams({

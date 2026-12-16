@@ -9,9 +9,9 @@ import {
   resumeTarget,
   upsertHistory,
   type ReadingHistoryEntry,
-} from '@/logic/reading/history';
-import { buildProgressUpdate } from '@/logic/reading/progress';
-import type { TrackingEntry } from '@/shared/types/models';
+} from '@manhwa/logic/reading/history';
+import { buildProgressUpdate } from '@manhwa/logic/reading/progress';
+import type { TrackingEntry } from '@manhwa/shared/types/models';
 
 function entry(overrides: Partial<ReadingHistoryEntry> = {}): ReadingHistoryEntry {
   return {

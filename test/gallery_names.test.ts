@@ -2,7 +2,7 @@ import './setup';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { albumName } from '@/logic/downloads/galleryNames';
+import { albumName } from '@manhwa/logic/downloads/galleryNames';
 
 test('Gallery names - series titles become safe album names', () => {
   assert.equal(albumName('Solo Leveling'), 'Solo Leveling');

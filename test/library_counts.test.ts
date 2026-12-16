@@ -2,8 +2,8 @@ import './setup';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchLibraryCounts } from '@/logic/hooks/useLibrary';
-import type { TrackingListParams } from '@/api/endpoints/tracking';
+import { fetchLibraryCounts } from '@manhwa/logic/hooks/useLibrary';
+import type { TrackingListParams } from '@manhwa/api/endpoints/tracking';
 
 test('Library Counts - Single page <= 100 items calculates accurately', async () => {
   let callCount = 0;

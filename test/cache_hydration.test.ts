@@ -10,8 +10,8 @@ import {
   isNoStore,
   parseMaxAge,
   __resetHydrationForTesting,
-} from '@/api/cache';
-import { STORAGE_KEYS, writeJson } from '@/shared/lib/storage';
+} from '@manhwa/api/cache';
+import { STORAGE_KEYS, writeJson } from '@manhwa/shared/lib/storage';
 
 test('Cache Hydration - Restores valid cached entries from persistent storage', async () => {
   clearCache();

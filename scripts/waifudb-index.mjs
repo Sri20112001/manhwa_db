@@ -9,7 +9,7 @@
  *   npm run index:waifudb
  *   npm run index:waifudb -- --toons 5 --waifus 40   (quick sample)
  *
- * Output: src/data/waifudb.json
+ * Output: packages/logic/src/data/waifudb.json
  */
 import { writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -30,7 +30,7 @@ function arg(name, fallback) {
   return value && !value.startsWith('--') ? value : fallback;
 }
 
-const OUT = resolve(ROOT, arg('out', 'src/data/waifudb.json'));
+const OUT = resolve(ROOT, arg('out', 'packages/logic/src/data/waifudb.json'));
 const LIMIT_TOONS = Number(arg('toons', '0')) || 0;
 const LIMIT_WAIFUS = Number(arg('waifus', '0')) || 0;
 

@@ -1,28 +1,20 @@
 {
-  "extends": "expo/tsconfig.base",
-  "compilerOptions": {
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true,
-    "forceConsistentCasingInFileNames": true,
-    "jsx": "react-native",
-    "baseUrl": ".",
-    "ignoreDeprecations": "6.0",
-    "paths": {
-      "@/*": [
-        "src/*"
-      ]
-    },
-    "types": ["node"]
-  },
+  "extends": "./tsconfig.base.json",
   "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    "nativewind-env.d.ts"
+    "apps/*/app/**/*.ts",
+    "apps/*/app/**/*.tsx",
+    "apps/*/app.config.ts",
+    "apps/*/nativewind-env.d.ts",
+    "packages/*/src/**/*.ts",
+    "packages/*/src/**/*.tsx",
+    "test/**/*.ts",
+    "scripts/**/*.ts"
   ],
   "exclude": [
     "node_modules",
     "dist",
-    "web-build"
+    "web-build",
+    "apps/*/dist",
+    "apps/*/web-build"
   ]
 }

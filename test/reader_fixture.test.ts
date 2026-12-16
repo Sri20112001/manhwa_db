@@ -9,7 +9,7 @@ import {
   parseReaderHtml,
   ReaderError,
   ReaderFormatError,
-} from '@/api/endpoints/reader';
+} from '@manhwa/api/endpoints/reader';
 
 /**
  * test/fixtures/reader-chapter.html mirrors a real reader page: the Next.js

@@ -1,0 +1,151 @@
+import { useState } from 'react';
+import { ScrollView, Share, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import { useBookmarks } from '@manhwa/logic/hooks/useBookmarks';
+import { useMe, usePublicProfile } from '@manhwa/logic/hooks/useProfile';
+import { useRootStore } from '@manhwa/logic/store';
+import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
+import { Skeleton } from '@manhwa/ui/components/feedback/Skeleton';
+import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
+import { Screen } from '@manhwa/ui/components/layout/Screen';
+import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
+import { Tabs } from '@manhwa/ui/components/primitives/Tabs';
+import { ArrowLeft, Bookmark, Settings, Share2 } from '@manhwa/ui/icons';
+
+import { ProfileContributionsTab } from './parts/ProfileContributionsTab';
+import { ProfileHeaderCard } from './parts/ProfileHeaderCard';
+import { ProfileListsTab } from './parts/ProfileListsTab';
+import { ProfileRatingsTab } from './parts/ProfileRatingsTab';
+import { ProfileReviewsTab } from './parts/ProfileReviewsTab';
+import { ProfileTrackingTab } from './parts/ProfileTrackingTab';
+
+interface ProfileScreenProps {
+  uid?: string;
+}
+
+const PROFILE_TABS = [
+  { id: 'tracking', label: 'Tracking' },
+  { id: 'reviews', label: 'Reviews' },
+  { id: 'ratings', label: 'Ratings' },
+  { id: 'lists', label: 'Lists' },
+  { id: 'contributions', label: 'Contributions' },
+] as const;
+
+type ProfileTab = (typeof PROFILE_TABS)[number]['id'];
+
+const TAB_CONTENT: Record<ProfileTab, (props: { uid: string }) => React.ReactElement> = {
+  tracking: ProfileTrackingTab,
+  reviews: ProfileReviewsTab,
+  ratings: ProfileRatingsTab,
+  lists: ProfileListsTab,
+  contributions: ProfileContributionsTab,
+};
+
+export function ProfileScreen({ uid }: ProfileScreenProps) {
+  const router = useRouter();
+  const currentUid = useRootStore((state) => state.uid);
+  const currentUsername = useRootStore((state) => state.username);
+  const [activeTab, setActiveTab] = useState<ProfileTab>('tracking');
+
+  const isMe = !uid || uid === currentUid;
+  const effectiveUid = uid || currentUid || '';
+
+  const { total: bookmarkTotal } = useBookmarks();
+  const meQuery = useMe();
+  const publicProfile = usePublicProfile(effectiveUid);
+  const profile = publicProfile.profile;
+
+  const displayName =
+    profile?.username ?? (isMe ? meQuery.data?.username ?? currentUsername : null) ?? 'Unknown user';
+
+  const stats = publicProfile.stats;
+  const contributionsCount = stats
+    ? stats.seriesAdded +
+      stats.editsApproved +
+      stats.reviewsWritten +
+      stats.ratingsGiven +
+      stats.characterRatingsGiven +
+      stats.characterReviewsWritten
+    : 0;
+
+  const handleShare = async () => {
+    try {
+      await Share.share({
+        message: `${displayName} on WaifuDB: https://pornhwadb.com/u/${effectiveUid}`,
+      });
+    } catch {
+      // user dismissed the share sheet
+    }
+  };
+
+  const TabContent = TAB_CONTENT[activeTab];
+
+  return (
+    <Screen edges={['top']}>
+      <GlassHeader
+        edge={false}
+        left={
+          !isMe ? (
+            <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={() => router.back()} />
+          ) : null
+        }
+        title={isMe ? 'Profile' : displayName}
+        right={
+          <>
+            {isMe ? (
+              <IconButton
+                icon={Bookmark}
+                accessibilityLabel={`Bookmarked chapters${bookmarkTotal > 0 ? ` (${bookmarkTotal})` : ''}`}
+                badge={bookmarkTotal > 0 ? bookmarkTotal : undefined}
+                onPress={() => router.push('/bookmarks')}
+              />
+            ) : null}
+            <IconButton icon={Share2} accessibilityLabel="Share profile" onPress={handleShare} />
+            {isMe ? (
+              <IconButton
+                icon={Settings}
+                accessibilityLabel="Settings"
+                onPress={() => router.push('/settings')}
+              />
+            ) : null}
+          </>
+        }
+      />
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="pb-3xl">
+        {publicProfile.isPending && !profile ? (
+          <View className="items-center gap-md border-b border-border bg-card p-lg">
+            <Skeleton className="h-24 w-24 rounded-full" />
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="mt-sm h-20 w-full" />
+          </View>
+        ) : publicProfile.isError && !profile ? (
+          <ErrorState
+            title="Could not load profile"
+            description="This profile is unavailable right now."
+            onRetry={publicProfile.refetch}
+          />
+        ) : (
+          <ProfileHeaderCard
+            profile={profile}
+            displayName={displayName}
+            contributionsCount={contributionsCount}
+            isMe={isMe}
+          />
+        )}
+
+        <Tabs
+          items={PROFILE_TABS.map((t) => ({ value: t.id, label: t.label }))}
+          value={activeTab}
+          onChange={(value) => setActiveTab(value as ProfileTab)}
+        />
+
+        <View className="p-lg">
+          <TabContent uid={effectiveUid} />
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}

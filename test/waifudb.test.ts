@@ -10,7 +10,7 @@ import {
   searchWaifus,
   waifuImageUrl,
   waifuIndex,
-} from '@/logic/waifudb';
+} from '@manhwa/logic/waifudb';
 
 test('WaifuDB index - contains the crawled catalogue', () => {
   assert.ok(waifuIndex.toons.length > 100);

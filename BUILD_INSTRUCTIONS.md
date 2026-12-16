@@ -1,4 +1,4 @@
-# BUILD INSTRUCTIONS — Pornhwa DB Mobile
+# BUILD INSTRUCTIONS - WaifuDB Mobile
 
 > **You are an AI coding agent. Your job is to build the complete mobile application described
 > in this document, from an empty folder to a working release build.**
@@ -10,8 +10,8 @@
 
 ## 1. OBJECTIVE
 
-Build **Pornhwa DB Mobile**: a dark-first, image-led catalogue + reading-library client for the
-**Pornhwa DB API** (`https://pornhwadb.com/api/v1`). The app lets a user authenticate with a
+Build **WaifuDB Mobile**: a dark-first, image-led catalogue + reading-library client for the
+**catalogue API** (`https://pornhwadb.com/api/v1`). The app lets a user authenticate with a
 personal API key, browse a manhwa/webtoon catalogue, search, view series & character details,
 manage a reading library with offline support, browse/social lists & activity, view profile &
 stats, and write reviews/ratings.
@@ -32,7 +32,7 @@ SVG. Both are provided in this workspace and are the visual source of truth.
 - **Types:** generated with **openapi-typescript** from the live spec.
 - **NON-GOALS (do not implement):**
   - ❌ No Kotatsu, no manga scraper/parser integration, no external sources. The app is
-    **pornhwadb-only** and uses the documented REST API exclusively.
+    **catalogue-site-only** and uses the documented REST API exclusively.
   - ❌ No age-verification / age-gate screen.
   - ❌ No NSFW blur toggle or blur anywhere.
   - ❌ No ads, no upsell/promo popups, no third-party trackers.
@@ -42,14 +42,14 @@ SVG. Both are provided in this workspace and are the visual source of truth.
 
 ## 3. WORKSPACE & INPUTS
 
-- **Create the project at:** `D:\Pugal.Sri Ganesh\Programs\Test\pornhwa-db-mobile\`
+- **Create the project at:** `D:\Pugal.Sri Ganesh\Programs\Test\manhwa-db-mobile\`
 - **Design reference (layout/interaction source):**
-  `D:\Pugal.Sri Ganesh\Programs\Test\stitch_pornhwa_db_mobile\`
+  `D:\Pugal.Sri Ganesh\Programs\Test\stitch_manhwa_db_mobile\`
   - Each screen folder contains `code.html` (Tailwind HTML mockup) and `screen.png`.
-  - `stitch_pornhwa_db_mobile\pornhwa_db\DESIGN.md` = the design system notes.
+  - `stitch_manhwa_db_mobile\manhwa_db\DESIGN.md` = the design system notes.
 - **Canonical design tokens:** `D:\Pugal.Sri Ganesh\Programs\Test\design\tokens.json`
 - **Logo (ship these):** `D:\Pugal.Sri Ganesh\Programs\Test\design\logo\`
-  - `pornhwa-db-mark.svg` (primary), `pornhwa-db-mark-mono.svg`, `pornhwa-db-lockup.svg`, `README.md`
+  - `manhwa-db-mark.svg` (primary), `manhwa-db-mark-mono.svg`, `manhwa-db-lockup.svg`, `README.md`
 - **Screen prompts (original intent):** `D:\Pugal.Sri Ganesh\Programs\Test\design\SCREEN_PROMPTS.md`
 - **API spec:** `https://pornhwadb.com/openapi.yaml` (OpenAPI 3.0.3, v1.3.0)
 
@@ -81,7 +81,7 @@ Also: the export uses `darkMode: "class"` and `html.dark`. We instead drive them
 
 Create with:
 ```
-npx create-expo-app@latest pornhwa-db-mobile --template expo-template-blank-typescript
+npx create-expo-app@latest manhwa-db-mobile --template expo-template-blank-typescript
 ```
 
 Runtime deps (install with `npx expo install` where an Expo config exists, else `npm i`):
@@ -128,7 +128,7 @@ and wires hooks from `logic/hooks/*`. No business logic in routes.
 ### Folder structure (create exactly)
 
 ```
-pornhwa-db-mobile/
+manhwa-db-mobile/
 ├── app/
 │   ├── _layout.tsx
 │   ├── +not-found.tsx
@@ -373,7 +373,7 @@ Icons: Lucide, stroke 1.75, sizes nav 26 / action 22 / inline 18
 | `review/[identifier]` | Write/edit review & rating | `/reviews`, `/ratings`, `/me/tracking/{id}/rating` |
 
 ### Screen build notes (from the Stitch export)
-- **Onboarding:** centered brand mark 96px + "Pornhwa DB" wordmark; H1 "Connect your account";
+- **Onboarding:** centered brand mark 96px + "WaifuDB" wordmark; H1 "Connect your account";
   masked API-key input (monospace `phdb_live_…`, eye toggle, rose focus ring); primary
   "Validate & continue"; three scope chips; "Get a key" footer link.
 - **Home/Discover:** glass header (logo 28px; search + notifications icons); genre pill row;
@@ -482,6 +482,6 @@ offline cache hardening, EAS release build config.
 
 ## 13. START
 
-Begin with **M0**. Scaffold the project at `pornhwa-db-mobile\`, install §4 deps, author the
+Begin with **M0**. Scaffold the project at `manhwa-db-mobile\`, install §4 deps, author the
 config files, port the tokens + logo, run `openapi-typescript`, then implement the API layer and
 onboarding. Report progress at each milestone exit with the commands you ran to verify.

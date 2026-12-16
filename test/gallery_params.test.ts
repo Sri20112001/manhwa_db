@@ -2,7 +2,7 @@ import './setup';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildGalleryParams } from '@/api/endpoints/gallery';
+import { buildGalleryParams } from '@manhwa/api/endpoints/gallery';
 
 test('Gallery params - applies defaults', () => {
   assert.deepEqual(buildGalleryParams(), { limit: 24, sort: 'newest' });

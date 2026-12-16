@@ -8,17 +8,17 @@ import {
   clearUserCache,
   getCacheEntry,
   setCacheEntry,
-} from '@/api/cache';
+} from '@manhwa/api/cache';
 import {
   clearAccountQueue,
   enqueueWrite,
   hydrateQueue,
   queueSnapshot,
-} from '@/logic/query/mutations.queue';
-import { useRootStore } from '@/logic/store';
-import { disconnectAccount } from '@/logic/usecases/connectAccount';
-import { loadApiKey, saveApiKey } from '@/shared/lib/secure';
-import { STORAGE_KEYS, writeJson } from '@/shared/lib/storage';
+} from '@manhwa/logic/query/mutations.queue';
+import { useRootStore } from '@manhwa/logic/store';
+import { disconnectAccount } from '@manhwa/logic/usecases/connectAccount';
+import { loadApiKey, saveApiKey } from '@manhwa/shared/lib/secure';
+import { STORAGE_KEYS, writeJson } from '@manhwa/shared/lib/storage';
 
 test('Account Isolation - Cache key partitioning', () => {
   clearCache();

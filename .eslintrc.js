@@ -1,16 +1,16 @@
 module.exports = {
   root: true,
   extends: ['expo', 'prettier'],
-  ignorePatterns: ['dist/*', 'node_modules/*', 'src/api/generated/*'],
+  ignorePatterns: ['dist/*', 'node_modules/*', 'packages/api/src/generated/*', 'apps/*/dist/*'],
   rules: {
     'no-restricted-imports': [
       'error',
       {
         patterns: [
           {
-            group: ['**/generated/schema', '@/api/generated/schema'],
+            group: ['**/generated/schema', '@manhwa/api/generated/schema'],
             message:
-              'Import API types from "@/api/generated" (the facade) instead of the raw generated schema.',
+              'Import API types from "@manhwa/api/generated" (the facade) instead of the raw generated schema.',
           },
         ],
       },
@@ -25,7 +25,7 @@ module.exports = {
   },
   overrides: [
     {
-      files: ['src/ui/theme/tokens.ts', 'src/ui/theme/vars.ts', 'app.config.ts'],
+      files: ['packages/ui/src/theme/tokens.ts', 'packages/ui/src/theme/vars.ts', 'apps/*/app.config.ts'],
       rules: {
         'no-restricted-syntax': 'off',
       },
