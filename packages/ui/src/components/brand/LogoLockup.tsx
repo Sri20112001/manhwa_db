@@ -13,9 +13,9 @@ export function LogoLockup({ markSize = 32, compact }: LogoLockupProps) {
       <LogoMark size={markSize} />
       {!compact ? (
         <View>
-          <Text className="text-h3 font-inter-bold text-foreground">WaifuDB</Text>
+          <Text className="text-h3 font-inter-bold text-foreground">InkShelf</Text>
           <Text className="text-[10px] font-inter-bold tracking-[3px] text-primary">
-            CATALOGUE + ART
+            CATALOGUE · READER
           </Text>
         </View>
       ) : null}

@@ -48,17 +48,24 @@ export function GalleryCard({
       className="gap-1.5 active:opacity-85"
     >
       <View
-        className={`overflow-hidden rounded-xl bg-card ${
-          selected ? 'border-2 border-primary' : ''
+        className={`overflow-hidden rounded-2xl border bg-card ${
+          selected ? 'border-2 border-primary' : 'border-border/70'
         }`}
       >
         <Image
           {...remoteImage(panel.image_path, 'portrait')}
           contentFit="cover"
+          contentPosition="top"
           transition={180}
           style={{ aspectRatio: panelAspectRatio(panel.aspect_ratio), width: '100%' }}
           accessibilityIgnoresInvertColors
         />
+
+        {chapter != null ? (
+          <View className="absolute bottom-2 left-2 rounded-full bg-black/75 px-2 py-0.5">
+            <Text className="font-inter-semibold text-overline text-white">Ch. {chapter}</Text>
+          </View>
+        ) : null}
 
         {selectionMode ? (
           <View

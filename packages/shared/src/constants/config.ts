@@ -51,8 +51,8 @@ export const READER_BASE_URL =
  */
 export const READER_FETCH_BASE_URL = viaWebDevProxy('reader', READER_BASE_URL);
 
-/** The unified app: catalogue, reader, gallery and WaifuDB art in one. */
-export const APP_NAME = 'WaifuDB';
+/** The unified app: catalogue, reader, gallery and InkShelf art in one. */
+export const APP_NAME = 'InkShelf';
 export const APP_SCHEME = IS_READER_APP
   ? READER_APP_SCHEME
   : IS_GALLERY_APP

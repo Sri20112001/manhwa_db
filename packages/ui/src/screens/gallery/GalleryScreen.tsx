@@ -24,11 +24,13 @@ import { useRootStore } from '@manhwa/logic/store';
 import { SITE_BASE_URL } from '@manhwa/shared/constants/config';
 import { IS_GALLERY_APP } from '@manhwa/shared/constants/variant';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import { GalleryGrid } from '@manhwa/ui/components/cover/GalleryGrid';
 import { GalleryViewer } from '@manhwa/ui/components/domain/GalleryViewer';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { Button } from '@manhwa/ui/components/primitives/Button';
+import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { ArrowLeft, Download, ExternalLink, Heart, Moon, Search, Sun, X } from '@manhwa/ui/icons';
 import { useThemeColors, useThemeMode } from '@manhwa/ui/theme/ThemeProvider';
@@ -245,13 +247,13 @@ export function GalleryScreen({
   return (
     <Screen edges={IS_GALLERY_APP ? ['top', 'bottom'] : ['top']}>
       {barVisible ? (
-        <View className="gap-xs border-b border-border/60 bg-background px-md pb-xs pt-sm">
+        <View className="gap-sm bg-background px-lg pb-sm pt-sm">
           <View className="flex-row items-center gap-xs">
             {router.canGoBack() ? (
               <IconButton icon={ArrowLeft} accessibilityLabel="Go back" onPress={goBack} />
             ) : null}
 
-            <View className="h-10 flex-1 flex-row items-center gap-sm rounded-full bg-card px-md">
+            <View className="h-10 flex-1 flex-row items-center gap-sm rounded-full border border-border bg-card px-md">
               <Search size={16} color={colors.muted} />
               <TextInput
                 value={searchInput}
@@ -281,7 +283,10 @@ export function GalleryScreen({
               fill={showSavedOnly ? colors.primary : 'transparent'}
               badge={favoritePanels.length > 0 ? favoritePanels.length : undefined}
               accessibilityLabel={showSavedOnly ? 'Show feed' : 'Show saved'}
-              onPress={() => setShowSavedOnly((prev) => !prev)}
+              onPress={() => {
+                hapticSelection();
+                setShowSavedOnly((prev) => !prev);
+              }}
             />
 
             {IS_GALLERY_APP ? (
@@ -296,69 +301,42 @@ export function GalleryScreen({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 16, paddingHorizontal: 4, alignItems: 'center' }}
+            contentContainerClassName="items-center gap-xs"
           >
             {SORTS.map((option) => {
               const active = !showSavedOnly && sort === option.value;
               return (
-                <Pressable
+                <Chip
                   key={option.value}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
+                  label={option.label}
+                  active={active}
                   onPress={() => {
+                    hapticSelection();
                     setShowSavedOnly(false);
                     setSort(option.value);
                   }}
-                  className="py-1.5"
-                >
-                  <Text
-                    className={`font-inter-semibold text-callout ${
-                      active ? 'text-foreground' : 'text-muted'
-                    }`}
-                  >
-                    {option.label}
-                  </Text>
-                  <View
-                    className={`mt-1 h-0.5 rounded-full ${
-                      active ? 'bg-primary' : 'bg-transparent'
-                    }`}
-                  />
-                </Pressable>
+                />
               );
             })}
 
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: showSavedOnly }}
-              onPress={() => setShowSavedOnly((prev) => !prev)}
-              className="py-1.5"
-            >
-              <Text
-                className={`font-inter-semibold text-callout ${
-                  showSavedOnly ? 'text-foreground' : 'text-muted'
-                }`}
-              >
-                Saved
-              </Text>
-              <View
-                className={`mt-1 h-0.5 rounded-full ${
-                  showSavedOnly ? 'bg-primary' : 'bg-transparent'
-                }`}
-              />
-            </Pressable>
+            <Chip
+              label={favoritePanels.length > 0 ? `Saved · ${favoritePanels.length}` : 'Saved'}
+              active={showSavedOnly}
+              onPress={() => {
+                hapticSelection();
+                setShowSavedOnly((prev) => !prev);
+              }}
+            />
 
             {(pornhwaId || characterId) && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear filter"
-                onPress={clearTargetFilter}
-                className="flex-row items-center gap-1 rounded-full bg-primary-soft px-sm py-1"
-              >
-                <Text className="font-inter-semibold text-micro text-primary">
-                  {characterName ?? pornhwaTitle ?? `#${characterId ?? pornhwaId}`}
-                </Text>
-                <X size={12} color={colors.primary} />
-              </Pressable>
+              <Chip
+                label={characterName ?? pornhwaTitle ?? `#${characterId ?? pornhwaId}`}
+                tone="primary"
+                onRemove={() => {
+                  hapticSelection();
+                  clearTargetFilter();
+                }}
+              />
             )}
           </ScrollView>
         </View>

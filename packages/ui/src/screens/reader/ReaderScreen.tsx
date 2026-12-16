@@ -16,12 +16,12 @@ import type { Chapter } from '@manhwa/shared/types/models';
 import { ChapterRow } from '@manhwa/ui/components/domain/ChapterRow';
 import { Avatar } from '@manhwa/ui/components/primitives/Avatar';
 import { Button } from '@manhwa/ui/components/primitives/Button';
+import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
-import { Segmented } from '@manhwa/ui/components/primitives/Segmented';
 import { SkeletonSeriesRow } from '@manhwa/ui/components/feedback/Skeleton';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { iconTokens } from '@manhwa/ui/theme/tokens';
@@ -147,7 +147,7 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
     if (!series) return;
     try {
       await Share.share({
-        message: `${series.title} on WaifuDB: https://pornhwadb.com/pornhwa/${series.slug}`,
+        message: `${series.title} on InkShelf: https://pornhwadb.com/pornhwa/${series.slug}`,
       });
     } catch {
       // user dismissed the share sheet
@@ -200,22 +200,32 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
         }
       />
 
-      <View className="border-b border-border px-lg py-sm">
-        <Segmented
-          options={[
-            { label: `Chapters (${total})`, value: 'chapters' },
-            { label: `Scenes (${total})`, value: 'scenes' },
-            { label: `Cast (${cast.length})`, value: 'cast' },
-          ]}
-          value={segment}
-          onChange={(val) => setSegment(val as 'chapters' | 'scenes' | 'cast')}
-        />
-      </View>
-
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="pb-3xl">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="gap-xs px-lg py-sm"
+        >
+          <Chip
+            label={`Chapters (${total})`}
+            active={segment === 'chapters'}
+            onPress={() => setSegment('chapters')}
+          />
+          <Chip
+            label={`Scenes (${total})`}
+            active={segment === 'scenes'}
+            onPress={() => setSegment('scenes')}
+          />
+          <Chip
+            label={`Cast (${cast.length})`}
+            active={segment === 'cast'}
+            onPress={() => setSegment('cast')}
+          />
+        </ScrollView>
+
         {segment === 'cast' ? (
           <View className="p-lg">
-            <SeriesCharactersTab slug={slug} pornhwaId={series?.id} />
+            <SeriesCharactersTab slug={slug} />
           </View>
         ) : isPending ? (
           <View className="gap-md p-lg">

@@ -11,13 +11,25 @@ import { listCharacters } from '@manhwa/api/endpoints/characters';
 import { STALE } from '@manhwa/shared/constants/query';
 import { toCharacter } from '@manhwa/logic/mappers/character';
 import { toSeries, toSeriesDetail } from '@manhwa/logic/mappers/pornhwa';
+import {
+  getCatalogueSeriesCharacters,
+  getCatalogueSeriesDetail,
+} from '@manhwa/logic/offlineCatalogue';
 
 import { queryKeys } from '../query/keys';
 
 export function useSeries(slug: string) {
   const detail = useQuery({
     queryKey: queryKeys.series(slug),
-    queryFn: async () => toSeriesDetail((await getPornhwa(slug)).data),
+    queryFn: async () => {
+      try {
+        return toSeriesDetail((await getPornhwa(slug)).data);
+      } catch (error) {
+        const local = getCatalogueSeriesDetail(slug);
+        if (local) return local;
+        throw error;
+      }
+    },
     enabled: slug.length > 0,
     staleTime: STALE.series,
   });
@@ -68,10 +80,12 @@ export function useSeriesCharacters(slug: string, enabled: boolean) {
       try {
         const res = await listCharacters({ pornhwaSlug: slug });
         const list = Array.isArray(res?.data) ? res.data : [];
-        return list.map((dto) => toCharacter(dto, reference));
+        if (list.length > 0) return list.map((dto) => toCharacter(dto, reference));
       } catch {
-        return [];
+        // Fall back below
       }
+
+      return getCatalogueSeriesCharacters(slug);
     },
   });
 

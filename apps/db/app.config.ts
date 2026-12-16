@@ -4,17 +4,17 @@ process.env.EXPO_PUBLIC_APP_VARIANT = 'info';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'WaifuDB',
+  name: 'InkShelf',
   slug: 'manhwa-db-app',
   version: '1.0.0',
   orientation: 'portrait',
-  icon: '../../assets/images/icon-waifudb.png',
-  scheme: 'waifudb',
+  icon: '../../assets/images/icon-db.png',
+  scheme: 'inkshelf',
   userInterfaceStyle: 'dark',
   assetBundlePatterns: ['**/*'],
   ios: {
     supportsTablet: false,
-    bundleIdentifier: 'org.waifudb.app',
+    bundleIdentifier: 'com.inkshelf.app',
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
       UIFileSharingEnabled: true,
@@ -22,16 +22,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    package: 'org.waifudb.app',
+    package: 'com.inkshelf.app',
     adaptiveIcon: {
-      foregroundImage: '../../assets/images/adaptive-waifudb.png',
+      foregroundImage: '../../assets/images/adaptive-db.png',
       backgroundColor: '#0B0B0B',
     },
   },
   web: {
     bundler: 'metro',
     output: 'single',
-    favicon: '../../assets/images/favicon-waifudb.png',
+    favicon: '../../assets/images/favicon-db.png',
   },
   plugins: [
     'expo-router',
@@ -42,8 +42,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-media-library',
       {
         photosPermission:
-          'WaifuDB adds chapters you download to your photo library so you can view them in your gallery app.',
-        savePhotosPermission: 'WaifuDB saves chapters you download to your photo library.',
+          'InkShelf adds chapters you download to your photo library so you can view them in your gallery app.',
+        savePhotosPermission: 'InkShelf saves chapters you download to your photo library.',
         granularPermissions: ['photo'],
       },
     ],

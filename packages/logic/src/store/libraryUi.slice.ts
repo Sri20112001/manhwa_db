@@ -17,7 +17,7 @@ export interface LibraryUiSlice {
 export const createLibraryUiSlice: StateCreator<RootState, [], [], LibraryUiSlice> = (set) => ({
   activeStatusTab: 'reading',
   librarySort: 'updated',
-  libraryViewMode: 'list',
+  libraryViewMode: 'grid',
   setActiveStatusTab: (activeStatusTab) => set({ activeStatusTab }),
   setLibrarySort: (librarySort) => set({ librarySort }),
   setLibraryViewMode: (libraryViewMode) => set({ libraryViewMode }),

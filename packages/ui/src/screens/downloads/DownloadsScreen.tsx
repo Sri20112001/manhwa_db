@@ -174,7 +174,7 @@ export function DownloadsScreen() {
                 <Text className="font-inter-semibold text-foreground">
                   {galleryLocationLabel()}
                 </Text>{' '}
-                automatically · WaifuDB albums
+                automatically · InkShelf albums
               </Text>
             </View>
             <Button

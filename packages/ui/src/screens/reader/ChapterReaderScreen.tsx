@@ -31,13 +31,14 @@ import {
   downloadsSupported,
   useDownloadsStore,
 } from '@manhwa/logic/downloads';
-import { useChapterBookmark } from '@manhwa/logic/hooks/useBookmarks';
+import { useBookmarks, useChapterBookmark } from '@manhwa/logic/hooks/useBookmarks';
 import { useReaderChapter } from '@manhwa/logic/hooks/useReaderChapter';
 import { useReadingSession } from '@manhwa/logic/hooks/useReadingSession';
 import { useSeries } from '@manhwa/logic/hooks/useSeries';
 import { queryKeys } from '@manhwa/logic/query/keys';
 import { useRootStore } from '@manhwa/logic/store';
 import { confirmAction } from '@manhwa/shared/lib/confirm';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { Spinner } from '@manhwa/ui/components/feedback/Spinner';
@@ -63,6 +64,7 @@ import { ReaderSettingsSheet } from './parts/ReaderSettingsSheet';
 interface ChapterReaderScreenProps {
   slug: string;
   chapter: string;
+  playlist?: 'bookmarks' | 'favorites';
 }
 
 /** Share of the screen at the top and bottom that scrolls instead of toggling controls. */
@@ -82,7 +84,7 @@ function pageIndexAt(offsets: number[], y: number): number {
   return Math.max(0, lo);
 }
 
-export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps) {
+export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const colors = useThemeColors();
@@ -180,13 +182,49 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
     [chapterNumber, router, slug],
   );
 
+  const { visibleBookmarks, favoriteBookmarks } = useBookmarks();
+  const playlistItems = useMemo(() => {
+    if (!playlist) return [];
+    return playlist === 'favorites' ? favoriteBookmarks : visibleBookmarks;
+  }, [playlist, favoriteBookmarks, visibleBookmarks]);
+
+  const playlistIndex = useMemo(() => {
+    if (!playlist) return -1;
+    return playlistItems.findIndex((b) => b.slug === slug && b.chapterStart === chapterNumber);
+  }, [playlist, playlistItems, slug, chapterNumber]);
+
+  const playlistPrev = playlist && playlistIndex > 0 ? playlistItems[playlistIndex - 1] ?? null : null;
+  const playlistNext =
+    playlist && playlistIndex >= 0 && playlistIndex < playlistItems.length - 1
+      ? playlistItems[playlistIndex + 1] ?? null
+      : null;
+
+  const hasPrev = playlist ? Boolean(playlistPrev) : Boolean(chapterDetail?.previous);
+  const hasNext = playlist ? Boolean(playlistNext) : Boolean(chapterDetail?.next);
+
   const handleNavPrevious = useCallback(() => {
-    if (chapterDetail?.previous) goToChapter(chapterDetail.previous.number);
-  }, [chapterDetail, goToChapter]);
+    if (playlist && playlistPrev) {
+      hapticSelection();
+      router.replace(`/read/${encodeURIComponent(playlistPrev.slug)}/${playlistPrev.chapterStart}?playlist=${playlist}` as never);
+      return;
+    }
+    if (chapterDetail?.previous) {
+      hapticSelection();
+      goToChapter(chapterDetail.previous.number);
+    }
+  }, [playlist, playlistPrev, router, chapterDetail, goToChapter]);
 
   const handleNavNext = useCallback(() => {
-    if (chapterDetail?.next) goToChapter(chapterDetail.next.number);
-  }, [chapterDetail, goToChapter]);
+    if (playlist && playlistNext) {
+      hapticSelection();
+      router.replace(`/read/${encodeURIComponent(playlistNext.slug)}/${playlistNext.chapterStart}?playlist=${playlist}` as never);
+      return;
+    }
+    if (chapterDetail?.next) {
+      hapticSelection();
+      goToChapter(chapterDetail.next.number);
+    }
+  }, [playlist, playlistNext, router, chapterDetail, goToChapter]);
 
   const handleOpenWeb = useCallback(() => {
     void Linking.openURL(buildReaderChapterUrl(slug, chapter));
@@ -524,7 +562,7 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
               size="sm"
               variant="outline"
               icon={ChevronLeft}
-              disabled={!chapterDetail?.previous}
+              disabled={!hasPrev}
               onPress={handleNavPrevious}
             />
             <Pressable
@@ -536,14 +574,18 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
               <Text className="text-caption font-inter-bold text-foreground">
                 Ch. {chapterDetail?.number ?? chapter}
               </Text>
-              <Text className="text-overline text-muted">All chapters</Text>
+              <Text className="text-overline text-muted">
+                {playlist && playlistIndex >= 0
+                  ? `${playlist === 'favorites' ? 'Favorites' : 'Bookmarks'} · ${playlistIndex + 1}/${playlistItems.length}`
+                  : 'All chapters'}
+              </Text>
             </Pressable>
             <Button
               label="Next"
               size="sm"
               variant="outline"
               trailingIcon={ChevronRight}
-              disabled={!chapterDetail?.next}
+              disabled={!hasNext}
               onPress={handleNavNext}
             />
           </View>
@@ -558,6 +600,14 @@ export function ChapterReaderScreen({ slug, chapter }: ChapterReaderScreenProps)
         pornhwaId={pornhwaId}
         currentChapter={chapterDetail?.number ?? null}
         onSelect={goToChapter}
+        playlist={playlist}
+        playlistItems={playlistItems}
+        onSelectPlaylistItem={(item) => {
+          if (item.slug === slug && item.chapterStart === chapterNumber) return;
+          router.replace(
+            `/read/${encodeURIComponent(item.slug)}/${item.chapterStart}?playlist=${playlist}` as never,
+          );
+        }}
       />
     </View>
   );

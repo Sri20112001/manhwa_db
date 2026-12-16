@@ -31,6 +31,7 @@ import {
   Compass,
   Download,
   ExternalLink,
+  FolderOpen,
   History,
   Image as ImageIcon,
   Settings,
@@ -87,6 +88,7 @@ function ShelfCard({ item, onPress }: { item: ShelfSeries; onPress: () => void }
         <Image
           {...remoteImage(item.cover)}
           contentFit="cover"
+          contentPosition="top"
           style={{ width: '100%', height: '100%' }}
           accessibilityIgnoresInvertColors
         />
@@ -118,7 +120,7 @@ function CatalogueCard({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Find something to read in WaifuDB"
+      accessibilityLabel="Find something to read in InkShelf"
       onPress={onPress}
       className="mx-lg flex-row items-center gap-md rounded-lg border border-primary/30 bg-primary-soft p-lg active:opacity-80"
     >
@@ -127,7 +129,7 @@ function CatalogueCard({ onPress }: { onPress: () => void }) {
       </View>
       <View className="flex-1">
         <Text className="text-body font-inter-semibold text-foreground">Find something to read</Text>
-        <Text className="text-caption text-muted">Browse the catalogue in WaifuDB</Text>
+        <Text className="text-caption text-muted">Browse the catalogue in InkShelf</Text>
       </View>
       <ExternalLink size={18} color={colors.primary} />
     </Pressable>
@@ -255,7 +257,7 @@ export function ReaderHomeScreen() {
               icon={BookOpen}
               title="Nothing in progress"
               description="Open any chapter and it will show up here, ready to resume."
-              actionLabel="Browse WaifuDB"
+              actionLabel="Browse InkShelf"
               onAction={openCatalogue}
             />
           </View>
@@ -370,8 +372,14 @@ export function ReaderHomeScreen() {
           <ListItem
             icon={Bookmark}
             title="Bookmarked chapters"
-            subtitle="Pages you marked to come back to"
+            subtitle="Flat or by-series bookmarks & favorites"
             onPress={() => router.push('/bookmarks')}
+          />
+          <ListItem
+            icon={FolderOpen}
+            title="Local library"
+            subtitle="Import CBZ archives & image folders"
+            onPress={() => router.push('/local')}
           />
         </ListSection>
 

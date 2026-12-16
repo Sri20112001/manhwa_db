@@ -6,6 +6,7 @@ import { useDownloadsStore, downloadId } from '@manhwa/logic/downloads/store';
 import { useRootStore } from '@manhwa/logic/store';
 import { findHistory } from '@manhwa/logic/reading/history';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
+import type { ChapterBookmark } from '@manhwa/shared/types/models';
 import { Spinner } from '@manhwa/ui/components/feedback/Spinner';
 import { Sheet } from '@manhwa/ui/components/primitives/Sheet';
 import { Check, ChevronRight, Download } from '@manhwa/ui/icons';
@@ -18,9 +19,12 @@ interface ChapterPickerSheetProps {
   pornhwaId: number;
   currentChapter: number | null;
   onSelect: (chapter: number) => void;
+  playlist?: 'bookmarks' | 'favorites';
+  playlistItems?: ChapterBookmark[];
+  onSelectPlaylistItem?: (item: ChapterBookmark) => void;
 }
 
-/** Jump straight to another chapter without leaving the reader. */
+/** Jump straight to another chapter (or playlist item) without leaving the reader. */
 export function ChapterPickerSheet({
   visible,
   onClose,
@@ -28,11 +32,15 @@ export function ChapterPickerSheet({
   pornhwaId,
   currentChapter,
   onSelect,
+  playlist,
+  playlistItems,
+  onSelectPlaylistItem,
 }: ChapterPickerSheetProps) {
   const colors = useThemeColors();
   const { openChapterList } = useCrossAppNav();
+  const isPlaylistMode = Boolean(playlist && playlistItems && playlistItems.length > 0);
   const { chapters, total, isPending, hasNextPage, fetchNextPage, isFetchingNextPage } = useChapters(
-    visible ? slug : '',
+    visible && !isPlaylistMode ? slug : '',
     pornhwaId,
   );
   const history = useRootStore((state) => state.readingHistory);
@@ -53,23 +61,65 @@ export function ChapterPickerSheet({
     <Sheet visible={visible} onClose={onClose} accessibilityLabel="Choose a chapter">
       <View className="flex-row items-center justify-between px-lg pb-sm">
         <Text className="text-h3 font-inter-bold text-foreground">
-          Chapters{total > 0 ? ` (${total})` : ''}
+          {isPlaylistMode
+            ? `${playlist === 'favorites' ? 'Favorite Chapters' : 'Bookmarks'} (${playlistItems?.length ?? 0})`
+            : `Chapters${total > 0 ? ` (${total})` : ''}`}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="See all chapters"
-          hitSlop={8}
-          onPress={() => {
-            onClose();
-            openChapterList(slug);
-          }}
-          className="flex-row items-center gap-1 active:opacity-70"
-        >
-          <Text className="text-caption font-inter-semibold text-primary">See all</Text>
-          <ChevronRight size={14} color={colors.primary} />
-        </Pressable>
+        {!isPlaylistMode ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="See all chapters"
+            hitSlop={8}
+            onPress={() => {
+              onClose();
+              openChapterList(slug);
+            }}
+            className="flex-row items-center gap-1 active:opacity-70"
+          >
+            <Text className="text-caption font-inter-semibold text-primary">See all</Text>
+            <ChevronRight size={14} color={colors.primary} />
+          </Pressable>
+        ) : null}
       </View>
-      {isPending ? (
+      {isPlaylistMode && playlistItems ? (
+        <FlatList
+          data={playlistItems}
+          keyExtractor={(item) => item.id}
+          style={{ maxHeight: 460 }}
+          renderItem={({ item }) => {
+            const isCurrent = item.slug === slug && item.chapterStart === currentChapter;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  onClose();
+                  onSelectPlaylistItem?.(item);
+                }}
+                className={`flex-row items-center justify-between border-b border-border/60 px-lg py-md active:bg-elevated ${
+                  isCurrent ? 'bg-primary-soft' : ''
+                }`}
+              >
+                <View className="flex-1 pr-md">
+                  <Text
+                    numberOfLines={1}
+                    className={`text-body font-inter-semibold ${
+                      isCurrent ? 'text-primary' : 'text-foreground'
+                    }`}
+                  >
+                    {item.seriesTitle} · Ch. {item.chapterStart}
+                  </Text>
+                  {item.chapterTitle ? (
+                    <Text numberOfLines={1} className="text-caption text-muted">
+                      {item.chapterTitle}
+                    </Text>
+                  ) : null}
+                </View>
+                <ChevronRight size={16} color={isCurrent ? colors.primary : colors.muted} />
+              </Pressable>
+            );
+          }}
+        />
+      ) : isPending ? (
         <View className="items-center py-xl">
           <Spinner />
         </View>

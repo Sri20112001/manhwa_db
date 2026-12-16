@@ -20,6 +20,7 @@ export function CoverThumb({ uri, width, height, className }: CoverThumbProps) {
       <Image
         {...remoteImage(uri)}
         contentFit="cover"
+        contentPosition="top"
         style={{ width: '100%', height: '100%' }}
         accessibilityIgnoresInvertColors
       />

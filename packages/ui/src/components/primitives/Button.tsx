@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, Text } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { cn } from '@manhwa/shared/lib/cn';
+import { hapticLight, hapticSelection } from '@manhwa/shared/lib/haptics';
 import { iconTokens } from '@manhwa/ui/theme/tokens';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
@@ -74,9 +75,14 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: Boolean(isDisabled), busy: Boolean(loading) }}
       disabled={isDisabled}
-      onPress={onPress}
+      onPress={() => {
+        if (!onPress) return;
+        if (variant === 'primary' || variant === 'destructive') hapticLight();
+        else hapticSelection();
+        onPress();
+      }}
       className={cn(
-        'flex-row items-center justify-center gap-sm rounded-md active:opacity-75',
+        'flex-row items-center justify-center gap-sm rounded-full active:opacity-75',
         CONTAINER[variant],
         SIZE[size],
         fullWidth && 'w-full',
@@ -89,14 +95,18 @@ export function Button({
       ) : (
         <>
           {Icon ? (
-            <Icon size={iconTokens.size.inline} strokeWidth={iconTokens.stroke} color={iconColor} />
+            <Icon
+              size={iconTokens.size.inline}
+              strokeWidth={iconTokens.stroke}
+              color={iconColor ?? colors.foreground}
+            />
           ) : null}
           <Text className={cn('font-inter-semibold', LABEL[variant], TEXT_SIZE[size])}>{label}</Text>
           {TrailingIcon ? (
             <TrailingIcon
               size={iconTokens.size.inline}
               strokeWidth={iconTokens.stroke}
-              color={iconColor}
+              color={iconColor ?? colors.foreground}
             />
           ) : null}
         </>

@@ -14,12 +14,12 @@ import { remoteImage } from '@manhwa/shared/lib/images';
 import type { Series } from '@manhwa/shared/types/models';
 import { Avatar } from '@manhwa/ui/components/primitives/Avatar';
 import { Button } from '@manhwa/ui/components/primitives/Button';
+import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Input } from '@manhwa/ui/components/primitives/Input';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
-import { Segmented } from '@manhwa/ui/components/primitives/Segmented';
 import { SkeletonSeriesRow } from '@manhwa/ui/components/feedback/Skeleton';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { Search as EmptySearch } from '@manhwa/ui/icons';
@@ -98,14 +98,16 @@ export function SearchScreen() {
         }
       />
 
-      <View className="border-b border-border px-lg py-sm">
-        <Segmented
-          options={[
-            { label: 'Series', value: 'series' },
-            { label: 'Characters', value: 'characters' },
-          ]}
-          value={segment}
-          onChange={(val) => setSearchSegment(val as 'series' | 'characters')}
+      <View className="flex-row gap-xs px-lg py-xs">
+        <Chip
+          label="Series"
+          active={segment === 'series'}
+          onPress={() => setSearchSegment('series')}
+        />
+        <Chip
+          label="Characters"
+          active={segment === 'characters'}
+          onPress={() => setSearchSegment('characters')}
         />
       </View>
 
@@ -153,7 +155,7 @@ export function SearchScreen() {
         <View className="flex-1 items-center justify-center p-xl gap-lg">
           <EmptyState
             icon={EmptySearch}
-            title="Search WaifuDB"
+            title="Search InkShelf"
             description="Type a manhwa title, creator, or character name to search."
           />
           <Button
@@ -196,6 +198,7 @@ export function SearchScreen() {
                 <Image
                   {...remoteImage(item.coverImage)}
                   contentFit="cover"
+                  contentPosition="top"
                   style={{ width: 64, height: 96, borderRadius: 8 }}
                 />
                 <View className="flex-1 justify-center gap-xs">

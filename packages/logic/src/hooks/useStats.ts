@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getLeaderboard, getStats, type LeaderboardParams } from '@manhwa/api/endpoints/stats';
 import { STALE } from '@manhwa/shared/constants/query';
 import { toCatalogueStats, toLeaderboardRow } from '@manhwa/logic/mappers/stats';
+import { getOfflineCatalogueStats } from '@manhwa/logic/offlineCatalogue';
 
 import { queryKeys } from '../query/keys';
 
@@ -11,7 +12,14 @@ export type StatsPeriod = 'week' | 'month' | 'year' | 'all';
 export function useStats(period: StatsPeriod) {
   const stats = useQuery({
     queryKey: queryKeys.stats,
-    queryFn: async () => toCatalogueStats((await getStats()).data),
+    queryFn: async () => {
+      try {
+        return toCatalogueStats((await getStats()).data);
+      } catch {
+        return getOfflineCatalogueStats();
+      }
+    },
+    placeholderData: getOfflineCatalogueStats(),
     staleTime: STALE.stats,
   });
 

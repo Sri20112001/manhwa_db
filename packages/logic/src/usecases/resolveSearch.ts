@@ -1,6 +1,10 @@
 import { searchGlobal } from '@manhwa/api/endpoints/search';
 import type { SearchEnvelope } from '@manhwa/api/envelope';
 import { toSeriesFromHit } from '@manhwa/logic/mappers/pornhwa';
+import {
+  hasOfflineCatalogue,
+  searchOfflineCatalogue,
+} from '@manhwa/logic/offlineCatalogue';
 import type { Series } from '@manhwa/shared/types/models';
 
 export interface SearchCharacterResult {
@@ -24,6 +28,17 @@ export async function resolveSearch(
   segment: 'series' | 'characters',
   page: number,
 ): Promise<ResolvedSearchPage> {
+  if (hasOfflineCatalogue()) {
+    const local = searchOfflineCatalogue(query, segment, page, 20);
+    return {
+      items: local.items,
+      total: local.total,
+      hasMore: local.hasMore,
+      page: local.page,
+      nextPage: local.nextPage,
+    };
+  }
+
   const envelope: SearchEnvelope = await searchGlobal({
     q: query,
     type: segment === 'series' ? 'pornhwa' : 'character',

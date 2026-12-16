@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ScrollView, Share, View } from 'react-native';
+import { ScrollView, Share, Text, View } from 'react-native';
+import { ArrowLeft, Bookmark, Image as ImageIcon, Play, Share2 } from '@manhwa/ui/icons';
 
 import { useChapters } from '@manhwa/logic/hooks/useChapters';
 import { useSeries } from '@manhwa/logic/hooks/useSeries';
@@ -12,18 +13,19 @@ import { resumeTarget } from '@manhwa/logic/reading/history';
 import { useRootStore } from '@manhwa/logic/store';
 import type { TrackingStatus } from '@manhwa/shared/constants/status';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { SkeletonSeriesDetail } from '@manhwa/ui/components/feedback/Skeleton';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { Button } from '@manhwa/ui/components/primitives/Button';
+import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
-import { Tabs } from '@manhwa/ui/components/primitives/Tabs';
-import { ArrowLeft, Bookmark, Image as ImageIcon, Play, Share2 } from '@manhwa/ui/icons';
+import { Sheet } from '@manhwa/ui/components/primitives/Sheet';
 
 import { SeriesActionRow, statusLabel, TrackingStatusPicker } from './parts/SeriesActions';
-import { SeriesCharactersTab } from './parts/SeriesCharactersTab';
 import { SeriesChaptersTab } from './parts/SeriesChaptersTab';
+import { SeriesCharactersTab } from './parts/SeriesCharactersTab';
 import { SeriesHero } from './parts/SeriesHero';
 import { SeriesInfoTab } from './parts/SeriesInfoTab';
 import { SeriesReviewsTab } from './parts/SeriesReviewsTab';
@@ -33,21 +35,21 @@ interface SeriesDetailScreenProps {
   slug: string;
 }
 
-const DETAIL_TABS = [
+const DETAIL_SECTIONS = [
+  { id: 'chapters', label: 'Chapters' },
   { id: 'info', label: 'Info' },
   { id: 'characters', label: 'Characters' },
-  { id: 'chapters', label: 'Chapters' },
   { id: 'reviews', label: 'Reviews' },
   { id: 'similar', label: 'Similar' },
 ] as const;
 
-type DetailTab = (typeof DETAIL_TABS)[number]['id'];
+type DetailSection = (typeof DETAIL_SECTIONS)[number]['id'];
 
 export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
   const { goBack } = useSafeBack();
   const { openChapter, openGallery } = useCrossAppNav();
-  const [activeTab, setActiveTab] = useState<DetailTab>('info');
-  const [showStatusMenu, setShowStatusMenu] = useState(false);
+  const [activeSection, setActiveSection] = useState<DetailSection>('chapters');
+  const [showStatusSheet, setShowStatusSheet] = useState(false);
 
   const { series, isPending, isError, refetch } = useSeries(slug);
   const { entry } = useTrackingEntry(slug);
@@ -69,7 +71,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
       <Screen edges={['top']} className="items-center justify-center p-xl">
         <ErrorState
           title="Could not load series"
-          description="Failed to retrieve manhwa details."
+          description="Failed to retrieve series details."
           onRetry={refetch}
         />
       </Screen>
@@ -91,7 +93,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
       : resume.kind === 'reread'
         ? `Re-read Ch. ${resume.chapter}`
         : `Continue Ch. ${resume.chapter}`
-    : `Start reading`;
+    : 'Start reading';
 
   const openSeriesGallery = () =>
     openGallery({ pornhwaId: series.id, pornhwaTitle: series.title });
@@ -99,7 +101,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `${series.title} on WaifuDB: https://pornhwadb.com/pornhwa/${series.slug}`,
+        message: `${series.title} on InkShelf: https://pornhwadb.com/pornhwa/${series.slug}`,
       });
     } catch {
       // ignore
@@ -108,7 +110,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
 
   const handleSetStatus = (status: TrackingStatus) => {
     setStatus(slug, status);
-    setShowStatusMenu(false);
+    setShowStatusSheet(false);
   };
 
   const handleToggleFavorite = () => {
@@ -137,7 +139,7 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
           <IconButton
             icon={Bookmark}
             accessibilityLabel={currentStatus ? 'Tracked in library' : 'Bookmark series'}
-            onPress={() => setShowStatusMenu((v) => !v)}
+            onPress={() => setShowStatusSheet(true)}
             variant={currentStatus ? 'primary-soft' : 'surface'}
           />
         </View>
@@ -150,39 +152,49 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
           slug={slug}
           seriesId={series.id}
           seriesTitle={series.title}
-          currentStatus={currentStatus}
           isFavorited={isFavorited}
-          onToggleStatusMenu={() => setShowStatusMenu((v) => !v)}
           onIncrementChapter={() => incrementChapter(slug)}
           onToggleFavorite={handleToggleFavorite}
         />
 
-        {showStatusMenu ? (
-          <TrackingStatusPicker currentStatus={currentStatus} onSelect={handleSetStatus} />
-        ) : null}
-
-        <View className="mt-md">
-          <Tabs
-            items={DETAIL_TABS.map((t) => ({ value: t.id, label: t.label }))}
-            value={activeTab}
-            onChange={(value) => setActiveTab(value as DetailTab)}
-          />
-        </View>
+        {/* Pill Section Switcher */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="gap-xs px-lg pt-lg"
+        >
+          {DETAIL_SECTIONS.map((section) => {
+            const label =
+              section.id === 'chapters' && chaptersQuery.chapters.length > 0
+                ? `${section.label} · ${chaptersQuery.chapters.length}`
+                : section.label;
+            return (
+              <Chip
+                key={section.id}
+                label={label}
+                active={activeSection === section.id}
+                onPress={() => {
+                  if (activeSection === section.id) return;
+                  hapticSelection();
+                  setActiveSection(section.id);
+                }}
+              />
+            );
+          })}
+        </ScrollView>
 
         <View className="p-lg">
-          {activeTab === 'info' && <SeriesInfoTab series={series} />}
-          {activeTab === 'characters' && (
-            <SeriesCharactersTab slug={slug} pornhwaId={series.id} />
-          )}
-          {activeTab === 'chapters' && (
+          {activeSection === 'info' && <SeriesInfoTab series={series} />}
+          {activeSection === 'characters' && <SeriesCharactersTab slug={slug} />}
+          {activeSection === 'chapters' && (
             <SeriesChaptersTab
               series={series}
               chapters={chaptersQuery.chapters}
               isPending={chaptersQuery.isPending}
             />
           )}
-          {activeTab === 'reviews' && <SeriesReviewsTab slug={slug} />}
-          {activeTab === 'similar' && <SeriesSimilarTab slug={slug} />}
+          {activeSection === 'reviews' && <SeriesReviewsTab slug={slug} />}
+          {activeSection === 'similar' && <SeriesSimilarTab slug={slug} />}
         </View>
       </ScrollView>
 
@@ -204,12 +216,28 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
             variant={readChapter != null ? 'secondary' : 'primary'}
             onPress={() => {
               if (!currentStatus) setStatus(slug, 'reading');
-              else setShowStatusMenu((v) => !v);
+              else setShowStatusSheet(true);
             }}
             fullWidth
           />
         </View>
       </View>
+
+      <Sheet
+        visible={showStatusSheet}
+        onClose={() => setShowStatusSheet(false)}
+        accessibilityLabel="Select reading status"
+      >
+        <View className="gap-md p-lg">
+          <View className="gap-xs">
+            <Text className="font-inter-bold text-h3 text-foreground">Reading Status</Text>
+            <Text className="text-caption text-muted">
+              Choose how you want to track {series.title}
+            </Text>
+          </View>
+          <TrackingStatusPicker currentStatus={currentStatus} onSelect={handleSetStatus} />
+        </View>
+      </Sheet>
     </Screen>
   );
 }

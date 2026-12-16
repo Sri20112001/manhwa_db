@@ -125,7 +125,28 @@ Environment:
 `app/` (expo-router) is **routing only**: each route file renders a view from `ui/screens/*`
 and wires hooks from `logic/hooks/*`. No business logic in routes.
 
-### Folder structure (create exactly)
+### Current workspace layout (InkShelf)
+
+The repo is an npm-workspaces monorepo with a unified app in `apps/db`:
+
+```
+manhwa-db-mobile/
+├── apps/db/                 # InkShelf app (routes in app/, app.config.ts, eas.json)
+├── packages/
+│   ├── api/                 # transport + generated schema + endpoints
+│   ├── logic/               # stores, query hooks, mappers, downloads, local library
+│   ├── shared/              # constants, utilities, types
+│   └── ui/                  # theme, components, screens
+├── assets/images/           # icon-*.png, adaptive-*.png, favicon-*.png
+├── scripts/                 # make-icons.mjs, check-reader.ts
+└── test/                    # node:test suites
+```
+
+`apps/db` is the app workspace. Tabs are Home, Browse, Search, Library and
+Profile; reading (`/reader`, `/series/[slug]`, `/read/[slug]/[chapter]`), the series gallery
+(`/gallery`), bookmarks/favorites (`/bookmarks`), and local CBZ/folder library (`/local`) are built in.
+
+### Original single-app folder structure (historical)
 
 ```
 manhwa-db-mobile/
@@ -357,9 +378,12 @@ Icons: Lucide, stroke 1.75, sizes nav 26 / action 22 / inline 18
 | `(tabs)/browse` | Browse catalogue | `/pornhwa`, `/tags`, `/tags/available` |
 | `filters` (modal) | Filter bottom sheet | `/tags/{type}` (options) |
 | `(tabs)/search` | Search | `/search`, `/chapters/search` |
-| `pornhwa/[slug]` | Series detail | `/pornhwa/{slug}`, `/chapters`, `/characters`, `/ratings`, `/reviews`, `/similar`, `/creators/{id}` |
+| `series/[slug]` | Series detail | `/pornhwa/{slug}`, `/chapters`, `/characters`, `/ratings`, `/reviews`, `/similar`, `/creators/{id}` |
 | `character/[id]` | Character detail | `/characters/{id}`, `/character-ratings|reviews/{id}` |
 | `reader/[slug]` | Reader / chapter list | `/pornhwa/{slug}/chapters`, `/chapters/{id}`, `/chapters/tags` |
+| `reader/index` | Reading home (continue, downloads) | local reading state + downloads |
+| `gallery` | Series panel gallery | `/gallery` |
+| `(tabs)/waifus`, `waifus/[slug]`, `waifu/[id]` | WaifuDB art browser, toon & character pages | bundled WaifuDB index + waifudb.org images |
 | `(tabs)/library` | Library | `/me/tracking` + tracking mutations |
 | `lists/index` | Public lists | `/lists` |
 | `lists/new` | Create custom list | `POST /lists` |

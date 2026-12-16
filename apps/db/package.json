@@ -1,6 +1,6 @@
 {
   "name": "@manhwa/db-app",
-  "description": "Unified WaifuDB Android app: catalogue, reader, gallery and WaifuDB art.",
+  "description": "InkShelf: manhwa catalogue, reader, gallery, and local CBZ library.",
   "version": "1.0.0",
   "private": true,
   "main": "expo-router/entry",

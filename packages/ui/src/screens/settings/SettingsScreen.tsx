@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import {
@@ -7,15 +7,18 @@ import {
   Check,
   Download,
   ExternalLink,
+  FolderOpen,
   HardDrive,
   Image as ImageIcon,
   Info,
   KeyRound,
+  Lock,
   LogOut,
   Shield,
 } from '@manhwa/ui/icons';
 
 import { cacheEntryCount, clearCache } from '@manhwa/api/cache';
+import { exportBackupToJsonFile, importBackupFromJsonFile } from '@manhwa/logic/backup/io';
 import { asyncStoragePersister } from '@manhwa/logic/query/persistence';
 import {
   downloadsSupported,
@@ -24,6 +27,8 @@ import {
   openGallery,
   useDownloadsStore,
 } from '@manhwa/logic/downloads';
+import { authenticateWithBiometrics, isBiometricAvailable } from '@manhwa/shared/lib/biometrics';
+import { hapticSelection, hapticSuccess, hapticWarning } from '@manhwa/shared/lib/haptics';
 import { estimateCacheBytes } from '@manhwa/shared/lib/storage';
 import { formatBytes } from '@manhwa/shared/lib/format';
 import { disconnectAccount } from '@manhwa/logic/usecases/connectAccount';
@@ -36,7 +41,7 @@ import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { ListAction, ListItem, ListSection } from '@manhwa/ui/components/layout/ListGroup';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
-import { Segmented } from '@manhwa/ui/components/primitives/Segmented';
+import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { ACCENT_PALETTES } from '@manhwa/ui/theme/tokens';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
@@ -62,9 +67,11 @@ export function SettingsScreen() {
   const themeMode = useRootStore((state) => state.themeMode);
   const textSize = useRootStore((state) => state.textSize);
   const accentColor = useRootStore((state) => state.accentColor);
+  const biometricLockEnabled = useRootStore((state) => state.biometricLockEnabled);
   const setThemeMode = useRootStore((state) => state.setThemeMode);
   const setTextSize = useRootStore((state) => state.setTextSize);
   const setAccentColor = useRootStore((state) => state.setAccentColor);
+  const setBiometricLockEnabled = useRootStore((state) => state.setBiometricLockEnabled);
   const pushToast = useRootStore((state) => state.pushToast);
 
   const downloads = useDownloadsStore((state) => state.items);
@@ -74,6 +81,18 @@ export function SettingsScreen() {
   const [cacheCount, setCacheCount] = useState(() => cacheEntryCount());
   const [cacheBytes, setCacheBytes] = useState(0);
   const [maskedKey, setMaskedKey] = useState(() => maskApiKey(peekApiKey()));
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void isBiometricAvailable().then((available) => {
+      if (active) setBiometricSupported(available);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -111,6 +130,64 @@ export function SettingsScreen() {
     pushToast('Cache cleared', 'success');
   };
 
+  const handleToggleBiometricLock = async (next: boolean) => {
+    if (!next) {
+      hapticSelection();
+      setBiometricLockEnabled(false);
+      pushToast('Biometric lock disabled', 'info');
+      return;
+    }
+    const available = await isBiometricAvailable();
+    if (!available) {
+      hapticWarning();
+      pushToast('No biometric credentials configured on this device', 'error');
+      return;
+    }
+    const res = await authenticateWithBiometrics('Confirm biometric lock');
+    if (res.ok) {
+      hapticSuccess();
+      setBiometricLockEnabled(true);
+      pushToast('Biometric lock enabled', 'success');
+    } else {
+      hapticWarning();
+      pushToast(res.error ?? 'Biometric verification cancelled', 'info');
+    }
+  };
+
+  const handleExportBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const { filename } = await exportBackupToJsonFile();
+      hapticSuccess();
+      pushToast(`Exported ${filename}`, 'success');
+    } catch (err) {
+      hapticWarning();
+      pushToast(err instanceof Error ? err.message : 'Export failed', 'error');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleImportBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const summary = await importBackupFromJsonFile();
+      if (!summary) return;
+      hapticSuccess();
+      pushToast(
+        `Merged ${summary.bookmarksAdded} bookmarks, ${summary.historyMerged} history, ${summary.localMappingsApplied} mappings`,
+        'success',
+      );
+    } catch (err) {
+      hapticWarning();
+      pushToast(err instanceof Error ? err.message : 'Import failed', 'error');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const handleRevokeKey = () => {
     Alert.alert('Disconnect account?', 'This signs you out and removes your API key from this device.', [
       { text: 'Cancel', style: 'cancel' },
@@ -134,33 +211,63 @@ export function SettingsScreen() {
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-xl p-lg pb-3xl">
-        {/* Profile card */}
-        <View className="flex-row items-center gap-md rounded-lg border border-border bg-card p-lg">
-          <Avatar name={username ?? 'User'} size={56} />
-          <View className="flex-1 gap-0.5">
-            <Text className="text-h3 font-inter-bold text-foreground" numberOfLines={1}>
-              {username ?? 'Connected user'}
-            </Text>
-            <View className="flex-row items-center gap-xs">
-              <View className="h-2 w-2 rounded-full bg-success" />
-              <Text className="text-caption text-muted" numberOfLines={1}>
-                Connected · ID {uid ?? 'local'}
-              </Text>
+        {/* Profile & Status Card */}
+        <View className="gap-md rounded-2xl border border-border bg-card p-lg">
+          <View className="flex-row items-center gap-md">
+            <View className="rounded-full border-2 border-primary p-0.5">
+              <Avatar name={username ?? 'User'} size={56} />
             </View>
+            <View className="flex-1 gap-1">
+              <Text className="font-inter-bold text-h3 text-foreground" numberOfLines={1}>
+                {username ?? 'Connected user'}
+              </Text>
+              <View className="flex-row items-center gap-xs">
+                <View className="h-2 w-2 rounded-full bg-success" />
+                <Text className="text-caption text-muted" numberOfLines={1}>
+                  Connected · ID {uid ?? 'local'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View className="flex-row items-center justify-between rounded-xl border border-border/70 bg-elevated/70 px-md py-sm">
+            <Text className="text-micro text-muted">
+              Theme: <Text className="font-inter-semibold text-foreground">{themeMode}</Text>
+            </Text>
+            <Text className="text-micro text-muted">
+              Lock:{' '}
+              <Text className="font-inter-semibold text-foreground">
+                {biometricLockEnabled ? 'On' : 'Off'}
+              </Text>
+            </Text>
+            <Text className="text-micro text-muted">
+              Offline:{' '}
+              <Text className="font-inter-semibold text-foreground">{downloadCount}</Text>
+            </Text>
           </View>
         </View>
 
         <ListSection title="Appearance">
           <Field label="Theme">
-            <Segmented
-              options={[
-                { label: 'Dark', value: 'dark' },
-                { label: 'AMOLED', value: 'amoled' },
-                { label: 'Light', value: 'light' },
-              ]}
-              value={themeMode}
-              onChange={(val) => setThemeMode(val as ThemeMode)}
-            />
+            <View className="flex-row flex-wrap gap-xs">
+              {(
+                [
+                  { label: 'Dark', value: 'dark' },
+                  { label: 'AMOLED', value: 'amoled' },
+                  { label: 'Light', value: 'light' },
+                ] as const
+              ).map((option) => (
+                <Chip
+                  key={option.value}
+                  label={option.label}
+                  active={themeMode === option.value}
+                  onPress={() => {
+                    hapticSelection();
+                    setThemeMode(option.value as ThemeMode);
+                  }}
+                />
+              ))}
+            </View>
           </Field>
           <Field label="Accent colour" value={ACCENT_PALETTES[accentColor]?.label ?? accentColor}>
             <View className="flex-row flex-wrap justify-between gap-y-md">
@@ -170,7 +277,10 @@ export function SettingsScreen() {
                 return (
                   <Pressable
                     key={key}
-                    onPress={() => setAccentColor(key)}
+                    onPress={() => {
+                      hapticSelection();
+                      setAccentColor(key);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={`Accent colour ${palette.label}`}
                     accessibilityState={{ selected: isSelected }}
@@ -200,15 +310,25 @@ export function SettingsScreen() {
             </View>
           </Field>
           <Field label="Text size">
-            <Segmented
-              options={[
-                { label: 'Compact', value: 'compact' },
-                { label: 'Default', value: 'default' },
-                { label: 'Large', value: 'large' },
-              ]}
-              value={textSize}
-              onChange={(val) => setTextSize(val as TextSize)}
-            />
+            <View className="flex-row flex-wrap gap-xs">
+              {(
+                [
+                  { label: 'Compact', value: 'compact' },
+                  { label: 'Default', value: 'default' },
+                  { label: 'Large', value: 'large' },
+                ] as const
+              ).map((option) => (
+                <Chip
+                  key={option.value}
+                  label={option.label}
+                  active={textSize === option.value}
+                  onPress={() => {
+                    hapticSelection();
+                    setTextSize(option.value as TextSize);
+                  }}
+                />
+              ))}
+            </View>
           </Field>
         </ListSection>
 
@@ -217,7 +337,7 @@ export function SettingsScreen() {
             title="Downloads"
             footer={
               gallerySupported
-                ? 'Every downloaded chapter is copied automatically to your phone gallery, in a "WaifuDB - Series" album. Nothing to save by hand.'
+                ? 'Every downloaded chapter is copied automatically to your phone gallery, in a "InkShelf - Series" album. Nothing to save by hand.'
                 : undefined
             }
           >
@@ -271,7 +391,58 @@ export function SettingsScreen() {
           />
         </ListSection>
 
+        <ListSection
+          title="Backup & sync"
+          footer="Reading status, progress, and lists sync automatically across devices with the same API key. Use JSON backup to transfer bookmarks, favorites, history, settings, and local series mappings."
+        >
+          <ListItem
+            icon={Download}
+            title="Export JSON backup"
+            subtitle="Save bookmarks, history, settings, and local mappings"
+            onPress={() => void handleExportBackup()}
+            trailing={
+              <ListAction
+                label={backupBusy ? 'Working…' : 'Export'}
+                accessibilityLabel="Export JSON backup"
+                onPress={() => void handleExportBackup()}
+              />
+            }
+          />
+          <ListItem
+            icon={FolderOpen}
+            title="Import JSON backup"
+            subtitle="Restore or merge a backup file from another device"
+            onPress={() => void handleImportBackup()}
+            trailing={
+              <ListAction
+                label={backupBusy ? 'Working…' : 'Import'}
+                accessibilityLabel="Import JSON backup"
+                onPress={() => void handleImportBackup()}
+              />
+            }
+          />
+        </ListSection>
+
         <ListSection title="Account & security">
+          <ListItem
+            icon={Lock}
+            title="Biometric app lock"
+            subtitle={
+              biometricSupported
+                ? 'Require Face ID, Touch ID, or fingerprint on launch'
+                : 'Not configured on this device'
+            }
+            trailing={
+              <Switch
+                value={biometricLockEnabled}
+                onValueChange={(next) => void handleToggleBiometricLock(next)}
+                disabled={!biometricSupported && !biometricLockEnabled}
+                trackColor={{ false: themeColors.surface, true: themeColors.primary }}
+                thumbColor={biometricLockEnabled ? themeColors.foreground : themeColors.muted}
+                accessibilityLabel="Toggle biometric app lock"
+              />
+            }
+          />
           <ListItem
             icon={KeyRound}
             title="Personal API key"

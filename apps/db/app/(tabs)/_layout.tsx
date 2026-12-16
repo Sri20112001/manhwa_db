@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookMarked, Compass, Home, Search, Sparkles, User } from '@manhwa/ui/icons';
+import { BookMarked, Compass, Home, Search, User, Users } from '@manhwa/ui/icons';
 
 import { useLibraryCounts } from '@manhwa/logic/hooks/useLibrary';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
@@ -16,7 +16,7 @@ function TabIcon({ focused, Icon }: TabIconProps) {
   const colors = useThemeColors();
   return (
     <View
-      className={`h-9 w-14 items-center justify-center rounded-full ${
+      className={`h-9 w-12 items-center justify-center rounded-full ${
         focused ? 'bg-primary-soft' : 'bg-transparent'
       }`}
     >
@@ -61,19 +61,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="waifus"
-        options={{
-          title: 'WaifuDB',
-          tabBarAccessibilityLabel: 'WaifuDB art tab',
-          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Sparkles} />,
-        }}
-      />
-      <Tabs.Screen
         name="browse"
         options={{
           title: 'Browse',
           tabBarAccessibilityLabel: 'Browse tab',
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Compass} />,
+        }}
+      />
+      <Tabs.Screen
+        name="characters"
+        options={{
+          title: 'Characters',
+          tabBarAccessibilityLabel: 'Characters tab',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Users} />,
         }}
       />
       <Tabs.Screen

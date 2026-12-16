@@ -18,7 +18,7 @@ interface LogoMarkProps {
   accessibilityLabel?: string;
 }
 
-export function LogoMark({ size = 28, accessibilityLabel = 'WaifuDB' }: LogoMarkProps) {
+export function LogoMark({ size = 28, accessibilityLabel = 'InkShelf' }: LogoMarkProps) {
   return (
     <Svg
       width={size}

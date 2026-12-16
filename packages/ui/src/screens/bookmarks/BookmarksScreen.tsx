@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { ArrowLeft, Bookmark, RotateCcw, Search, SlidersHorizontal, X } from '@manhwa/ui/icons';
 
 import { useBookmarks } from '@manhwa/logic/hooks/useBookmarks';
+import { chapterCoverKey, pickAndSaveChapterCover } from '@manhwa/logic/localLibrary/customCover';
+import { useRootStore } from '@manhwa/logic/store';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import {
   BOOKMARK_SORT_LABEL,
@@ -11,7 +14,9 @@ import {
   type BookmarkFilters,
   type BookmarkSort,
 } from '@manhwa/shared/types/filters';
+import type { ChapterBookmark } from '@manhwa/shared/types/models';
 import { BookmarkRow } from '@manhwa/ui/components/domain/BookmarkRow';
+import { CoverThumb } from '@manhwa/ui/components/cover/CoverThumb';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
@@ -38,18 +43,28 @@ function toggleDraftValue(values: string[], value: string): string[] {
 }
 
 export function BookmarksScreen() {
+  const router = useRouter();
   const colors = useThemeColors();
   const { height: windowHeight } = useWindowDimensions();
   const { goBack } = useSafeBack('/(tabs)/library');
+  const pushToast = useRootStore((state) => state.pushToast);
   const {
     visibleBookmarks,
     total,
+    favoritesCount,
     seriesOptions,
     tagOptions,
     sort,
+    viewMode,
+    collection,
+    favoriteIds,
+    customCovers,
     filters,
     activeFilterCount,
     setSort,
+    setViewMode,
+    setCollection,
+    toggleFavorite,
     patchFilters,
     toggleSeriesFilter,
     toggleTagFilter,
@@ -92,6 +107,41 @@ export function BookmarksScreen() {
     setDraftSort('recent');
   };
 
+  const seriesGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { slug: string; title: string; cover: string | null; items: ChapterBookmark[] }
+    >();
+    for (const b of visibleBookmarks) {
+      const existing = groups.get(b.slug);
+      if (existing) {
+        existing.items.push(b);
+      } else {
+        groups.set(b.slug, {
+          slug: b.slug,
+          title: b.seriesTitle,
+          cover: b.coverImage,
+          items: [b],
+        });
+      }
+    }
+    return Array.from(groups.values());
+  }, [visibleBookmarks]);
+
+  const handlePickCover = async (b: ChapterBookmark) => {
+    const uri = await pickAndSaveChapterCover(b.slug, b.chapterStart);
+    if (uri) pushToast('Chapter thumbnail updated', 'success');
+  };
+
+  const openChapterFromRow = (b: ChapterBookmark) => {
+    if (viewMode === 'flat') {
+      const playlist = collection === 'favorites' ? 'favorites' : 'bookmarks';
+      router.push(`/read/${encodeURIComponent(b.slug)}/${b.chapterStart}?playlist=${playlist}` as never);
+    } else {
+      router.push(`/read/${encodeURIComponent(b.slug)}/${b.chapterStart}` as never);
+    }
+  };
+
   return (
     <Screen edges={['top']}>
       <GlassHeader
@@ -122,6 +172,36 @@ export function BookmarksScreen() {
           </Pressable>
         }
       />
+
+      {/* Collection & Layout Chips */}
+      <View className="py-xs">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="flex-row items-center gap-xs px-lg"
+        >
+          <Chip
+            label={`All (${total})`}
+            active={collection === 'all'}
+            onPress={() => setCollection('all')}
+          />
+          <Chip
+            label={`Favorites (${favoritesCount})`}
+            active={collection === 'favorites'}
+            onPress={() => setCollection('favorites')}
+          />
+          <Chip
+            label="Flat (1 Series)"
+            active={viewMode === 'flat'}
+            onPress={() => setViewMode('flat')}
+          />
+          <Chip
+            label="By Series"
+            active={viewMode === 'series'}
+            onPress={() => setViewMode('series')}
+          />
+        </ScrollView>
+      </View>
 
       {/* Search Input Bar */}
       <View className="border-b border-border px-lg py-sm">
@@ -226,32 +306,97 @@ export function BookmarksScreen() {
         </Text>
       </View>
 
-      <FlashList
-        data={visibleBookmarks}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <BookmarkRow bookmark={item} onRemove={() => removeBookmark(item)} />
-        )}
-        contentContainerStyle={{ paddingBottom: 32 }}
-        keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={
-          total === 0 ? (
-            <EmptyState
-              icon={Bookmark}
-              title="No bookmarked chapters"
-              description="Tap the bookmark icon on any chapter or scene to save it here for later."
+      {viewMode === 'series' ? (
+        <FlashList
+          data={seriesGroups}
+          keyExtractor={(group) => group.slug}
+          contentContainerStyle={{ paddingBottom: 32 }}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item: group }) => (
+            <View className="mb-lg">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(`/series/${encodeURIComponent(group.slug)}` as never)}
+                className="mx-lg mb-sm flex-row items-center gap-sm py-xs active:opacity-80"
+              >
+                <CoverThumb uri={group.cover} width={32} height={46} />
+                <Text className="flex-1 font-inter-bold text-h3 text-foreground" numberOfLines={1}>
+                  {group.title}
+                </Text>
+                <View className="rounded-full bg-elevated px-sm py-0.5">
+                  <Text className="font-inter-semibold text-micro text-muted">
+                    {group.items.length}
+                  </Text>
+                </View>
+              </Pressable>
+              {group.items.map((b) => (
+                <BookmarkRow
+                  key={b.id}
+                  bookmark={b}
+                  customCoverUri={customCovers[chapterCoverKey(b.slug, b.chapterStart)]}
+                  isFavorite={favoriteIds.has(b.id)}
+                  onPress={() => openChapterFromRow(b)}
+                  onToggleFavorite={() => toggleFavorite(b)}
+                  onPickCustomCover={() => void handlePickCover(b)}
+                  onRemove={() => removeBookmark(b)}
+                />
+              ))}
+            </View>
+          )}
+          ListEmptyComponent={
+            total === 0 ? (
+              <EmptyState
+                icon={Bookmark}
+                title="No bookmarked chapters"
+                description="Tap the bookmark icon on any chapter or scene to save it here for later."
+              />
+            ) : (
+              <EmptyState
+                icon={Search}
+                title="No matching chapters"
+                description="Try a different search term or switch between Bookmarks and Favorites."
+                actionLabel="Clear filters"
+                onAction={resetFilters}
+              />
+            )
+          }
+        />
+      ) : (
+        <FlashList
+          data={visibleBookmarks}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <BookmarkRow
+              bookmark={item}
+              customCoverUri={customCovers[chapterCoverKey(item.slug, item.chapterStart)]}
+              isFavorite={favoriteIds.has(item.id)}
+              onPress={() => openChapterFromRow(item)}
+              onToggleFavorite={() => toggleFavorite(item)}
+              onPickCustomCover={() => void handlePickCover(item)}
+              onRemove={() => removeBookmark(item)}
             />
-          ) : (
-            <EmptyState
-              icon={Search}
-              title="No matching bookmarks"
-              description="Try a different search term or clear your filters."
-              actionLabel="Clear filters"
-              onAction={resetFilters}
-            />
-          )
-        }
-      />
+          )}
+          contentContainerStyle={{ paddingBottom: 32 }}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            total === 0 ? (
+              <EmptyState
+                icon={Bookmark}
+                title="No bookmarked chapters"
+                description="Tap the bookmark icon on any chapter or scene to save it here for later."
+              />
+            ) : (
+              <EmptyState
+                icon={Search}
+                title="No matching chapters"
+                description="Try a different search term or switch between Bookmarks and Favorites."
+                actionLabel="Clear filters"
+                onAction={resetFilters}
+              />
+            )
+          }
+        />
+      )}
 
       <Sheet
         visible={sheetOpen}

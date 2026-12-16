@@ -48,6 +48,10 @@ export const queryKeys = {
   lists: (params?: QueryParamsRecord) => ['lists', normalize(params)] as const,
   list: (username: string, slug: string) => ['lists', username, slug] as const,
 
+  rankings: (tab: string, period?: string) => ['rankings', tab, period ?? 'default'] as const,
+  tierLists: ['tier-lists'] as const,
+  tierList: (username: string, slug: string) => ['tier-lists', username, slug] as const,
+
   activity: (params?: QueryParamsRecord) => ['activity', normalize(params)] as const,
 
   stats: ['stats'] as const,

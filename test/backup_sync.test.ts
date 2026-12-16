@@ -1,0 +1,178 @@
+import './setup';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  BACKUP_SCHEMA_VERSION,
+  buildBackupPayload,
+  mergeBackupIntoState,
+  parseBackupJson,
+  type BackupSourceState,
+} from '@manhwa/logic/backup/schema';
+import type { LocalEntry } from '@manhwa/logic/localLibrary/store';
+import type { ChapterBookmark } from '@manhwa/shared/types/models';
+
+function makeSource(overrides: Partial<BackupSourceState> = {}): BackupSourceState {
+  return {
+    uid: 'user-1',
+    bookmarks: [],
+    favoriteChapterIds: [],
+    bookmarkViewMode: 'flat',
+    bookmarkCollection: 'all',
+    readingHistory: [],
+    lastChapter: {},
+    themeMode: 'dark',
+    textSize: 'default',
+    accentColor: 'sapphire',
+    localItems: {},
+    ...overrides,
+  };
+}
+
+test('Backup - exports and parses portable JSON payload', () => {
+  const bookmark: ChapterBookmark = {
+    id: '10:5',
+    accountId: 'user-1',
+    pornhwaId: 10,
+    slug: 'solo-leveling',
+    seriesTitle: 'Solo Leveling',
+    coverImage: 'https://example.com/cover.jpg',
+    chapterStart: 5,
+    chapterEnd: 5,
+    chapterTitle: 'Chapter 5',
+    description: null,
+    tags: ['action'],
+    bookmarkedAt: 1700000000000,
+  };
+
+  const localEntry: LocalEntry = {
+    id: 'local-1',
+    title: 'Solo Leveling',
+    sourceType: 'cbz',
+    chapterNumber: 5,
+    pageCount: 20,
+    bytes: 1024,
+    importedAt: 1700000000000,
+    coverUri: 'file:///local/page-1.jpg',
+    pages: [{ ordinal: 1, uri: 'file:///local/page-1.jpg', width: 800, height: 1200 }],
+    mappedSeries: {
+      id: 10,
+      slug: 'solo-leveling',
+      title: 'Solo Leveling',
+      coverImage: 'https://example.com/cover.jpg',
+    },
+  };
+
+  const payload = buildBackupPayload(
+    makeSource({
+      bookmarks: [bookmark],
+      favoriteChapterIds: ['10:5'],
+      bookmarkViewMode: 'series',
+      lastChapter: { 'solo-leveling': 5 },
+      localItems: { 'local-1': localEntry },
+    }),
+  );
+
+  const json = JSON.stringify(payload);
+  const parsed = parseBackupJson(json);
+
+  assert.equal(parsed.schema, BACKUP_SCHEMA_VERSION);
+  assert.equal(parsed.bookmarks.length, 1);
+  assert.equal(parsed.favoriteChapterIds[0], '10:5');
+  assert.equal(parsed.bookmarkViewMode, 'series');
+  assert.equal(parsed.localMappings.length, 1);
+  assert.equal(parsed.localMappings[0]?.mappedSeries?.slug, 'solo-leveling');
+});
+
+test('Backup - merges bookmarks, history, and local mappings onto another device', () => {
+  const deviceA = buildBackupPayload(
+    makeSource({
+      uid: 'user-a',
+      bookmarks: [
+        {
+          id: '10:5',
+          accountId: 'user-a',
+          pornhwaId: 10,
+          slug: 'solo-leveling',
+          seriesTitle: 'Solo Leveling',
+          coverImage: null,
+          chapterStart: 5,
+          chapterEnd: 5,
+          chapterTitle: 'Ch 5',
+          description: null,
+          tags: [],
+          bookmarkedAt: 2000,
+        },
+      ],
+      favoriteChapterIds: ['10:5'],
+      readingHistory: [
+        {
+          slug: 'solo-leveling',
+          seriesTitle: 'Solo Leveling',
+          coverImage: null,
+          pornhwaId: 10,
+          chapter: 5,
+          chapterTitle: 'Ch 5',
+          page: 12,
+          pageCount: 20,
+          finished: false,
+          nextChapter: 6,
+          readAt: 2000,
+        },
+      ],
+      lastChapter: { 'solo-leveling': 5 },
+      localItems: {
+        'local-a': {
+          id: 'local-a',
+          title: 'Solo Leveling',
+          sourceType: 'cbz',
+          chapterNumber: 5,
+          pageCount: 20,
+          bytes: 1024,
+          importedAt: 1000,
+          coverUri: null,
+          pages: [],
+          mappedSeries: {
+            id: 10,
+            slug: 'solo-leveling',
+            title: 'Solo Leveling',
+            coverImage: null,
+          },
+        },
+      },
+    }),
+  );
+
+  const deviceB = makeSource({
+    uid: 'user-b',
+    lastChapter: { 'solo-leveling': 3 },
+    localItems: {
+      'local-b': {
+        id: 'local-b',
+        title: '  solo   leveling ',
+        sourceType: 'cbz',
+        chapterNumber: 5,
+        pageCount: 20,
+        bytes: 1024,
+        importedAt: 1500,
+        coverUri: 'file:///device-b/page-1.jpg',
+        pages: [{ ordinal: 1, uri: 'file:///device-b/page-1.jpg', width: 800, height: 1200 }],
+        mappedSeries: null,
+      },
+    },
+  });
+
+  const merged = mergeBackupIntoState(deviceB, deviceA);
+
+  assert.equal(merged.stats.bookmarksAdded, 1);
+  assert.equal(merged.stats.historyMerged, 1);
+  assert.equal(merged.stats.localMappingsApplied, 1);
+  assert.equal(merged.bookmarks[0]?.accountId, 'user-b');
+  assert.equal(merged.lastChapter['solo-leveling'], 5);
+  assert.equal(merged.localItems['local-b']?.mappedSeries?.slug, 'solo-leveling');
+});
+
+test('Backup - rejects invalid or unknown JSON schema', () => {
+  assert.throws(() => parseBackupJson('not json'), /valid JSON/i);
+  assert.throws(() => parseBackupJson('{"schema":"other.v1"}'), /Unsupported backup format/i);
+});

@@ -28,8 +28,8 @@ export function CoverGrid({
   onRefresh,
 }: CoverGridProps) {
   const { width } = useWindowDimensions();
-  // 2 columns for phones (<600px), 3 for tablets/foldables (<900px), 4+ for large web screens
-  const numColumns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+  // 3 columns for phones (<600px), 4 for tablets/foldables (<900px), 5 for large web screens
+  const numColumns = width >= 900 ? 5 : width >= 600 ? 4 : 3;
 
   return (
     <FlashList
@@ -37,11 +37,15 @@ export function CoverGrid({
       numColumns={numColumns}
       keyExtractor={(item) => String(item.id)}
       renderItem={({ item }) => (
-        <View className="flex-1 px-md pb-xl">
-          <CoverCard series={item} onPress={onPressItem ? () => onPressItem(item) : undefined} />
+        <View className="flex-1 px-xs pb-md">
+          <CoverCard
+            series={item}
+            showTags={false}
+            onPress={onPressItem ? () => onPressItem(item) : undefined}
+          />
         </View>
       )}
-      contentContainerStyle={{ paddingHorizontal: 4, paddingTop: 4 }}
+      contentContainerStyle={{ paddingHorizontal: 10, paddingTop: 10, paddingBottom: 24 }}
       ListHeaderComponent={ListHeaderComponent}
       ListEmptyComponent={ListEmptyComponent}
       ListFooterComponent={

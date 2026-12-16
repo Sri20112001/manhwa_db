@@ -1,0 +1,122 @@
+import { Platform } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+
+import { useLocalLibraryStore } from '@manhwa/logic/localLibrary/store';
+import { useRootStore } from '@manhwa/logic/store';
+
+import { buildBackupPayload, mergeBackupIntoState, parseBackupJson } from './schema';
+
+export interface BackupImportSummary {
+  bookmarksAdded: number;
+  historyMerged: number;
+  localMappingsApplied: number;
+}
+
+function backupFileName(): string {
+  const date = new Date().toISOString().slice(0, 10);
+  return `inkshelf-backup-${date}.json`;
+}
+
+function getCurrentSourceState() {
+  const root = useRootStore.getState();
+  const local = useLocalLibraryStore.getState();
+  return {
+    uid: root.uid,
+    bookmarks: root.bookmarks,
+    favoriteChapterIds: root.favoriteChapterIds,
+    bookmarkViewMode: root.bookmarkViewMode,
+    bookmarkCollection: root.bookmarkCollection,
+    readingHistory: root.readingHistory,
+    lastChapter: root.lastChapter,
+    themeMode: root.themeMode,
+    textSize: root.textSize,
+    accentColor: root.accentColor,
+    localItems: local.items,
+  };
+}
+
+/**
+ * Exports bookmarks, favorites, reading history, settings, and local series mappings
+ * as a portable `.json` backup file for saving or transferring to another device.
+ */
+export async function exportBackupToJsonFile(): Promise<{ filename: string }> {
+  const payload = buildBackupPayload(getCurrentSourceState());
+  const json = JSON.stringify(payload, null, 2);
+  const filename = backupFileName();
+
+  if (Platform.OS === 'web') {
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    return { filename };
+  }
+
+  const file = new File(Paths.cache, filename);
+  file.create({ overwrite: true });
+  file.write(json);
+
+  const canShare = await Sharing.isAvailableAsync();
+  if (!canShare) {
+    throw new Error('File sharing is not available on this device.');
+  }
+
+  await Sharing.shareAsync(file.uri, {
+    mimeType: 'application/json',
+    dialogTitle: 'Export InkShelf JSON Backup',
+    UTI: 'public.json',
+  });
+
+  return { filename };
+}
+
+/**
+ * Picks an InkShelf `.json` backup file and merges its bookmarks, favorites,
+ * reading history, settings, and matching local series mappings into this device.
+ */
+export async function importBackupFromJsonFile(): Promise<BackupImportSummary | null> {
+  const picked = await DocumentPicker.getDocumentAsync({
+    type: ['application/json', 'text/plain', '*/*'],
+    copyToCacheDirectory: true,
+    multiple: false,
+  });
+
+  if (picked.canceled || !picked.assets[0]) return null;
+  const asset = picked.assets[0];
+
+  let raw: string;
+  if (Platform.OS === 'web') {
+    const response = await fetch(asset.uri);
+    raw = await response.text();
+  } else {
+    raw = await new File(asset.uri).text();
+  }
+
+  const backup = parseBackupJson(raw);
+  const merged = mergeBackupIntoState(getCurrentSourceState(), backup);
+
+  useRootStore.setState({
+    bookmarks: merged.bookmarks,
+    favoriteChapterIds: merged.favoriteChapterIds,
+    bookmarkViewMode: merged.bookmarkViewMode,
+    bookmarkCollection: merged.bookmarkCollection,
+    readingHistory: merged.readingHistory,
+    lastChapter: merged.lastChapter,
+    themeMode: merged.settings.themeMode,
+    textSize: merged.settings.textSize,
+    accentColor: merged.settings.accentColor,
+  });
+
+  useLocalLibraryStore.setState({
+    items: merged.localItems,
+  });
+
+  return merged.stats;
+}

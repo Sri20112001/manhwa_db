@@ -17,7 +17,6 @@ import { ScrollRow } from '@manhwa/ui/components/layout/ScrollRow';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Input } from '@manhwa/ui/components/primitives/Input';
-import { Segmented } from '@manhwa/ui/components/primitives/Segmented';
 import type { CatalogueSort, SeriesStatus } from '@manhwa/shared/types/filters';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { Search as EmptySearch, Users as EmptyUsers } from '@manhwa/ui/icons';
@@ -133,20 +132,36 @@ export function BrowseScreen() {
         }
       />
 
-      <View className="border-b border-border px-lg py-sm">
-        <Segmented
-          options={[
-            { label: 'Series', value: 'series' },
-            { label: 'Characters', value: 'characters' },
-          ]}
-          value={segment}
-          onChange={setSegment}
-        />
-      </View>
+      {segment === 'characters' ? (
+        <View className="py-xs">
+          <ScrollRow className="px-lg">
+            <Chip
+              label="Series"
+              active={false}
+              onPress={() => setSegment('series')}
+            />
+            <Chip
+              label="Characters"
+              active
+              onPress={() => setSegment('characters')}
+            />
+          </ScrollRow>
+        </View>
+      ) : null}
 
       {segment === 'series' ? (
-        <View className="border-b border-border py-xs">
+        <View className="py-xs">
           <ScrollRow className="px-lg">
+            <Chip
+              label="Series"
+              active
+              onPress={() => setSegment('series')}
+            />
+            <Chip
+              label="Characters"
+              active={false}
+              onPress={() => setSegment('characters')}
+            />
             {STATUS_FILTERS.map((s) => {
               const active = filters.status.includes(s.value);
               return (

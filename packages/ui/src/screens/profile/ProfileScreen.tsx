@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { ScrollView, Share, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { ArrowLeft, Bookmark, Settings, Share2 } from '@manhwa/ui/icons';
 
 import { useBookmarks } from '@manhwa/logic/hooks/useBookmarks';
 import { useMe, usePublicProfile } from '@manhwa/logic/hooks/useProfile';
 import { useRootStore } from '@manhwa/logic/store';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { Skeleton } from '@manhwa/ui/components/feedback/Skeleton';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
+import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
-import { Tabs } from '@manhwa/ui/components/primitives/Tabs';
-import { ArrowLeft, Bookmark, Settings, Share2 } from '@manhwa/ui/icons';
 
 import { ProfileContributionsTab } from './parts/ProfileContributionsTab';
 import { ProfileHeaderCard } from './parts/ProfileHeaderCard';
@@ -72,7 +73,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `${displayName} on WaifuDB: https://pornhwadb.com/u/${effectiveUid}`,
+        message: `${displayName} on InkShelf: https://pornhwadb.com/u/${effectiveUid}`,
       });
     } catch {
       // user dismissed the share sheet
@@ -136,11 +137,24 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
           />
         )}
 
-        <Tabs
-          items={PROFILE_TABS.map((t) => ({ value: t.id, label: t.label }))}
-          value={activeTab}
-          onChange={(value) => setActiveTab(value as ProfileTab)}
-        />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="gap-xs px-lg pt-lg"
+        >
+          {PROFILE_TABS.map((tab) => (
+            <Chip
+              key={tab.id}
+              label={tab.label}
+              active={activeTab === tab.id}
+              onPress={() => {
+                if (activeTab === tab.id) return;
+                hapticSelection();
+                setActiveTab(tab.id);
+              }}
+            />
+          ))}
+        </ScrollView>
 
         <View className="p-lg">
           <TabContent uid={effectiveUid} />

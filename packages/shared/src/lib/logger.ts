@@ -14,7 +14,7 @@ export interface LogContext {
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-const PREFIX = '[pornhwa]';
+const PREFIX = '[inkshelf]';
 
 function isProduction(): boolean {
   return process.env.NODE_ENV === 'production';

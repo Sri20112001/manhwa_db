@@ -54,7 +54,7 @@ export function listPornhwa(params: ListPornhwaParams = {}) {
 }
 
 export function getPornhwa(slug: string, params: QueryParams = {}) {
-  return apiRequest<Single<PornhwaDetailDTO>>({ url: `/series/${slug}`, params });
+  return apiRequest<Single<PornhwaDetailDTO>>({ url: `/pornhwa/${slug}`, params });
 }
 
 export function getPornhwaBatch(ids: number[]) {
@@ -65,24 +65,24 @@ export function getPornhwaBatch(ids: number[]) {
 }
 
 export function getPornhwaChapters(slug: string, params: QueryParams = {}) {
-  return apiRequest<Paginated<ChapterDTO>>({ url: `/series/${slug}/chapters`, params });
+  return apiRequest<Paginated<ChapterDTO>>({ url: `/pornhwa/${slug}/chapters`, params });
 }
 
 export function getPornhwaCharacters(slug: string, params?: QueryParams) {
   return apiRequest<{ data: CharacterDTO[]; pagination?: Paginated<CharacterDTO>['pagination']; requestId: string }>({
-    url: `/series/${slug}/characters`,
+    url: `/pornhwa/${slug}/characters`,
     ...(params && Object.keys(params).length > 0 ? { params } : {}),
   });
 }
 
 export function getPornhwaRatings(slug: string) {
-  return apiRequest<Single<RatingAggregateDTO>>({ url: `/series/${slug}/ratings` });
+  return apiRequest<Single<RatingAggregateDTO>>({ url: `/pornhwa/${slug}/ratings` });
 }
 
 export function getPornhwaReviews(slug: string, params: QueryParams = {}) {
-  return apiRequest<Paginated<ReviewDTO>>({ url: `/series/${slug}/reviews`, params });
+  return apiRequest<Paginated<ReviewDTO>>({ url: `/pornhwa/${slug}/reviews`, params });
 }
 
 export function getSimilarPornhwa(slug: string, params: QueryParams = {}) {
-  return apiRequest<Paginated<PornhwaDTO>>({ url: `/series/${slug}/similar`, params });
+  return apiRequest<Paginated<PornhwaDTO>>({ url: `/pornhwa/${slug}/similar`, params });
 }

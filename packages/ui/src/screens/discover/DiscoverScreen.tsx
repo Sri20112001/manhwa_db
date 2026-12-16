@@ -5,43 +5,34 @@ import {
   BarChart3,
   Bell,
   BookOpen,
-  ChevronRight,
   Dices,
+  FolderOpen,
   Image,
   Layers,
-  Search,
+  ListOrdered,
   Shuffle,
-  Sparkles,
   Star,
+  Trophy,
   Users,
 } from '@manhwa/ui/icons';
 
-import { useBrowseCharacters } from '@manhwa/logic/hooks/useBrowseCharacters';
 import { useDiscover } from '@manhwa/logic/hooks/useDiscover';
 import { useRandomSeries } from '@manhwa/logic/hooks/useRandomSeries';
 import { latestPerSeries } from '@manhwa/logic/reading/history';
 import { useRootStore } from '@manhwa/logic/store';
-import { waifuIndex } from '@manhwa/logic/waifudb';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
-import { LogoMark } from '@manhwa/ui/components/brand/LogoMark';
-import { CharacterGrid } from '@manhwa/ui/components/cover/CharacterGrid';
-import { CoverCard } from '@manhwa/ui/components/cover/CoverCard';
+import { LogoLockup } from '@manhwa/ui/components/brand/LogoLockup';
+import { HomeSeriesCard } from '@manhwa/ui/components/cover/HomeSeriesCard';
 import { ContinueReadingCard } from '@manhwa/ui/components/domain/ContinueReadingCard';
 import { StatTile } from '@manhwa/ui/components/domain/StatTile';
-import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { SkeletonCoverCard } from '@manhwa/ui/components/feedback/Skeleton';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { ScrollRow } from '@manhwa/ui/components/layout/ScrollRow';
 import { SectionHeader } from '@manhwa/ui/components/layout/SectionHeader';
-import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
-import { Segmented } from '@manhwa/ui/components/primitives/Segmented';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
-import { Users as EmptyUsers } from '@manhwa/ui/icons';
-
-const GENRES = ['All', 'Action', 'Harem', 'Romance', 'Fantasy', 'Drama', 'College'];
 
 export function DiscoverScreen() {
   const router = useRouter();
@@ -60,20 +51,7 @@ export function DiscoverScreen() {
     refetch,
   } = useDiscover();
   const { surpriseMe, isPickingRandom } = useRandomSeries();
-  const [selectedGenre, setSelectedGenre] = useState('All');
   const [refreshing, setRefreshing] = useState(false);
-  const [segment, setSegment] = useState<'series' | 'characters'>('series');
-
-  const {
-    items: characters,
-    isPending: isCharactersPending,
-    isError: isCharactersError,
-    refetch: refetchCharacters,
-    fetchNextPage: fetchNextCharactersPage,
-    hasNextPage: hasNextCharactersPage,
-    isFetchingNextPage: isFetchingNextCharactersPage,
-    isRefetching: isRefetchingCharacters,
-  } = useBrowseCharacters(segment === 'characters');
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -82,40 +60,19 @@ export function DiscoverScreen() {
     setRefreshing(false);
   };
 
-  const handleGenrePress = (genre: string) => {
-    setSelectedGenre(genre);
-    if (genre !== 'All') {
-      router.push({
-        pathname: '/(tabs)/browse',
-        params: { genre },
-      });
-    }
-  };
-
   return (
     <Screen edges={['top']}>
       <GlassHeader
         edge={false}
-        left={<LogoMark size={28} />}
+        left={<LogoLockup markSize={28} />}
         right={
           <>
-            <IconButton
-              icon={Image}
-              accessibilityLabel="Gallery"
-              onPress={() => openGallery()}
-              size={20}
-            />
             <IconButton
               icon={Dices}
               accessibilityLabel="Surprise Me (Pick a random manhwa)"
               onPress={() => surpriseMe()}
               loading={isPickingRandom}
               size={20}
-            />
-            <IconButton
-              icon={Search}
-              accessibilityLabel="Search"
-              onPress={() => router.push('/(tabs)/search')}
             />
             <IconButton
               icon={Bell}
@@ -126,78 +83,57 @@ export function DiscoverScreen() {
         }
       />
 
-      <View className="border-b border-border px-lg py-sm">
-        <Segmented
-          options={[
-            { label: 'Series', value: 'series' },
-            { label: 'Characters', value: 'characters' },
-          ]}
-          value={segment}
-          onChange={setSegment}
-        />
-      </View>
-
-      {segment === 'characters' ? (
-        isCharactersError && characters.length === 0 ? (
-          <View className="flex-1 items-center justify-center p-xl">
-            <ErrorState
-              title="Could not load characters"
-              description="Failed to retrieve character profiles."
-              onRetry={refetchCharacters}
-            />
-          </View>
-        ) : (
-          <CharacterGrid
-            items={characters}
-            onPressItem={(c) => router.push(`/character/${c.id}`)}
-            onEndReached={() => {
-              if (hasNextCharactersPage && !isFetchingNextCharactersPage) {
-                fetchNextCharactersPage();
-              }
-            }}
-            showSkeletons={isCharactersPending || isFetchingNextCharactersPage}
-            refreshing={isRefetchingCharacters}
-            onRefresh={refetchCharacters}
-            ListEmptyComponent={
-              !isCharactersPending ? (
-                <View className="py-2xl">
-                  <EmptyState
-                    icon={EmptyUsers}
-                    title="No characters found"
-                    description="Character profiles will appear here once they are documented."
-                  />
-                </View>
-              ) : null
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="pb-2xl"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        {/* Database Statistics */}
+        <View className="mt-md">
+          <SectionHeader
+            title="Database Statistics"
+            right={
+              <IconButton
+                icon={BarChart3}
+                accessibilityLabel="View full stats and leaderboards"
+                onPress={() => router.push('/stats')}
+                size={18}
+              />
             }
           />
-        )
-      ) : (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerClassName="pb-2xl"
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              tintColor={colors.primary}
-            />
-          }
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-sm px-lg pt-md"
-          >
-            {GENRES.map((genre) => (
-              <Chip
-                key={genre}
-                label={genre}
-                active={selectedGenre === genre}
-                onPress={() => handleGenrePress(genre)}
+          <View className="gap-md px-lg">
+            <View className="flex-row gap-md">
+              <StatTile
+                icon={BookOpen}
+                value={stats?.totalPornhwa ?? (isStatsPending ? '...' : 0)}
+                caption="Manhwa Series"
               />
-            ))}
-          </ScrollView>
-
+              <StatTile
+                icon={Users}
+                value={stats?.totalCharacters ?? (isStatsPending ? '...' : 0)}
+                caption="Characters"
+              />
+            </View>
+            <View className="flex-row gap-md">
+              <StatTile
+                icon={Layers}
+                value={stats?.totalChapters ?? (isStatsPending ? '...' : 0)}
+                caption="Indexed Chapters"
+              />
+              <StatTile
+                icon={Star}
+                value={stats?.totalRatings ?? (isStatsPending ? '...' : 0)}
+                caption="Ratings"
+              />
+            </View>
+          </View>
+        </View>
           {continueReading.length > 0 ? (
             <View className="mt-xl">
               <SectionHeader
@@ -213,39 +149,36 @@ export function DiscoverScreen() {
             </View>
           ) : null}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Browse WaifuDB character art"
-            onPress={() => router.push('/waifus')}
-            className="mx-lg mt-xl flex-row items-center gap-md rounded-lg border border-border bg-card p-lg active:bg-elevated"
-          >
-            <View className="h-12 w-12 items-center justify-center rounded-md bg-primary/15">
-              <Sparkles size={22} color={colors.primary} />
-            </View>
-            <View className="flex-1 gap-0.5">
-              <Text className="font-inter-bold text-h3 text-foreground">WaifuDB</Text>
-              <Text className="text-caption text-muted">
-                {waifuIndex.characterCount.toLocaleString()} characters ·{' '}
-                {waifuIndex.imageCount.toLocaleString()} curated images
-              </Text>
-            </View>
-            <ChevronRight size={18} color={colors.muted} />
-          </Pressable>
-
-          <View className="mx-lg mt-md flex-row gap-md">
+          <View className="mx-lg mt-xl flex-row gap-sm">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open reading home"
               onPress={() => router.push('/reader')}
-              className="flex-1 flex-row items-center gap-sm rounded-lg border border-border bg-card p-md active:bg-elevated"
+              className="flex-1 gap-xs rounded-2xl border border-border bg-card p-md active:bg-elevated"
             >
-              <View className="h-10 w-10 items-center justify-center rounded-md bg-primary/15">
-                <BookOpen size={19} color={colors.primary} />
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
+                <BookOpen size={17} color={colors.primary} />
               </View>
-              <View className="flex-1">
-                <Text className="font-inter-semibold text-callout text-foreground">Reading</Text>
-                <Text className="text-micro text-muted" numberOfLines={1}>
-                  Continue + downloads
+              <View className="mt-xs">
+                <Text className="font-inter-semibold text-caption text-foreground">Reading</Text>
+                <Text numberOfLines={1} className="text-micro text-muted">
+                  Recent chapters
+                </Text>
+              </View>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open local CBZ library"
+              onPress={() => router.push('/local')}
+              className="flex-1 gap-xs rounded-2xl border border-border bg-card p-md active:bg-elevated"
+            >
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
+                <FolderOpen size={17} color={colors.primary} />
+              </View>
+              <View className="mt-xs">
+                <Text className="font-inter-semibold text-caption text-foreground">Local CBZ</Text>
+                <Text numberOfLines={1} className="text-micro text-muted">
+                  Import &amp; map
                 </Text>
               </View>
             </Pressable>
@@ -253,15 +186,50 @@ export function DiscoverScreen() {
               accessibilityRole="button"
               accessibilityLabel="Open series gallery"
               onPress={() => openGallery()}
-              className="flex-1 flex-row items-center gap-sm rounded-lg border border-border bg-card p-md active:bg-elevated"
+              className="flex-1 gap-xs rounded-2xl border border-border bg-card p-md active:bg-elevated"
             >
-              <View className="h-10 w-10 items-center justify-center rounded-md bg-primary/15">
-                <Image size={19} color={colors.primary} />
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
+                <Image size={17} color={colors.primary} />
+              </View>
+              <View className="mt-xs">
+                <Text className="font-inter-semibold text-caption text-foreground">Gallery</Text>
+                <Text numberOfLines={1} className="text-micro text-muted">
+                  Artwork feed
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+
+          <View className="mx-lg mt-sm flex-row gap-sm">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open rankings"
+              onPress={() => router.push('/rankings')}
+              className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
+            >
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
+                <Trophy size={17} color={colors.primary} />
               </View>
               <View className="flex-1">
-                <Text className="font-inter-semibold text-callout text-foreground">Gallery</Text>
-                <Text className="text-micro text-muted" numberOfLines={1}>
-                  Series panels
+                <Text className="font-inter-semibold text-caption text-foreground">Rankings</Text>
+                <Text numberOfLines={1} className="text-micro text-muted">
+                  Top charts
+                </Text>
+              </View>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open community tier lists"
+              onPress={() => router.push('/tier-lists')}
+              className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
+            >
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
+                <ListOrdered size={17} color={colors.primary} />
+              </View>
+              <View className="flex-1">
+                <Text className="font-inter-semibold text-caption text-foreground">Tier Lists</Text>
+                <Text numberOfLines={1} className="text-micro text-muted">
+                  Community picks
                 </Text>
               </View>
             </Pressable>
@@ -277,7 +245,7 @@ export function DiscoverScreen() {
             </View>
           ) : null}
 
-          {sections.map((section) => (
+          {sections.map((section, sectionIndex) => (
             <View key={section.key} className="mt-xl">
               <SectionHeader
                 title={section.title}
@@ -291,16 +259,16 @@ export function DiscoverScreen() {
                   contentContainerClassName="gap-lg px-lg"
                 >
                   {[1, 2, 3, 4].map((i) => (
-                    <SkeletonCoverCard key={i} className="w-[140px]" />
+                    <SkeletonCoverCard key={i} className="w-[156px]" />
                   ))}
                 </ScrollView>
               ) : (
                 <ScrollRow>
                   {section.data.map((series) => (
-                    <CoverCard
+                    <HomeSeriesCard
                       key={series.id}
                       series={series}
-                      width={140}
+                      variant={sectionIndex === 0 ? 'featured' : 'poster'}
                       onPress={() => router.push(`/series/${series.slug}`)}
                     />
                   ))}
@@ -334,59 +302,17 @@ export function DiscoverScreen() {
             ) : (
               <ScrollRow>
                 {random.map((series) => (
-                  <CoverCard
+                  <HomeSeriesCard
                     key={series.id}
                     series={series}
-                    width={140}
+                    variant="poster"
                     onPress={() => router.push(`/series/${series.slug}`)}
                   />
                 ))}
               </ScrollRow>
             )}
           </View>
-
-          {/* Database Statistics */}
-          <View className="mt-xl">
-            <SectionHeader
-              title="Database Statistics"
-              right={
-                <IconButton
-                  icon={BarChart3}
-                  accessibilityLabel="View full stats and leaderboards"
-                  onPress={() => router.push('/stats')}
-                  size={18}
-                />
-              }
-            />
-            <View className="gap-md px-lg">
-              <View className="flex-row gap-md">
-                <StatTile
-                  icon={BookOpen}
-                  value={stats?.totalPornhwa ?? (isStatsPending ? '...' : 0)}
-                  caption="Manhwa Series"
-                />
-                <StatTile
-                  icon={Users}
-                  value={stats?.totalCharacters ?? (isStatsPending ? '...' : 0)}
-                  caption="Characters"
-                />
-              </View>
-              <View className="flex-row gap-md">
-                <StatTile
-                  icon={Layers}
-                  value={stats?.totalChapters ?? (isStatsPending ? '...' : 0)}
-                  caption="Indexed Chapters"
-                />
-                <StatTile
-                  icon={Star}
-                  value={stats?.totalRatings ?? (isStatsPending ? '...' : 0)}
-                  caption="Ratings"
-                />
-              </View>
-            </View>
-          </View>
         </ScrollView>
-      )}
     </Screen>
   );
 }

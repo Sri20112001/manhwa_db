@@ -53,11 +53,11 @@ export function OnboardingScreen() {
     <ScreenScroll contentClassName="flex-1 justify-center px-lg py-xl">
       <View className="items-center gap-md">
         <LogoMark size={96} />
-        <Text className="font-inter-bold text-display text-foreground">WaifuDB</Text>
+        <Text className="font-inter-bold text-display text-foreground">InkShelf</Text>
         <View className="items-center gap-xs">
           <Text className="font-inter-bold text-h1 text-foreground">Connect your account</Text>
           <Text className="text-center text-body text-muted">
-            WaifuDB uses key-based sign-in for the catalogue. Sign in on the website once, create a
+            InkShelf uses key-based sign-in for the catalogue. Sign in on the website once, create a
             key, then paste it below.
           </Text>
         </View>
@@ -82,11 +82,11 @@ export function OnboardingScreen() {
 
       <View className="mt-lg gap-md">
         <Button
-          label="Open WaifuDB to get a key"
+          label="Open InkShelf to get a key"
           variant="outline"
           icon={ExternalLink}
           onPress={openKeyPortal}
-          accessibilityHint="Opens the website where you can sign in and create an API key for WaifuDB"
+          accessibilityHint="Opens the website where you can sign in and create an API key for InkShelf"
           fullWidth
         />
 

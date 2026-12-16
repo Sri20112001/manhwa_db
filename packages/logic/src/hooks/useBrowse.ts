@@ -4,13 +4,20 @@ import { listPornhwa, type ListPornhwaParams } from '@manhwa/api/endpoints/catal
 import { STALE } from '@manhwa/shared/constants/query';
 import { DEFAULT_FILTERS } from '@manhwa/shared/types/filters';
 import type { BrowseFilters } from '@manhwa/shared/types/filters';
+import type { Pagination } from '@manhwa/shared/types/models';
 import { toSeries } from '@manhwa/logic/mappers/pornhwa';
+import {
+  browseOfflineCatalogue,
+  hasOfflineCatalogue,
+} from '@manhwa/logic/offlineCatalogue';
 
 import { queryKeys } from '../query/keys';
 
+const PAGE_SIZE = 24;
+
 export function filtersToParams(filters: BrowseFilters): ListPornhwaParams {
   const params: ListPornhwaParams = {
-    limit: 24,
+    limit: PAGE_SIZE,
     sort: filters.sort,
     order: filters.order,
   };
@@ -35,15 +42,39 @@ export function filtersToParams(filters: BrowseFilters): ListPornhwaParams {
   return params;
 }
 
+function localPagination(page: number, limit: number, total: number): Pagination {
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  return {
+    page,
+    limit,
+    total,
+    totalPages,
+    hasMore: page < totalPages,
+    nextUrl: null,
+    prevUrl: null,
+    firstUrl: '',
+    lastUrl: '',
+    truncated: false,
+  };
+}
+
 export function useBrowse(filters: BrowseFilters, enabled = true) {
   const params = filtersToParams(filters);
 
   const query = useInfiniteQuery({
     queryKey: queryKeys.catalogue(params),
     enabled,
-    staleTime: STALE.catalogue,
+    staleTime: hasOfflineCatalogue() ? Infinity : STALE.catalogue,
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
+      if (hasOfflineCatalogue()) {
+        const page = browseOfflineCatalogue(filters, pageParam, PAGE_SIZE);
+        return {
+          items: page.items,
+          pagination: localPagination(page.page, page.limit, page.total),
+        };
+      }
+
       const page = await listPornhwa({ ...params, page: pageParam });
       return {
         items: page.data.map(toSeries),

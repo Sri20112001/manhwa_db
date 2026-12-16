@@ -1,7 +1,18 @@
+import { useEffect } from 'react';
 import { Modal, Pressable, View } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cn } from '@manhwa/shared/lib/cn';
+import { hapticLight } from '@manhwa/shared/lib/haptics';
 
 interface SheetProps {
   visible: boolean;
@@ -12,37 +23,75 @@ interface SheetProps {
 }
 
 export function Sheet({ visible, onClose, children, className, accessibilityLabel }: SheetProps) {
+  const reducedMotion = useReducedMotion();
+  const translateY = useSharedValue(0);
+
+  const dismiss = () => {
+    hapticLight();
+    onClose();
+  };
+
+  const pan = Gesture.Pan()
+    .onUpdate((e) => {
+      if (e.translationY > 0) {
+        translateY.set(e.translationY);
+      }
+    })
+    .onEnd((e) => {
+      if (e.translationY > 90 || e.velocityY > 600) {
+        translateY.set(reducedMotion ? 0 : withTiming(400, { duration: 160 }));
+        runOnJS(dismiss)();
+      } else {
+        translateY.set(reducedMotion ? 0 : withSpring(0, { damping: 22, stiffness: 260 }));
+      }
+    });
+
+  useEffect(() => {
+    if (visible) {
+      translateY.set(0);
+    }
+  }, [visible, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={reducedMotion ? 'none' : 'slide'}
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View className="flex-1 justify-end bg-black/60">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close sheet"
-          className="flex-1"
-          onPress={onClose}
-        />
-        <View
-          accessibilityViewIsModal
-          accessibilityLabel={accessibilityLabel}
-          className={cn(
-            'max-h-[88%] rounded-t-xl border border-border bg-card pb-lg',
-            className,
-          )}
-        >
-          <View className="items-center pb-sm pt-md">
-            <View className="h-1 w-10 rounded-pill bg-muted/40" />
-          </View>
-          <SafeAreaView edges={['bottom']} className="flex-shrink">
-            {children}
-          </SafeAreaView>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View className="flex-1 justify-end bg-black/60">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close sheet"
+            className="flex-1"
+            onPress={onClose}
+          />
+          <Animated.View
+            style={animatedStyle}
+            accessibilityViewIsModal
+            accessibilityLabel={accessibilityLabel}
+            className={cn(
+              'max-h-[88%] rounded-t-3xl border border-border bg-card pb-lg',
+              className,
+            )}
+          >
+            <GestureDetector gesture={pan}>
+              <View className="items-center pb-sm pt-md">
+                <View className="h-1 w-10 rounded-pill bg-muted/40" />
+              </View>
+            </GestureDetector>
+            <SafeAreaView edges={['bottom']} className="flex-shrink">
+              {children}
+            </SafeAreaView>
+          </Animated.View>
         </View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

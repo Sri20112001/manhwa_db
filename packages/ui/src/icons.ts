@@ -43,6 +43,7 @@ export {
   KeyRound,
   Layers,
   LayoutGrid,
+  Link2,
   List,
   ListOrdered,
   Lock,

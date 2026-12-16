@@ -28,6 +28,7 @@ export function Collage({ images, size = 96, className }: CollageProps) {
           <Image
             {...remoteImage(uri)}
             contentFit="cover"
+            contentPosition="top"
             style={{ width: '100%', height: '100%' }}
             accessibilityIgnoresInvertColors
           />

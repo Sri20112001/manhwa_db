@@ -1,7 +1,7 @@
 /**
  * Naming helper for the automatic gallery copy of a series:
  *
- *   WaifuDB - Solo Leveling   (album)
+ *   InkShelf - Solo Leveling   (album)
  *
  * Album titles share the device's media library, so they are cleaned to remove
  * characters that confuse some gallery apps and trimmed to a sane length.

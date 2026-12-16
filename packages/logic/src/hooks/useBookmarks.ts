@@ -88,6 +88,13 @@ export function useBookmarks() {
   const sort = useRootStore((state) => state.bookmarkSort);
   const filters = useRootStore((state) => state.bookmarkFilters);
   const setSort = useRootStore((state) => state.setBookmarkSort);
+  const viewMode = useRootStore((state) => state.bookmarkViewMode);
+  const setViewMode = useRootStore((state) => state.setBookmarkViewMode);
+  const collection = useRootStore((state) => state.bookmarkCollection);
+  const setCollection = useRootStore((state) => state.setBookmarkCollection);
+  const favoriteChapterIds = useRootStore((state) => state.favoriteChapterIds);
+  const toggleFavoriteChapter = useRootStore((state) => state.toggleFavoriteChapter);
+  const customCovers = useRootStore((state) => state.customChapterCovers);
   const patchFilters = useRootStore((state) => state.patchBookmarkFilters);
   const toggleSeriesFilter = useRootStore((state) => state.toggleBookmarkSeriesFilter);
   const toggleTagFilter = useRootStore((state) => state.toggleBookmarkTagFilter);
@@ -95,19 +102,34 @@ export function useBookmarks() {
   const removeChapterBookmark = useRootStore((state) => state.removeChapterBookmark);
   const pushToast = useRootStore((state) => state.pushToast);
 
+  const favoriteIds = useMemo(() => new Set(favoriteChapterIds), [favoriteChapterIds]);
+
   const bookmarks = useMemo(
     () => allBookmarks.filter((bookmark) => bookmark.accountId === uid),
     [allBookmarks, uid],
   );
 
-  const visibleBookmarks = useMemo(
-    () => filterAndSortBookmarks(bookmarks, filters, sort),
-    [bookmarks, filters, sort],
+  const favoriteBookmarks = useMemo(
+    () => bookmarks.filter((bookmark) => favoriteIds.has(bookmark.id)),
+    [bookmarks, favoriteIds],
   );
+
+  const visibleBookmarks = useMemo(() => {
+    const base = collection === 'favorites' ? favoriteBookmarks : bookmarks;
+    return filterAndSortBookmarks(base, filters, sort);
+  }, [collection, favoriteBookmarks, bookmarks, filters, sort]);
 
   const seriesOptions = useMemo(() => bookmarkSeriesOptions(bookmarks), [bookmarks]);
   const tagOptions = useMemo(() => bookmarkTagOptions(bookmarks), [bookmarks]);
   const activeFilterCount = activeBookmarkFilterCount(filters);
+
+  const toggleFavorite = useCallback(
+    (bookmark: ChapterBookmark) => {
+      const added = toggleFavoriteChapter(bookmark.id);
+      pushToast(added ? 'Added to favorite chapters' : 'Removed from favorite chapters', added ? 'success' : 'info');
+    },
+    [toggleFavoriteChapter, pushToast],
+  );
 
   const removeBookmark = useCallback(
     (bookmark: ChapterBookmark) => {
@@ -119,14 +141,23 @@ export function useBookmarks() {
 
   return {
     bookmarks,
+    favoriteBookmarks,
     visibleBookmarks,
     total: bookmarks.length,
+    favoritesCount: favoriteBookmarks.length,
     seriesOptions,
     tagOptions,
     sort,
+    viewMode,
+    collection,
+    favoriteIds,
+    customCovers,
     filters,
     activeFilterCount,
     setSort,
+    setViewMode,
+    setCollection,
+    toggleFavorite,
     patchFilters,
     toggleSeriesFilter,
     toggleTagFilter,

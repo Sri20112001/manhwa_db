@@ -1,10 +1,13 @@
 import { Pressable, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Bookmark, ChevronRight } from '@manhwa/ui/icons';
 
+import { useChapterBookmark } from '@manhwa/logic/hooks/useBookmarks';
+import { chapterCoverKey, pickAndSaveChapterCover } from '@manhwa/logic/localLibrary/customCover';
+import { useRootStore } from '@manhwa/logic/store';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
 import { chapterRange } from '@manhwa/shared/lib/format';
 import type { Chapter } from '@manhwa/shared/types/models';
-import { useChapterBookmark } from '@manhwa/logic/hooks/useBookmarks';
 import { Avatar } from '@manhwa/ui/components/primitives/Avatar';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { iconTokens } from '@manhwa/ui/theme/tokens';
@@ -37,6 +40,11 @@ export function ChapterRow({
   const label = `Chapter ${chapterRange(chapter.chapterStart, chapter.chapterEnd)}`;
   const effectivePornhwaId = pornhwaId || chapter.pornhwaId || 0;
   const paddedNumber = String(chapter.chapterStart).padStart(2, '0');
+  const coverKey = slug ? chapterCoverKey(slug, chapter.chapterStart) : '';
+  const customCoverUri = useRootStore((state) =>
+    coverKey ? state.customChapterCovers[coverKey] : undefined,
+  );
+  const pushToast = useRootStore((state) => state.pushToast);
 
   const {
     isBookmarked,
@@ -89,16 +97,16 @@ export function ChapterRow({
 
   if (variant === 'card') {
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={handlePress}
-        disabled={!handlePress}
-        className="mb-md overflow-hidden rounded-2xl border border-border bg-card active:scale-[0.99] active:border-foreground/25 active:bg-elevated/40"
-      >
+      <View className="mb-md overflow-hidden rounded-2xl border border-border bg-card">
         {/* Recessed Editorial Card Header */}
         <View className="flex-row items-center justify-between border-b border-border/70 bg-elevated/35 px-lg py-md">
-          <View className="flex-row items-center gap-sm">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={handlePress}
+            disabled={!handlePress}
+            className="flex-1 flex-row items-center gap-sm pr-sm active:opacity-75"
+          >
             <View className="rounded-lg border border-border bg-card px-2.5 py-1">
               <Text
                 style={{ fontVariant: ['tabular-nums'] }}
@@ -110,18 +118,30 @@ export function ChapterRow({
             <Text className="text-body font-inter-semibold tracking-tight text-foreground">
               {label}
             </Text>
-          </View>
+          </Pressable>
 
           <View className="flex-row items-center gap-sm">
             {bookmarkButton}
-            <View className="h-7 w-7 items-center justify-center rounded-full border border-border/70 bg-card">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${label}`}
+              onPress={handlePress}
+              disabled={!handlePress}
+              className="h-7 w-7 items-center justify-center rounded-full border border-border/70 bg-card active:opacity-75"
+            >
               <ChevronRight size={14} strokeWidth={iconTokens.stroke} color={colors.muted} />
-            </View>
+            </Pressable>
           </View>
         </View>
 
         {/* Card Body */}
-        <View className="p-lg">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={handlePress}
+          disabled={!handlePress}
+          className="p-lg active:bg-elevated/40"
+        >
           {chapter.description ? (
             <Text className="text-caption leading-relaxed text-muted" numberOfLines={2}>
               {chapter.description}
@@ -175,34 +195,51 @@ export function ChapterRow({
               ) : null}
             </View>
           ) : null}
-        </View>
-      </Pressable>
+        </Pressable>
+      </View>
     );
   }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={handlePress}
-      disabled={!handlePress}
-      className={`flex-row items-center px-lg py-lg active:bg-elevated/60 ${
+    <View
+      className={`flex-row items-center px-lg py-lg ${
         isLast ? '' : 'border-b border-border/60'
       }`}
     >
-      {/* Recessed Tabular Index Tile */}
-      <View className="mr-md h-11 w-11 items-center justify-center rounded-xl border border-border/80 bg-elevated/60">
-        <Text
-          numberOfLines={1}
-          style={{ fontVariant: ['tabular-nums'] }}
-          className="text-body font-inter-bold tracking-tight text-foreground"
-        >
-          {paddedNumber}
-        </Text>
-      </View>
+      {/* Recessed Tabular Index Tile or Custom Cover */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Set custom thumbnail for ${label}`}
+        onPress={(event) => {
+          if (!slug) return;
+          event.stopPropagation();
+          void pickAndSaveChapterCover(slug, chapter.chapterStart).then((uri) => {
+            if (uri) pushToast('Chapter thumbnail updated', 'success');
+          });
+        }}
+        className="mr-md h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-border/80 bg-elevated/60"
+      >
+        {customCoverUri ? (
+          <Image source={{ uri: customCoverUri }} contentFit="cover" contentPosition="top" style={{ width: 44, height: 44 }} />
+        ) : (
+          <Text
+            numberOfLines={1}
+            style={{ fontVariant: ['tabular-nums'] }}
+            className="text-body font-inter-bold tracking-tight text-foreground"
+          >
+            {paddedNumber}
+          </Text>
+        )}
+      </Pressable>
 
       {/* Main Content Column */}
-      <View className="flex-1 justify-center gap-1 pr-md">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={handlePress}
+        disabled={!handlePress}
+        className="flex-1 justify-center gap-1 pr-md active:opacity-75"
+      >
         <Text
           numberOfLines={1}
           className="text-body font-inter-semibold tracking-tight text-foreground"
@@ -252,13 +289,21 @@ export function ChapterRow({
             ) : null}
           </View>
         ) : null}
-      </View>
+      </Pressable>
 
       {/* Tactile Trailing Actions */}
       <View className="flex-row items-center gap-sm">
         {bookmarkButton}
-        <ChevronRight size={16} strokeWidth={iconTokens.stroke} color={colors.muted} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${label}`}
+          onPress={handlePress}
+          disabled={!handlePress}
+          className="p-xs active:opacity-75"
+        >
+          <ChevronRight size={16} strokeWidth={iconTokens.stroke} color={colors.muted} />
+        </Pressable>
       </View>
-    </Pressable>
+    </View>
   );
 }

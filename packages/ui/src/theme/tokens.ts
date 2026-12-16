@@ -27,28 +27,28 @@ export interface StatusTokens {
 
 export const darkColors: ColorTokens = {
   background: '#000000',
-  surface: '#0B0B0B',
-  card: '#141414',
-  elevated: '#1C1C1F',
-  border: '#27272A',
-  foreground: '#FAFAFA',
-  muted: '#A1A1AA',
-  primary: '#9B3E64',
-  primaryHover: '#903C5F',
-  primarySoft: 'rgba(155,62,100,0.14)',
-  onPrimary: '#FFFFFF',
+  surface: '#121418',
+  card: '#16191F',
+  elevated: '#1E222B',
+  border: '#252A34',
+  foreground: '#E8EAED',
+  muted: '#9AA0A6',
+  primary: '#8AB4F8',
+  primaryHover: '#72A1EE',
+  primarySoft: 'rgba(138,180,248,0.16)',
+  onPrimary: '#0B192C',
   destructive: '#DC2626',
   success: '#059669',
   warning: '#D97706',
   info: '#2563EB',
-  ring: '#9B3E64',
+  ring: '#8AB4F8',
 };
 
 export const amoledColors: ColorTokens = {
   ...darkColors,
   surface: '#000000',
-  card: '#0A0A0A',
-  elevated: '#171719',
+  card: '#0E1014',
+  elevated: '#181B22',
 };
 
 export const lightColors: ColorTokens = {
@@ -140,10 +140,10 @@ export const ACCENT_PALETTES: Record<
     primarySoft: 'rgba(139,92,246,0.16)',
   },
   sapphire: {
-    label: 'Sapphire',
-    primary: '#2563EB',
-    primaryHover: '#1D4ED8',
-    primarySoft: 'rgba(37,99,235,0.16)',
+    label: 'Sky Slate',
+    primary: '#8AB4F8',
+    primaryHover: '#72A1EE',
+    primarySoft: 'rgba(138,180,248,0.16)',
   },
   emerald: {
     label: 'Emerald',
@@ -165,14 +165,15 @@ export const ACCENT_PALETTES: Record<
   },
 };
 
-export function getColorsWithAccent(mode: 'dark' | 'amoled' | 'light', accent: AccentColor = 'rose'): ColorTokens {
+export function getColorsWithAccent(mode: 'dark' | 'amoled' | 'light', accent: AccentColor = 'sapphire'): ColorTokens {
   const base = colorModes[mode];
-  const palette = ACCENT_PALETTES[accent] ?? ACCENT_PALETTES.rose;
+  const palette = ACCENT_PALETTES[accent] ?? ACCENT_PALETTES.sapphire;
   return {
     ...base,
     primary: palette.primary,
     primaryHover: palette.primaryHover,
     primarySoft: palette.primarySoft,
+    onPrimary: accent === 'sapphire' && mode !== 'light' ? '#0B192C' : '#FFFFFF',
     ring: palette.primary,
   };
 }

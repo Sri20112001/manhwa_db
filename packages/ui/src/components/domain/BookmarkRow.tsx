@@ -1,8 +1,9 @@
 import { Pressable, Text, View } from 'react-native';
-import { Bookmark } from '@manhwa/ui/icons';
+import { Bookmark, Heart, Image as ImageIcon } from '@manhwa/ui/icons';
 
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
 import { chapterRange } from '@manhwa/shared/lib/format';
+import { hapticSelection, hapticSuccess } from '@manhwa/shared/lib/haptics';
 import type { ChapterBookmark } from '@manhwa/shared/types/models';
 import { CoverThumb } from '@manhwa/ui/components/cover/CoverThumb';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
@@ -10,6 +11,11 @@ import { iconTokens } from '@manhwa/ui/theme/tokens';
 
 interface BookmarkRowProps {
   bookmark: ChapterBookmark;
+  customCoverUri?: string | null;
+  isFavorite?: boolean;
+  onPress?: () => void;
+  onToggleFavorite?: () => void;
+  onPickCustomCover?: () => void;
   onRemove: () => void;
 }
 
@@ -23,7 +29,15 @@ function formatBookmarkedAt(timestamp: number): string {
   });
 }
 
-export function BookmarkRow({ bookmark, onRemove }: BookmarkRowProps) {
+export function BookmarkRow({
+  bookmark,
+  customCoverUri,
+  isFavorite = false,
+  onPress,
+  onToggleFavorite,
+  onPickCustomCover,
+  onRemove,
+}: BookmarkRowProps) {
   const { openChapter, openSeriesInfo } = useCrossAppNav();
   const colors = useThemeColors();
   const label = `Chapter ${chapterRange(bookmark.chapterStart, bookmark.chapterEnd)}`;
@@ -31,38 +45,52 @@ export function BookmarkRow({ bookmark, onRemove }: BookmarkRowProps) {
     bookmark.chapterTitle && bookmark.chapterTitle !== label
       ? bookmark.chapterTitle
       : bookmark.description;
+  const thumbUri = customCoverUri || bookmark.coverImage;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${bookmark.seriesTitle}, ${label}`}
-      onPress={() => openChapter(bookmark.slug, bookmark.chapterStart)}
-      className="mx-lg mb-md flex-row gap-md rounded-md border border-border bg-card p-md active:bg-elevated"
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`View series ${bookmark.seriesTitle}`}
-        onPress={(event) => {
-          event.stopPropagation();
-          openSeriesInfo(bookmark.slug);
-        }}
-      >
-        <CoverThumb uri={bookmark.coverImage} width={64} height={92} />
-      </Pressable>
+    <View className="mx-lg mb-md flex-row gap-md rounded-md border border-border bg-card p-md">
+      <View className="relative">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            onPickCustomCover
+              ? `Change thumbnail for ${label}`
+              : `View series ${bookmark.seriesTitle}`
+          }
+          onPress={() => {
+            if (onPickCustomCover) onPickCustomCover();
+            else openSeriesInfo(bookmark.slug);
+          }}
+        >
+          <CoverThumb uri={thumbUri} width={64} height={92} />
+          {onPickCustomCover ? (
+            <View className="absolute bottom-1 right-1 h-5 w-5 items-center justify-center rounded-full bg-black/75">
+              <ImageIcon size={11} color={colors.foreground} />
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
 
       <View className="flex-1 justify-center gap-xs">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`View series ${bookmark.seriesTitle}`}
-          onPress={(event) => {
-            event.stopPropagation();
-            openSeriesInfo(bookmark.slug);
-          }}
+          onPress={() => openSeriesInfo(bookmark.slug)}
         >
-          <Text numberOfLines={1} className="font-inter-semibold text-body text-foreground active:text-primary">
+          <Text
+            numberOfLines={1}
+            className="font-inter-semibold text-body text-foreground active:text-primary"
+          >
             {bookmark.seriesTitle}
           </Text>
         </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${bookmark.seriesTitle}, ${label}`}
+          onPress={onPress ?? (() => openChapter(bookmark.slug, bookmark.chapterStart))}
+          className="gap-xs active:opacity-75"
+        >
 
         <View className="flex-row items-center gap-xs">
           <View className="rounded-sm bg-primary-soft px-xs py-[1px]">
@@ -91,25 +119,54 @@ export function BookmarkRow({ bookmark, onRemove }: BookmarkRowProps) {
         <Text className="text-overline text-muted">
           Bookmarked {formatBookmarkedAt(bookmark.bookmarkedAt)}
         </Text>
+        </Pressable>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Remove bookmark for ${bookmark.seriesTitle} ${label}`}
-        hitSlop={8}
-        onPress={(event) => {
-          event.stopPropagation();
-          onRemove();
-        }}
-        className="h-9 w-9 items-center justify-center self-start rounded-full active:opacity-70"
-      >
-        <Bookmark
-          size={iconTokens.size.inline}
-          strokeWidth={iconTokens.stroke}
-          color={colors.primary}
-          fill={colors.primary}
-        />
-      </Pressable>
-    </Pressable>
+      <View className="items-center gap-xs">
+        {onToggleFavorite ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              isFavorite
+                ? `Remove ${bookmark.seriesTitle} ${label} from favorites`
+                : `Favorite ${bookmark.seriesTitle} ${label}`
+            }
+            hitSlop={8}
+            onPress={(event) => {
+              event.stopPropagation();
+              if (isFavorite) hapticSelection();
+              else hapticSuccess();
+              onToggleFavorite();
+            }}
+            className="h-9 w-9 items-center justify-center rounded-full active:opacity-70"
+          >
+            <Heart
+              size={iconTokens.size.inline}
+              strokeWidth={iconTokens.stroke}
+              color={isFavorite ? colors.primary : colors.muted}
+              fill={isFavorite ? colors.primary : 'transparent'}
+            />
+          </Pressable>
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remove bookmark for ${bookmark.seriesTitle} ${label}`}
+          hitSlop={8}
+          onPress={() => {
+            hapticSelection();
+            onRemove();
+          }}
+          className="h-9 w-9 items-center justify-center rounded-full active:opacity-70"
+        >
+          <Bookmark
+            size={iconTokens.size.inline}
+            strokeWidth={iconTokens.stroke}
+            color={colors.primary}
+            fill={colors.primary}
+          />
+        </Pressable>
+      </View>
+    </View>
   );
 }

@@ -26,6 +26,7 @@ export function Avatar({ uri, name, size = 40, ring, className }: AvatarProps) {
           source={{ uri }}
           placeholder={BLURHASH.avatar}
           contentFit="cover"
+          contentPosition="top"
           transition={200}
           style={{ width: size, height: size, borderRadius: radius }}
           accessibilityIgnoresInvertColors

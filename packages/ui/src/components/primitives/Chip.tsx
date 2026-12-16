@@ -2,6 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { X, type LucideIcon } from 'lucide-react-native';
 
 import { cn } from '@manhwa/shared/lib/cn';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { iconTokens } from '@manhwa/ui/theme/tokens';
 
@@ -31,7 +32,14 @@ export function Chip({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: Boolean(active) }}
-      onPress={onPress}
+      onPress={
+        onPress
+          ? () => {
+              hapticSelection();
+              onPress();
+            }
+          : undefined
+      }
       disabled={!onPress}
       className={cn(
         'flex-row items-center gap-xs rounded-pill border px-md py-sm active:opacity-70',

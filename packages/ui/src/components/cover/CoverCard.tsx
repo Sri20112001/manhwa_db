@@ -29,6 +29,7 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
 
   const status = 'status' in series ? series.status : null;
   const genreTags = 'genreTags' in series && Array.isArray(series.genreTags) ? series.genreTags : [];
+  const averageRating = 'averageRating' in series ? series.averageRating : null;
 
   return (
     <Pressable
@@ -37,12 +38,16 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
       onPress={onPress}
       disabled={!onPress}
       style={width ? { width } : undefined}
-      className={cn('active:opacity-80', className)}
+      className={cn(
+        'overflow-hidden rounded-2xl border border-border bg-card active:opacity-85',
+        className,
+      )}
     >
-      <View className="overflow-hidden rounded-md border border-border bg-elevated">
+      <View className="relative overflow-hidden bg-elevated">
         <Image
           {...remoteImage(series.coverImage)}
           contentFit="cover"
+          contentPosition="top"
           style={{ aspectRatio: 2 / 3, width: '100%' }}
           accessibilityIgnoresInvertColors
         />
@@ -51,9 +56,17 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
             <StatusChip status={status} variant="overlay" />
           </View>
         ) : null}
+        {averageRating != null ? (
+          <View className="absolute right-sm top-sm flex-row items-center gap-1 rounded-full bg-black/75 px-2 py-0.5">
+            <Star size={10} strokeWidth={iconTokens.stroke} color={colors.warning} fill={colors.warning} />
+            <Text className="font-inter-bold text-overline text-white">
+              {formatRating(averageRating)}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
-      <View className="mt-sm gap-0.5">
+      <View className="gap-1 p-sm">
         <Text className="text-callout font-inter-semibold text-foreground" numberOfLines={2}>
           {series.title}
         </Text>
@@ -64,30 +77,18 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
           </Text>
         ) : null}
 
-        {'averageRating' in series && series.averageRating != null ? (
-          <View className="mt-0.5 flex-row items-center gap-xs">
-            <Star size={12} strokeWidth={iconTokens.stroke} color={colors.primary} fill={colors.primary} />
-            <Text className="text-caption font-inter-semibold text-foreground">
-              {formatRating(series.averageRating)}
-            </Text>
-            {'totalRatings' in series && series.totalRatings != null ? (
-              <Text className="text-caption text-muted">({series.totalRatings})</Text>
-            ) : null}
+        {showTags && genreTags.length > 0 ? (
+          <View className="mt-xs flex-row gap-xs overflow-hidden">
+            {genreTags.slice(0, 2).map((tag: string) => (
+              <View key={tag} className="rounded-full bg-elevated px-2 py-0.5">
+                <Text className="text-micro text-muted" numberOfLines={1}>
+                  {tag}
+                </Text>
+              </View>
+            ))}
           </View>
         ) : null}
       </View>
-
-      {showTags && genreTags.length > 0 ? (
-        <View className="mt-sm flex-row gap-xs overflow-hidden">
-          {genreTags.slice(0, 2).map((tag: string) => (
-            <View key={tag} className="rounded-sm bg-elevated px-sm py-0.5">
-              <Text className="text-micro text-muted" numberOfLines={1}>
-                {tag}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
     </Pressable>
   );
 }

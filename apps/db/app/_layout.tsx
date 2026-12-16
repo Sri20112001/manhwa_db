@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, Text, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -7,9 +7,11 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { Lock } from '@manhwa/ui/icons';
 
 import { hydrateCache } from '@manhwa/api/cache';
 import { setAuthFailureHandler } from '@manhwa/api/client';
+import { initLocalLibraryManifestSync } from '@manhwa/logic/localLibrary/manifest';
 import { queryClient } from '@manhwa/logic/query/client';
 import { startConnectivityMonitoring } from '@manhwa/logic/query/connectivity';
 import { hydrateQueue } from '@manhwa/logic/query/mutations.queue';
@@ -17,10 +19,13 @@ import { persistOptions } from '@manhwa/logic/query/persistence';
 import { useRootStore } from '@manhwa/logic/store';
 import { disconnectAccount, refreshSession } from '@manhwa/logic/usecases/connectAccount';
 import { IS_GALLERY_APP } from '@manhwa/shared/constants/variant';
+import { authenticateWithBiometrics, isBiometricAvailable } from '@manhwa/shared/lib/biometrics';
+import { hapticSuccess, hapticWarning } from '@manhwa/shared/lib/haptics';
 import { loadApiKey } from '@manhwa/shared/lib/secure';
 import { ConnectivityBanner } from '@manhwa/ui/components/feedback/ConnectivityBanner';
 import { ToastHost } from '@manhwa/ui/components/feedback/Toast';
-import { ThemeProvider, useThemeMode } from '@manhwa/ui/theme/ThemeProvider';
+import { Button } from '@manhwa/ui/components/primitives/Button';
+import { ThemeProvider, useThemeColors, useThemeMode } from '@manhwa/ui/theme/ThemeProvider';
 
 import '../global.css';
 
@@ -34,8 +39,56 @@ function RootNavigation() {
   const router = useRouter();
   const segments = useSegments();
   const hasKey = useRootStore((state) => state.hasKey);
+  const biometricLockEnabled = useRootStore((state) => state.biometricLockEnabled);
   const themeMode = useThemeMode();
+  const themeColors = useThemeColors();
   const [storeHydrated, setStoreHydrated] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const promptedInitialRef = useRef(false);
+  const appStateRef = useRef<string>(AppState.currentState ?? 'active');
+
+  const attemptBiometricUnlock = useCallback(async () => {
+    const available = await isBiometricAvailable();
+    if (!available) {
+      setLocked(false);
+      return;
+    }
+    setLocked(true);
+    setUnlockError(null);
+    const res = await authenticateWithBiometrics('Unlock InkShelf');
+    if (res.ok) {
+      hapticSuccess();
+      setLocked(false);
+      setUnlockError(null);
+    } else {
+      hapticWarning();
+      setUnlockError(res.error ?? 'Authentication required to continue');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storeHydrated || !biometricLockEnabled || Platform.OS === 'web') return;
+    if (!promptedInitialRef.current) {
+      promptedInitialRef.current = true;
+      void attemptBiometricUnlock();
+    }
+  }, [storeHydrated, biometricLockEnabled, attemptBiometricUnlock]);
+
+  useEffect(() => {
+    if (!biometricLockEnabled || Platform.OS === 'web') return;
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      const prev = appStateRef.current;
+      appStateRef.current = nextState;
+      if (prev === 'background' && nextState === 'active' && biometricLockEnabled) {
+        void attemptBiometricUnlock();
+      }
+    });
+    return () => sub.remove();
+  }, [biometricLockEnabled, attemptBiometricUnlock]);
+
+  const showBiometricGate = biometricLockEnabled && locked;
 
   useEffect(() => {
     if (IS_GALLERY_APP) return;
@@ -50,6 +103,7 @@ function RootNavigation() {
 
   useEffect(() => {
     startConnectivityMonitoring();
+    initLocalLibraryManifestSync();
     void Promise.all([
       hydrateQueue().catch(() => {}),
       hydrateCache().catch(() => {}),
@@ -109,20 +163,23 @@ function RootNavigation() {
         <Stack.Screen name="series/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="character/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="reader/[slug]" options={{ headerShown: false }} />
-        <Stack.Screen name="waifus" options={{ headerShown: false }} />
-        <Stack.Screen name="waifus/[slug]" options={{ headerShown: false }} />
-        <Stack.Screen name="waifu/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="info/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="bookmarks" options={{ headerShown: false }} />
         <Stack.Screen name="lists/index" options={{ headerShown: false }} />
         <Stack.Screen name="lists/new" options={{ headerShown: false }} />
         <Stack.Screen name="lists/[username]/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="activity" options={{ headerShown: false }} />
+        <Stack.Screen name="rankings" options={{ headerShown: false }} />
+        <Stack.Screen name="tier-lists/index" options={{ headerShown: false }} />
+        <Stack.Screen name="tier-lists/[username]/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="stats" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="history" options={{ headerShown: false }} />
         <Stack.Screen name="downloads" options={{ headerShown: false }} />
+        <Stack.Screen name="local" options={{ headerShown: false }} />
+        <Stack.Screen name="local-read/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="random" options={{ headerShown: false }} />
         <Stack.Screen name="review/[identifier]" options={{ headerShown: false }} />
         <Stack.Screen
           name="filters"
@@ -137,6 +194,26 @@ function RootNavigation() {
       </Stack>
       <ConnectivityBanner hidden={segments[0] === 'read' || segments[0] === '(auth)'} />
       <ToastHost />
+      {showBiometricGate ? (
+        <View className="absolute inset-0 z-50 items-center justify-center bg-background px-2xl">
+          <View className="w-full max-w-xs items-center gap-lg rounded-2xl border border-border bg-card p-2xl">
+            <View className="h-14 w-14 items-center justify-center rounded-full bg-primary/15">
+              <Lock size={26} color={themeColors.primary} />
+            </View>
+            <View className="items-center gap-xs">
+              <Text className="text-h3 font-inter-bold text-foreground">InkShelf Locked</Text>
+              <Text className="text-center text-caption text-muted">
+                {unlockError ?? 'Verify your identity to access your library'}
+              </Text>
+            </View>
+            <Button
+              label="Unlock with Biometrics"
+              onPress={() => void attemptBiometricUnlock()}
+              className="w-full"
+            />
+          </View>
+        </View>
+      ) : null}
       </View>
     </View>
   );

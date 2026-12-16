@@ -28,6 +28,7 @@ export function CharacterCard({ character, width, onPress, className }: Characte
         <Image
           {...remoteImage(character.image, 'portrait')}
           contentFit="cover"
+          contentPosition="top"
           style={{ aspectRatio: 3 / 4, width: '100%' }}
           accessibilityIgnoresInvertColors
         />

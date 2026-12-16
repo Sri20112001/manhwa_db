@@ -12,20 +12,20 @@ import { albumName } from './galleryNames';
 /**
  * Copies downloaded chapters into the phone's shared media library, so they are
  * visible in the system Gallery (and any other app) without the user doing
- * anything. Each series becomes its own album: "WaifuDB - <Series>".
+ * anything. Each series becomes its own album: "InkShelf - <Series>".
  *
  * The in-app download is still the copy the reader opens offline. This module
  * only mirrors it into the gallery.
  */
 
-export const GALLERY_ALBUM_PREFIX = 'WaifuDB';
+export const GALLERY_ALBUM_PREFIX = 'InkShelf';
 
 /** MediaLibrary works on Android and iOS; the web build has no device gallery. */
 export const gallerySupported = Platform.OS === 'android' || Platform.OS === 'ios';
 
 const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif']);
 
-/** Album title for a series, e.g. "WaifuDB - Solo Leveling". */
+/** Album title for a series, e.g. "InkShelf - Solo Leveling". */
 export function galleryAlbumTitle(seriesTitle: string): string {
   return `${GALLERY_ALBUM_PREFIX} - ${albumName(seriesTitle)}`;
 }
@@ -206,7 +206,7 @@ async function latestSavedImage(seriesTitle?: string): Promise<string | null> {
 
 /**
  * Downloads one or more gallery panels into the device's photo library under
- * the "WaifuDB - Gallery" album. Returns counts of saved and failed panels.
+ * the "InkShelf - Gallery" album. Returns counts of saved and failed panels.
  */
 export async function saveGalleryPanelsToLibrary(
   panels: GalleryPanel[],

@@ -1,24 +1,36 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
-import { ArrowUpDown, Bookmark, LayoutGrid, List as ListIcon, Search } from '@manhwa/ui/icons';
+import {
+  ArrowUpDown,
+  Bookmark,
+  BookMarked as EmptyBookMarked,
+  ChevronRight,
+  FolderOpen,
+  LayoutGrid,
+  List as ListIcon,
+  Search,
+} from '@manhwa/ui/icons';
 
 import { useBookmarks } from '@manhwa/logic/hooks/useBookmarks';
 import { useLibrary, useLibraryCounts } from '@manhwa/logic/hooks/useLibrary';
 import { useTrackingMutations } from '@manhwa/logic/hooks/useTrackingMutations';
+import { useLocalLibraryStore } from '@manhwa/logic/localLibrary/store';
 import { useRootStore } from '@manhwa/logic/store';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import type { LibrarySort, LibraryStatusTab } from '@manhwa/shared/types/filters';
 import { CoverCard } from '@manhwa/ui/components/cover/CoverCard';
+import { TrackingRow } from '@manhwa/ui/components/domain/TrackingRow';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
-import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
-import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
-import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { SkeletonSeriesRow } from '@manhwa/ui/components/feedback/Skeleton';
-import { TrackingRow } from '@manhwa/ui/components/domain/TrackingRow';
-import { BookMarked as EmptyBookMarked } from '@manhwa/ui/icons';
+import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
+import { Screen } from '@manhwa/ui/components/layout/Screen';
+import { Chip } from '@manhwa/ui/components/primitives/Chip';
+import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
+import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
-const STATUS_TABS: { id: LibraryStatusTab; label: string }[] = [
+const STATUS_FILTERS: { id: LibraryStatusTab; label: string }[] = [
   { id: 'reading', label: 'Reading' },
   { id: 'plan_to_read', label: 'Plan' },
   { id: 'completed', label: 'Completed' },
@@ -36,6 +48,10 @@ const SORTS: { label: string; value: LibrarySort }[] = [
 
 export function LibraryScreen() {
   const router = useRouter();
+  const colors = useThemeColors();
+  const { width } = useWindowDimensions();
+  const gridColumns = width >= 768 ? 4 : width >= 540 ? 3 : 2;
+
   const activeStatusTab = useRootStore((state) => state.activeStatusTab);
   const librarySort = useRootStore((state) => state.librarySort);
   const libraryViewMode = useRootStore((state) => state.libraryViewMode);
@@ -43,8 +59,6 @@ export function LibraryScreen() {
   const setLibrarySort = useRootStore((state) => state.setLibrarySort);
   const setLibraryViewMode = useRootStore((state) => state.setLibraryViewMode);
 
-  // Keep the icon/label in sync with the persisted sort instead of a local counter;
-  // otherwise reopening the screen shows "Updated" while the list is sorted differently.
   const sortIndex = Math.max(
     0,
     SORTS.findIndex((sort) => sort.value === librarySort),
@@ -61,19 +75,114 @@ export function LibraryScreen() {
     isRefetching,
   } = useLibrary(activeStatusTab, librarySort);
 
-  const { counts } = useLibraryCounts();
+  const { counts, total: libraryTotal } = useLibraryCounts();
   const { total: bookmarkTotal } = useBookmarks();
+  const localCount = useLocalLibraryStore((state) => Object.keys(state.items).length);
   const { incrementChapter } = useTrackingMutations();
 
   const handleCycleSort = () => {
+    hapticSelection();
     const next = (sortIndex + 1) % SORTS.length;
     const selected = SORTS[next];
     if (selected) setLibrarySort(selected.value);
   };
 
   const handleToggleView = () => {
+    hapticSelection();
     setLibraryViewMode(libraryViewMode === 'list' ? 'grid' : 'list');
   };
+
+  const handleSelectStatus = (id: LibraryStatusTab) => {
+    if (id === activeStatusTab) return;
+    hapticSelection();
+    setActiveStatusTab(id);
+  };
+
+  const headerSection = (
+    <View className="gap-md pb-md pt-sm">
+      {/* Quick Access Strip: Bookmarks & Local CBZ */}
+      <View className="flex-row gap-sm px-lg">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Bookmarked chapters (${bookmarkTotal})`}
+          onPress={() => router.push('/bookmarks')}
+          className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
+        >
+          <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
+            <Bookmark size={18} color={colors.primary} />
+          </View>
+          <View className="flex-1">
+            <Text numberOfLines={1} className="font-inter-semibold text-caption text-foreground">
+              Bookmarks
+            </Text>
+            <Text numberOfLines={1} className="text-micro text-muted">
+              {bookmarkTotal} {bookmarkTotal === 1 ? 'chapter' : 'chapters'}
+            </Text>
+          </View>
+          <ChevronRight size={15} color={colors.muted} />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Local CBZ library (${localCount})`}
+          onPress={() => router.push('/local')}
+          className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
+        >
+          <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
+            <FolderOpen size={18} color={colors.primary} />
+          </View>
+          <View className="flex-1">
+            <Text numberOfLines={1} className="font-inter-semibold text-caption text-foreground">
+              Local CBZ
+            </Text>
+            <Text numberOfLines={1} className="text-micro text-muted">
+              {localCount} {localCount === 1 ? 'import' : 'imports'}
+            </Text>
+          </View>
+          <ChevronRight size={15} color={colors.muted} />
+        </Pressable>
+      </View>
+
+      {/* Pill Status Filter Chips */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerClassName="gap-xs px-lg"
+      >
+        {STATUS_FILTERS.map((filter) => {
+          const active = activeStatusTab === filter.id;
+          const count = counts ? counts[filter.id as keyof typeof counts] : undefined;
+          const label = count != null && count > 0 ? `${filter.label} · ${count}` : filter.label;
+          return (
+            <Chip
+              key={filter.id}
+              label={label}
+              active={active}
+              onPress={() => handleSelectStatus(filter.id)}
+            />
+          );
+        })}
+      </ScrollView>
+
+      {/* Subtle Sort & Count Bar */}
+      <View className="flex-row items-center justify-between px-lg">
+        <Text className="text-caption text-muted">
+          {libraryTotal > 0 ? `${entries.length} shown · ${libraryTotal} total` : 'Your tracked series'}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sort by ${SORTS[sortIndex]?.label}`}
+          onPress={handleCycleSort}
+          className="flex-row items-center gap-1 rounded-full border border-border bg-card px-sm py-1 active:bg-elevated"
+        >
+          <ArrowUpDown size={12} color={colors.primary} />
+          <Text className="font-inter-medium text-micro text-foreground">
+            {SORTS[sortIndex]?.label}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 
   return (
     <Screen edges={['top']}>
@@ -83,20 +192,9 @@ export function LibraryScreen() {
         right={
           <>
             <IconButton
-              icon={Bookmark}
-              accessibilityLabel={`Bookmarked chapters${bookmarkTotal > 0 ? ` (${bookmarkTotal})` : ''}`}
-              badge={bookmarkTotal > 0 ? bookmarkTotal : undefined}
-              onPress={() => router.push('/bookmarks')}
-            />
-            <IconButton
               icon={Search}
               accessibilityLabel="Search library"
               onPress={() => router.push('/(tabs)/search')}
-            />
-            <IconButton
-              icon={ArrowUpDown}
-              accessibilityLabel={`Sort by ${SORTS[sortIndex]?.label}`}
-              onPress={handleCycleSort}
             />
             <IconButton
               icon={libraryViewMode === 'list' ? LayoutGrid : ListIcon}
@@ -107,79 +205,38 @@ export function LibraryScreen() {
         }
       />
 
-      {/* Horizontal Status Tabs */}
-      <View className="border-b border-border">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-md px-lg py-sm"
-        >
-          {STATUS_TABS.map((tab) => {
-            const active = activeStatusTab === tab.id;
-            const count = counts ? counts[tab.id as keyof typeof counts] : undefined;
-            return (
-              <Pressable
-                key={tab.id}
-                accessibilityRole="tab"
-                accessibilityLabel={`${tab.label}${count != null ? ` (${count})` : ''}`}
-                onPress={() => setActiveStatusTab(tab.id)}
-                className="flex-row items-center gap-xs py-xs"
-              >
-                <Text
-                  className={`text-body font-inter-semibold ${
-                    active ? 'text-primary' : 'text-muted'
-                  }`}
-                >
-                  {tab.label}
-                </Text>
-                {count != null && count > 0 ? (
-                  <View
-                    className={`rounded-full px-xs py-[1px] ${
-                      active ? 'bg-primary-soft' : 'bg-elevated'
-                    }`}
-                  >
-                    <Text
-                      className={`text-micro font-inter-bold ${
-                        active ? 'text-primary' : 'text-muted'
-                      }`}
-                    >
-                      {count}
-                    </Text>
-                  </View>
-                ) : null}
-                {active ? (
-                  <View className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Content */}
       {isPending && entries.length === 0 ? (
-        <View className="gap-md p-lg">
-          <SkeletonSeriesRow />
-          <SkeletonSeriesRow />
-          <SkeletonSeriesRow />
+        <View className="flex-1">
+          {headerSection}
+          <View className="gap-md px-lg">
+            <SkeletonSeriesRow />
+            <SkeletonSeriesRow />
+            <SkeletonSeriesRow />
+          </View>
         </View>
       ) : isError && entries.length === 0 ? (
-        <View className="flex-1 items-center justify-center p-xl">
-          <ErrorState
-            title="Could not load library"
-            description="Failed to fetch your reading tracking."
-            onRetry={refetch}
-          />
+        <View className="flex-1">
+          {headerSection}
+          <View className="flex-1 items-center justify-center p-xl">
+            <ErrorState
+              title="Could not load library"
+              description="Failed to fetch your reading tracking."
+              onRetry={refetch}
+            />
+          </View>
         </View>
       ) : entries.length === 0 ? (
-        <View className="flex-1 items-center justify-center p-xl">
-          <EmptyState
-            icon={EmptyBookMarked}
-            title="No tracked manhwa"
-            description="Manhwa you track will appear here under this status."
-            actionLabel="Browse catalogue"
-            onAction={() => router.push('/(tabs)/browse')}
-          />
+        <View className="flex-1">
+          {headerSection}
+          <View className="flex-1 items-center justify-center p-xl">
+            <EmptyState
+              icon={EmptyBookMarked}
+              title="No tracked manhwa"
+              description="Manhwa you track will appear here under this status."
+              actionLabel="Browse catalogue"
+              onAction={() => router.push('/(tabs)/browse')}
+            />
+          </View>
         </View>
       ) : libraryViewMode === 'list' ? (
         <FlashList
@@ -187,6 +244,8 @@ export function LibraryScreen() {
           keyExtractor={(item) => String(item.id)}
           refreshing={isRefetching}
           onRefresh={refetch}
+          ListHeaderComponent={headerSection}
+          contentContainerStyle={{ paddingBottom: 24 }}
           renderItem={({ item }) => (
             <TrackingRow
               entry={item}
@@ -203,16 +262,19 @@ export function LibraryScreen() {
         />
       ) : (
         <FlashList
+          key={`grid-${gridColumns}`}
           data={entries}
-          numColumns={2}
+          numColumns={gridColumns}
           keyExtractor={(item) => String(item.id)}
           refreshing={isRefetching}
           onRefresh={refetch}
-          contentContainerStyle={{ padding: 4 }}
+          ListHeaderComponent={headerSection}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24 }}
           renderItem={({ item }) => (
-            <View className="flex-1 px-md pb-xl">
+            <View className="flex-1 px-xs pb-md">
               <CoverCard
                 series={item.series}
+                showTags={false}
                 onPress={() => router.push(`/series/${item.series.slug}`)}
               />
             </View>

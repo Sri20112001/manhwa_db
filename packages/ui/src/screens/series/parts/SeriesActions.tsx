@@ -1,12 +1,11 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Heart, Image as ImageIcon, PlusSquare, Star, type LucideIcon } from '@manhwa/ui/icons';
 
-import { getWaifuToonByPornhwaId } from '@manhwa/logic/waifudb';
 import type { TrackingStatus } from '@manhwa/shared/constants/status';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
-import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
-import { Heart, Image as ImageIcon, List, PlusSquare, Sparkles, Star } from '@manhwa/ui/icons';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 export const TRACKING_OPTIONS: { label: string; value: TrackingStatus }[] = [
@@ -26,98 +25,109 @@ interface SeriesActionRowProps {
   slug: string;
   seriesId: number;
   seriesTitle: string;
-  currentStatus: TrackingStatus | null;
   isFavorited: boolean;
-  onToggleStatusMenu: () => void;
   onIncrementChapter: () => void;
   onToggleFavorite: () => void;
+}
+
+function ActionTile({
+  icon: Icon,
+  label,
+  active,
+  onPress,
+  accessibilityLabel,
+}: {
+  icon: LucideIcon;
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+  accessibilityLabel: string;
+}) {
+  const colors = useThemeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={() => {
+        hapticSelection();
+        onPress();
+      }}
+      className="flex-1 items-center gap-xs rounded-xl py-sm active:bg-elevated"
+    >
+      <View
+        className={`h-9 w-9 items-center justify-center rounded-xl ${
+          active ? 'bg-primary' : 'bg-elevated'
+        }`}
+      >
+        <Icon
+          size={17}
+          color={active ? colors.onPrimary : colors.foreground}
+          fill={active && Icon === Heart ? colors.onPrimary : 'transparent'}
+        />
+      </View>
+      <Text className="font-inter-medium text-micro text-muted">{label}</Text>
+    </Pressable>
+  );
 }
 
 export function SeriesActionRow({
   slug,
   seriesId,
   seriesTitle,
-  currentStatus,
   isFavorited,
-  onToggleStatusMenu,
   onIncrementChapter,
   onToggleFavorite,
 }: SeriesActionRowProps) {
   const router = useRouter();
   const { openGallery } = useCrossAppNav();
-  const colors = useThemeColors();
-  const waifuToon = getWaifuToonByPornhwaId(seriesId);
 
   return (
-    <View className="mt-md flex-row items-center justify-around border-y border-border px-lg py-sm">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Track status"
-        onPress={onToggleStatusMenu}
-        className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-xs active:bg-elevated"
-      >
-        <List size={16} color={currentStatus ? colors.primary : colors.foreground} />
-        <Text className="text-caption font-inter-semibold text-foreground">
-          {currentStatus ? statusLabel(currentStatus) : 'Status'}
-        </Text>
-      </Pressable>
-
-      <IconButton
+    <View className="mx-lg mt-md flex-row items-center rounded-2xl border border-border bg-card p-xs">
+      <ActionTile
         icon={PlusSquare}
+        label="+1 Ch."
         accessibilityLabel="Increment chapter read"
         onPress={onIncrementChapter}
-        variant="surface"
       />
-      <IconButton
+      <ActionTile
         icon={Heart}
+        label={isFavorited ? 'Favorited' : 'Favorite'}
+        active={isFavorited}
         accessibilityLabel={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
         onPress={onToggleFavorite}
-        variant={isFavorited ? 'primary' : 'surface'}
       />
-      <IconButton
+      <ActionTile
         icon={Star}
+        label="Review"
         accessibilityLabel="Rate and review"
         onPress={() => router.push(`/review/${slug}`)}
-        variant="surface"
       />
-      {waifuToon ? (
-        <IconButton
-          icon={Sparkles}
-          accessibilityLabel="View character art on WaifuDB"
-          onPress={() => router.push(`/waifus/${waifuToon.slug}`)}
-          variant="surface"
-        />
-      ) : null}
-      <IconButton
+      <ActionTile
         icon={ImageIcon}
+        label="Gallery"
         accessibilityLabel="View series gallery"
         onPress={() => openGallery({ pornhwaId: seriesId, pornhwaTitle: seriesTitle })}
-        variant="surface"
       />
     </View>
   );
 }
 
-export function TrackingStatusPicker({
-  currentStatus,
-  onSelect,
-}: {
+interface TrackingStatusPickerProps {
   currentStatus: TrackingStatus | null;
   onSelect: (status: TrackingStatus) => void;
-}) {
+}
+
+export function TrackingStatusPicker({ currentStatus, onSelect }: TrackingStatusPickerProps) {
   return (
-    <View className="mx-lg my-md rounded-md border border-border bg-card p-md">
-      <Text className="text-overline font-inter-semibold mb-sm text-muted">TRACKING STATUS</Text>
-      <View className="flex-row flex-wrap gap-sm">
-        {TRACKING_OPTIONS.map((opt) => (
-          <Chip
-            key={opt.value}
-            label={opt.label}
-            active={currentStatus === opt.value}
-            onPress={() => onSelect(opt.value)}
-          />
-        ))}
-      </View>
+    <View className="flex-row flex-wrap gap-sm">
+      {TRACKING_OPTIONS.map((option) => (
+        <Chip
+          key={option.value}
+          label={option.label}
+          active={currentStatus === option.value}
+          onPress={() => onSelect(option.value)}
+        />
+      ))}
     </View>
   );
 }

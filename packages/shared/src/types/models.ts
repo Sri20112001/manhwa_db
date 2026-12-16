@@ -315,3 +315,92 @@ export interface HealthStatus {
   time?: string;
   [key: string]: unknown;
 }
+
+export type RankingTab = 'pornhwa' | 'characters' | 'toptoon' | 'lezhin';
+
+export type RankingPeriod = 'weekly' | 'monthly' | 'yearly' | 'realtime';
+
+export interface RankingTabLink {
+  href: string;
+  label: string;
+  isActive: boolean;
+}
+
+export interface RankingSeriesEntry {
+  rank: number;
+  series: SeriesReference;
+  averageRating: number | null;
+  totalRatings: number | null;
+}
+
+export interface RankingCharacterEntry {
+  rank: number;
+  id: number;
+  name: string;
+  image: string | null;
+  seriesTitle: string | null;
+  role: 'Main' | 'Supporting' | null;
+  averageRating: number | null;
+  totalRatings: number | null;
+}
+
+export interface RankingsData {
+  tab: RankingTab;
+  title: string;
+  description: string;
+  tabs: RankingTabLink[];
+  periodTabs: RankingTabLink[];
+  series: RankingSeriesEntry[];
+  characters: RankingCharacterEntry[];
+}
+
+export interface TierListSummary {
+  id: number;
+  userId: string;
+  username: string;
+  avatarImage: string | null;
+  slug: string;
+  title: string;
+  description: string | null;
+  isPublic: boolean;
+  likeCount: number;
+  itemCount: number;
+  coverImages: string[];
+  createdAt: string;
+  updatedAt: string;
+  userHasLiked: boolean;
+}
+
+export interface TierListItem {
+  id: number;
+  characterId: number;
+  name: string;
+  image: string | null;
+  role: string | null;
+  tier: string;
+  position: number;
+  pornhwaId: number | null;
+  pornhwaTitle: string | null;
+  pornhwaSlug: string | null;
+  pornhwaListing: string | null;
+  addedAt: string;
+}
+
+export interface TierListCollaborator {
+  uid: string;
+  username: string;
+  avatarImage: string | null;
+}
+
+export interface TierListDetail extends TierListSummary {
+  items: TierListItem[];
+  collaborators: TierListCollaborator[];
+  isCollaborative: boolean;
+}
+
+export interface TierListPage {
+  lists: TierListSummary[];
+  total: number;
+  hasMore: boolean;
+  page: number;
+}

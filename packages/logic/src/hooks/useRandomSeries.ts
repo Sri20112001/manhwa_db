@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useRouter } from 'expo-router';
 
 import { getRandomPicks } from '@manhwa/api/endpoints/discover';
 import { toSeries } from '@manhwa/logic/mappers/pornhwa';
-import { useRootStore } from '@manhwa/logic/store';
+import { randomOfflineSeries } from '@manhwa/logic/offlineCatalogue';
 import type { Series } from '@manhwa/shared/types/models';
 
 export interface UseRandomPicksOptions {
@@ -13,13 +13,12 @@ export interface UseRandomPicksOptions {
 
 export function useRandomSeries() {
   const router = useRouter();
-  const pushToast = useRootStore((state) => state.pushToast);
-  const [isPickingRandom, setIsPickingRandom] = useState(false);
+  const [isPickingRandom] = useState(false);
 
   /**
    * Fetches random series candidates based on optional filters.
    */
-  const fetchRandom = async (options: UseRandomPicksOptions = {}): Promise<Series[]> => {
+  const fetchRandom = useCallback(async (options: UseRandomPicksOptions = {}): Promise<Series[]> => {
     const params: Record<string, string | number> = {
       count: options.count ?? 10,
     };
@@ -27,30 +26,30 @@ export function useRandomSeries() {
       params.orientation = options.orientation;
     }
 
-    const res = await getRandomPicks(params);
-    return res.data.map(toSeries);
-  };
+    try {
+      const res = await getRandomPicks(params);
+      const items = res.data.map(toSeries);
+      if (items.length > 0) return items;
+    } catch {
+      // fall back to the bundled catalogue
+    }
+    return randomOfflineSeries(options.count ?? 10, options.orientation ?? null);
+  }, []);
 
   /**
-   * "Surprise Me": Picks a single random series and immediately opens its detail page.
+   * Opens the Random Pick preview screen where the user can inspect,
+   * refetch, or open the fetched series.
    */
-  const surpriseMe = async (orientation?: 'yaoi' | 'yuri') => {
-    if (isPickingRandom) return;
-    setIsPickingRandom(true);
-    try {
-      const picks = await fetchRandom({ count: 5, orientation });
-      if (picks.length > 0 && picks[0]) {
-        const randomPick = picks[Math.floor(Math.random() * picks.length)] ?? picks[0];
-        router.push(`/series/${randomPick.slug}`);
+  const surpriseMe = useCallback(
+    (orientation?: 'yaoi' | 'yuri') => {
+      if (orientation) {
+        router.push(`/random?orientation=${orientation}` as never);
       } else {
-        pushToast('No random picks available at the moment', 'info');
+        router.push('/random' as never);
       }
-    } catch {
-      pushToast('Failed to pick a random manhwa', 'error');
-    } finally {
-      setIsPickingRandom(false);
-    }
-  };
+    },
+    [router],
+  );
 
   return {
     fetchRandom,

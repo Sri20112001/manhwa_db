@@ -246,3 +246,31 @@ test('Bookmarks - store toggles, removes, and isolates by account', () => {
   store.clearAccountBookmarks('user-B');
   assert.equal(useRootStore.getState().bookmarks.length, 0);
 });
+
+test('Bookmarks - favorites, view mode, and custom chapter covers persist in store', () => {
+  useRootStore.setState({
+    favoriteChapterIds: [],
+    customChapterCovers: {},
+    bookmarkViewMode: 'flat',
+    bookmarkCollection: 'all',
+  });
+  const store = useRootStore.getState();
+
+  assert.equal(store.toggleFavoriteChapter('9:4'), true);
+  assert.deepEqual(useRootStore.getState().favoriteChapterIds, ['9:4']);
+  assert.equal(store.toggleFavoriteChapter('9:4'), false);
+  assert.deepEqual(useRootStore.getState().favoriteChapterIds, []);
+
+  store.setBookmarkViewMode('series');
+  store.setBookmarkCollection('favorites');
+  assert.equal(useRootStore.getState().bookmarkViewMode, 'series');
+  assert.equal(useRootStore.getState().bookmarkCollection, 'favorites');
+
+  store.setCustomChapterCover('solo-leveling::42', 'file:///custom-42.jpg');
+  assert.equal(
+    useRootStore.getState().customChapterCovers['solo-leveling::42'],
+    'file:///custom-42.jpg',
+  );
+  store.setCustomChapterCover('solo-leveling::42', null);
+  assert.equal(useRootStore.getState().customChapterCovers['solo-leveling::42'], undefined);
+});

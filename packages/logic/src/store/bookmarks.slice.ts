@@ -7,15 +7,26 @@ import type { ChapterBookmark } from '@manhwa/shared/types/models';
 
 import type { RootState } from './index';
 
+export type BookmarkViewMode = 'flat' | 'series';
+export type BookmarkCollection = 'all' | 'favorites';
+
 export interface BookmarksSlice {
   bookmarks: ChapterBookmark[];
   bookmarkSort: BookmarkSort;
   bookmarkFilters: BookmarkFilters;
+  bookmarkViewMode: BookmarkViewMode;
+  bookmarkCollection: BookmarkCollection;
+  favoriteChapterIds: string[];
+  customChapterCovers: Record<string, string>;
   /** Toggles a bookmark and reports whether the chapter is now saved. */
   toggleChapterBookmark: (bookmark: ChapterBookmark) => boolean;
   removeChapterBookmark: (id: string, accountId: string | null) => void;
   clearAccountBookmarks: (accountId: string | null) => void;
   setBookmarkSort: (sort: BookmarkSort) => void;
+  setBookmarkViewMode: (mode: BookmarkViewMode) => void;
+  setBookmarkCollection: (collection: BookmarkCollection) => void;
+  toggleFavoriteChapter: (id: string) => boolean;
+  setCustomChapterCover: (key: string, uri: string | null) => void;
   patchBookmarkFilters: (patch: Partial<BookmarkFilters>) => void;
   toggleBookmarkSeriesFilter: (slug: string) => void;
   toggleBookmarkTagFilter: (tag: string) => void;
@@ -33,6 +44,10 @@ export const createBookmarksSlice: StateCreator<RootState, [], [], BookmarksSlic
   bookmarks: [],
   bookmarkSort: 'recent',
   bookmarkFilters: { ...DEFAULT_BOOKMARK_FILTERS },
+  bookmarkViewMode: 'flat',
+  bookmarkCollection: 'all',
+  favoriteChapterIds: [],
+  customChapterCovers: {},
   toggleChapterBookmark: (bookmark) => {
     const exists = get().bookmarks.some(
       (item) => item.id === bookmark.id && item.accountId === bookmark.accountId,
@@ -51,6 +66,22 @@ export const createBookmarksSlice: StateCreator<RootState, [], [], BookmarksSlic
       bookmarks: state.bookmarks.filter((item) => item.accountId !== accountId),
     })),
   setBookmarkSort: (bookmarkSort) => set({ bookmarkSort }),
+  setBookmarkViewMode: (bookmarkViewMode) => set({ bookmarkViewMode }),
+  setBookmarkCollection: (bookmarkCollection) => set({ bookmarkCollection }),
+  toggleFavoriteChapter: (id) => {
+    const exists = get().favoriteChapterIds.includes(id);
+    set((state) => ({
+      favoriteChapterIds: toggleValue(state.favoriteChapterIds, id),
+    }));
+    return !exists;
+  },
+  setCustomChapterCover: (key, uri) =>
+    set((state) => {
+      const next = { ...state.customChapterCovers };
+      if (uri) next[key] = uri;
+      else delete next[key];
+      return { customChapterCovers: next };
+    }),
   patchBookmarkFilters: (patch) =>
     set((state) => ({ bookmarkFilters: { ...state.bookmarkFilters, ...patch } })),
   toggleBookmarkSeriesFilter: (slug) =>
