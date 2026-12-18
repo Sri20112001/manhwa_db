@@ -109,8 +109,8 @@ export function HistoryScreen() {
         keyExtractor={(item) => `${item.slug}:${item.chapter}`}
         renderItem={({ item }) => <HistoryRow entry={item} />}
         renderSectionHeader={({ section }) => (
-          <Text className="bg-background px-lg pb-sm pt-lg text-overline font-inter-semibold text-muted">
-            {section.title.toUpperCase()}
+          <Text className="bg-background px-lg pb-sm pt-lg font-inter-semibold text-caption text-muted">
+            {section.title}
           </Text>
         )}
         stickySectionHeadersEnabled

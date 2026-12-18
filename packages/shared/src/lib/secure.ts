@@ -122,3 +122,61 @@ export function maskApiKey(key: string | null): string {
   const tail = key.slice(-4);
   return `${head}${'•'.repeat(Math.max(4, key.length - head.length - tail.length))}${tail}`;
 }
+
+function accountSlot(uid: string): string {
+  const safe = uid.replace(/[^a-zA-Z0-9._-]/g, '_');
+  return `${API_KEY_SLOT}.${safe}`;
+}
+
+export async function saveAccountApiKey(uid: string, key: string): Promise<void> {
+  const slot = accountSlot(uid);
+  if (await canUseSecureStore()) {
+    try {
+      await SecureStore.setItemAsync(slot, key, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED,
+      });
+      await AsyncStorage.removeItem(slot).catch(() => {});
+      return;
+    } catch {
+      // Fall through to AsyncStorage fallback.
+    }
+  }
+  try {
+    await AsyncStorage.setItem(slot, key);
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadAccountApiKey(uid: string): Promise<string | null> {
+  const slot = accountSlot(uid);
+  if (await canUseSecureStore()) {
+    try {
+      const value = await SecureStore.getItemAsync(slot);
+      if (value) return value;
+    } catch {
+      // ignore
+    }
+  }
+  try {
+    return await AsyncStorage.getItem(slot);
+  } catch {
+    return null;
+  }
+}
+
+export async function removeAccountApiKey(uid: string): Promise<void> {
+  const slot = accountSlot(uid);
+  try {
+    if (await canUseSecureStore()) {
+      await SecureStore.deleteItemAsync(slot);
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    await AsyncStorage.removeItem(slot);
+  } catch {
+    // ignore
+  }
+}

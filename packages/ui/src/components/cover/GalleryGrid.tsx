@@ -17,6 +17,8 @@ interface GalleryGridProps {
   panels: GalleryPanel[];
   onPressPanel?: (panel: GalleryPanel) => void;
   onLongPressPanel?: (panel: GalleryPanel) => void;
+  onToggleFavoritePanel?: (panel: GalleryPanel) => void;
+  onSavePanel?: (panel: GalleryPanel) => void;
   favoriteIds?: Set<number>;
   selectionMode?: boolean;
   selectedIds?: Set<number>;
@@ -34,6 +36,8 @@ export function GalleryGrid({
   panels,
   onPressPanel,
   onLongPressPanel,
+  onToggleFavoritePanel,
+  onSavePanel,
   favoriteIds,
   selectionMode = false,
   selectedIds,
@@ -66,6 +70,8 @@ export function GalleryGrid({
             selected={selectedIds?.has(item.id)}
             onPress={onPressPanel ? () => onPressPanel(item) : undefined}
             onLongPress={onLongPressPanel ? () => onLongPressPanel(item) : undefined}
+            onToggleFavorite={onToggleFavoritePanel ? () => onToggleFavoritePanel(item) : undefined}
+            onSave={onSavePanel ? () => onSavePanel(item) : undefined}
           />
         </View>
       )}

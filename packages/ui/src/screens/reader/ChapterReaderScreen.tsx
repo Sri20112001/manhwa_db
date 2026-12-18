@@ -252,19 +252,39 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
     [scrollByScreen, settings.tapZones, viewport.height],
   );
 
+  const isPaged = settings.readMode === 'paged';
+
   const handleSeek = useCallback(
     (page: number) => {
+      if (isPaged) {
+        listRef.current?.scrollToOffset({ offset: page * viewport.width, animated: false });
+        setCurrentPage(page);
+        return;
+      }
       const offset = layout.offsets[page];
       if (offset === undefined) return;
       listRef.current?.scrollToOffset({ offset, animated: false });
       setCurrentPage(page);
     },
-    [layout.offsets],
+    [isPaged, layout.offsets, viewport.width],
   );
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset, layoutMeasurement } = event.nativeEvent;
+      if (isPaged) {
+        const page = Math.max(
+          0,
+          Math.min(pages.length - 1, Math.round(contentOffset.x / Math.max(1, viewport.width))),
+        );
+        if (page !== currentPage) {
+          setCurrentPage(page);
+          onPageChange(page);
+        }
+        if (page >= pages.length - 1) onChapterEnd();
+        return;
+      }
+
       scrollY.current = contentOffset.y;
       if (layout.offsets.length === 0) return;
 
@@ -275,7 +295,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
       }
       if (contentOffset.y + layoutMeasurement.height >= layout.total - 40) onChapterEnd();
     },
-    [currentPage, layout.offsets, layout.total, onChapterEnd, onPageChange],
+    [currentPage, isPaged, layout.offsets, layout.total, onChapterEnd, onPageChange, pages.length, viewport.width],
   );
 
   // Horizontal swipes change chapter; vertical movement stays with the list.
@@ -341,6 +361,30 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
 
   const renderPage = useCallback(
     ({ item, index }: { item: ReaderChapterPage; index: number }) => {
+      if (isPaged) {
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
+            accessibilityHint="Tap to show or hide controls"
+            onPress={() => setShowControls((prev) => !prev)}
+            style={{ width: viewport.width, height: viewport.height }}
+            className="items-center justify-center bg-background"
+          >
+            <Image
+              source={{ uri: item.url }}
+              placeholder={item.placeholder ? { uri: item.placeholder } : undefined}
+              contentFit="contain"
+              style={{ width: viewport.width, height: viewport.height }}
+              transition={150}
+              cachePolicy="memory-disk"
+              recyclingKey={item.url}
+              accessibilityIgnoresInvertColors
+            />
+          </Pressable>
+        );
+      }
+
       const height = (layout.heights[index] ?? viewport.width * 1.5) - gap;
       return (
         <Pressable
@@ -364,7 +408,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
         </Pressable>
       );
     },
-    [gap, handlePageTap, layout.heights, pages.length, viewport.width],
+    [gap, handlePageTap, isPaged, layout.heights, pages.length, viewport.height, viewport.width],
   );
 
   const renderFooter = useCallback(() => {
@@ -450,21 +494,28 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
         </View>
       ) : (
         <FlatList
-          key={chapterDetail?.id ?? chapter}
+          key={`${chapterDetail?.id ?? chapter}:${settings.readMode ?? 'webtoon'}`}
           ref={listRef}
           data={pages}
+          horizontal={isPaged}
+          pagingEnabled={isPaged}
           keyExtractor={(item, index) => `${index}:${item.url}`}
           renderItem={renderPage}
-          ListFooterComponent={renderFooter}
-          getItemLayout={(_data, index) => ({
-            length: layout.heights[index] ?? 0,
-            offset: layout.offsets[index] ?? 0,
-            index,
-          })}
+          ListFooterComponent={isPaged ? undefined : renderFooter}
+          getItemLayout={(_data, index) =>
+            isPaged
+              ? { length: viewport.width, offset: viewport.width * index, index }
+              : {
+                  length: layout.heights[index] ?? 0,
+                  offset: layout.offsets[index] ?? 0,
+                  index,
+                }
+          }
           initialScrollIndex={initialPage > 0 && initialPage < pageCount ? initialPage : undefined}
           onScroll={handleScroll}
           scrollEventThrottle={100}
           showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
           initialNumToRender={3}
           maxToRenderPerBatch={4}
           windowSize={7}

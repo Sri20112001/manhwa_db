@@ -20,7 +20,7 @@ export interface SettingsSlice {
 export const createSettingsSlice: StateCreator<RootState, [], [], SettingsSlice> = (set) => ({
   themeMode: 'dark',
   textSize: 'default',
-  accentColor: 'sapphire',
+  accentColor: 'crimson',
   biometricLockEnabled: false,
   cacheSizeBytes: 0,
   setThemeMode: (themeMode) => set({ themeMode }),

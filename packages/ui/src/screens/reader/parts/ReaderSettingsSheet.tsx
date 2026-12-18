@@ -2,7 +2,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { useReaderSettings } from '@manhwa/logic/hooks/useReadingSession';
 import { useRootStore } from '@manhwa/logic/store';
-import type { ReaderPageGap } from '@manhwa/logic/store/readerPrefs.slice';
+import type { ReaderMode, ReaderPageGap } from '@manhwa/logic/store/readerPrefs.slice';
 import { Segmented } from '@manhwa/ui/components/primitives/Segmented';
 import { Sheet } from '@manhwa/ui/components/primitives/Sheet';
 import { Switch } from '@manhwa/ui/components/primitives/Switch';
@@ -11,6 +11,11 @@ interface ReaderSettingsSheetProps {
   visible: boolean;
   onClose: () => void;
 }
+
+const MODE_OPTIONS: { label: string; value: ReaderMode }[] = [
+  { label: 'Webtoon', value: 'webtoon' },
+  { label: 'Paged', value: 'paged' },
+];
 
 const DIM_OPTIONS = [
   { label: 'Off', value: '0' },
@@ -63,6 +68,15 @@ export function ReaderSettingsSheet({ visible, onClose }: ReaderSettingsSheetPro
     <Sheet visible={visible} onClose={onClose} accessibilityLabel="Reader settings">
       <ScrollView contentContainerClassName="gap-lg px-lg pb-md">
         <Text className="text-h3 font-inter-bold text-foreground">Reader settings</Text>
+
+        <View className="gap-sm">
+          <Text className="text-overline font-inter-semibold text-muted">READING MODE</Text>
+          <Segmented
+            options={MODE_OPTIONS.map((option) => ({ ...option }))}
+            value={settings.readMode ?? 'webtoon'}
+            onChange={(value) => setSetting('readMode', value as ReaderMode)}
+          />
+        </View>
 
         <View className="gap-sm">
           <Text className="text-overline font-inter-semibold text-muted">DIM PAGES</Text>

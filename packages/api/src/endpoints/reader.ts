@@ -1,6 +1,7 @@
 import { READER_BASE_URL, READER_FETCH_BASE_URL } from '@manhwa/shared/constants/config';
 import { logger } from '@manhwa/shared/lib/logger';
 
+import { SITE_USER_AGENT } from '../scrape/client';
 import { throttleRequest } from '../throttle';
 
 /** Hard ceiling for one reader page fetch, including reading the body. */
@@ -337,8 +338,9 @@ export async function fetchReaderChapter(
         signal: timed.signal,
         headers: {
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'User-Agent':
-            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 WaifuDBMobile/1.0',
+          'Accept-Language': 'en-US,en;q=0.9',
+          Referer: `${READER_BASE_URL}/`,
+          'User-Agent': SITE_USER_AGENT,
         },
         redirect: 'follow',
       });

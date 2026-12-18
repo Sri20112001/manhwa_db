@@ -25,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'com.inkshelf.app',
     adaptiveIcon: {
       foregroundImage: '../../assets/images/adaptive-db.png',
-      backgroundColor: '#0B0B0B',
+      backgroundColor: '#0B0D11',
     },
   },
   web: {
@@ -52,7 +52,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         image: '../../assets/images/splash.png',
         resizeMode: 'contain',
-        backgroundColor: '#000000',
+        backgroundColor: '#0B0D11',
       },
     ],
     [

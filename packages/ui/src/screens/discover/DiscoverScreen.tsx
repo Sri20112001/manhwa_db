@@ -4,29 +4,29 @@ import { useRouter } from 'expo-router';
 import {
   BarChart3,
   Bell,
+  Bookmark,
   BookOpen,
   Dices,
   FolderOpen,
   Image,
-  Layers,
   ListOrdered,
+  Play,
   Shuffle,
-  Star,
   Trophy,
-  Users,
 } from '@manhwa/ui/icons';
 
 import { useDiscover } from '@manhwa/logic/hooks/useDiscover';
+import { useLibrary, useLibraryCounts } from '@manhwa/logic/hooks/useLibrary';
 import { useRandomSeries } from '@manhwa/logic/hooks/useRandomSeries';
 import { latestPerSeries } from '@manhwa/logic/reading/history';
 import { useRootStore } from '@manhwa/logic/store';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
+import { compactNumber } from '@manhwa/shared/lib/format';
 import { LogoLockup } from '@manhwa/ui/components/brand/LogoLockup';
 import { HomeSeriesCard } from '@manhwa/ui/components/cover/HomeSeriesCard';
 import { ContinueReadingCard } from '@manhwa/ui/components/domain/ContinueReadingCard';
-import { StatTile } from '@manhwa/ui/components/domain/StatTile';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
-import { SkeletonCoverCard } from '@manhwa/ui/components/feedback/Skeleton';
+import { SkeletonCoverCard, SkeletonFeaturedCard } from '@manhwa/ui/components/feedback/Skeleton';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { ScrollRow } from '@manhwa/ui/components/layout/ScrollRow';
@@ -51,11 +51,17 @@ export function DiscoverScreen() {
     refetch,
   } = useDiscover();
   const { surpriseMe, isPickingRandom } = useRandomSeries();
+  const { entries: libraryEntries, refetch: refetchLibrary } = useLibrary('reading', 'updated');
+  const { total: libraryTotal } = useLibraryCounts();
+  const recentlyAdded = useMemo(() => libraryEntries.slice(0, 12), [libraryEntries]);
+  const latestContinue = continueReading[0] ?? null;
+  const latestAdded = recentlyAdded[0] ?? null;
   const [refreshing, setRefreshing] = useState(false);
 
   const handleRefresh = async () => {
     setRefreshing(true);
     refetch();
+    refetchLibrary();
     shuffleRandom();
     setRefreshing(false);
   };
@@ -107,33 +113,103 @@ export function DiscoverScreen() {
               />
             }
           />
-          <View className="gap-md px-lg">
-            <View className="flex-row gap-md">
-              <StatTile
-                icon={BookOpen}
-                value={stats?.totalPornhwa ?? (isStatsPending ? '...' : 0)}
-                caption="Manhwa Series"
-              />
-              <StatTile
-                icon={Users}
-                value={stats?.totalCharacters ?? (isStatsPending ? '...' : 0)}
-                caption="Characters"
-              />
+          <View className="mx-lg flex-row items-center rounded border border-border bg-card py-md">
+            <View className="flex-1 items-center gap-0.5 px-xs">
+              <Text className="font-inter-bold text-h3 text-foreground">
+                {stats?.totalPornhwa != null
+                  ? compactNumber(stats.totalPornhwa)
+                  : isStatsPending
+                    ? '...'
+                    : '0'}
+              </Text>
+              <Text className="text-micro text-muted">Series</Text>
             </View>
-            <View className="flex-row gap-md">
-              <StatTile
-                icon={Layers}
-                value={stats?.totalChapters ?? (isStatsPending ? '...' : 0)}
-                caption="Indexed Chapters"
-              />
-              <StatTile
-                icon={Star}
-                value={stats?.totalRatings ?? (isStatsPending ? '...' : 0)}
-                caption="Ratings"
-              />
+            <View className="h-6 w-px bg-border" />
+            <View className="flex-1 items-center gap-0.5 px-xs">
+              <Text className="font-inter-bold text-h3 text-foreground">
+                {stats?.totalCharacters != null
+                  ? compactNumber(stats.totalCharacters)
+                  : isStatsPending
+                    ? '...'
+                    : '0'}
+              </Text>
+              <Text className="text-micro text-muted">Characters</Text>
+            </View>
+            <View className="h-6 w-px bg-border" />
+            <View className="flex-1 items-center gap-0.5 px-xs">
+              <Text className="font-inter-bold text-h3 text-foreground">
+                {stats?.totalChapters != null
+                  ? compactNumber(stats.totalChapters)
+                  : isStatsPending
+                    ? '...'
+                    : '0'}
+              </Text>
+              <Text className="text-micro text-muted">Chapters</Text>
+            </View>
+            <View className="h-6 w-px bg-border" />
+            <View className="flex-1 items-center gap-0.5 px-xs">
+              <Text className="font-inter-bold text-h3 text-foreground">
+                {stats?.totalRatings != null
+                  ? compactNumber(stats.totalRatings)
+                  : isStatsPending
+                    ? '...'
+                    : '0'}
+              </Text>
+              <Text className="text-micro text-muted">Ratings</Text>
             </View>
           </View>
         </View>
+        {/* Dashboard Quick Tiles: Continue Reading & Recently Added */}
+        <View className="mx-lg mt-lg flex-row gap-sm">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Continue reading"
+            onPress={() => {
+              if (latestContinue) {
+                router.push(`/read/${encodeURIComponent(latestContinue.slug)}/${latestContinue.chapter}`);
+              } else {
+                router.push('/history');
+              }
+            }}
+            className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
+          >
+            <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
+              <Play size={16} color={colors.primary} fill={colors.primary} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-inter-semibold text-caption text-foreground">
+                Continue Reading
+              </Text>
+              <Text numberOfLines={1} className="text-micro text-muted">
+                {latestContinue
+                  ? `${latestContinue.seriesTitle} · Ch. ${latestContinue.chapter}`
+                  : 'No recent chapters'}
+              </Text>
+            </View>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Recently added series"
+            onPress={() => router.push('/(tabs)/library')}
+            className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
+          >
+            <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
+              <Bookmark size={16} color={colors.primary} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-inter-semibold text-caption text-foreground">
+                Recently Added
+              </Text>
+              <Text numberOfLines={1} className="text-micro text-muted">
+                {latestAdded
+                  ? latestAdded.series.title
+                  : `${libraryTotal} in library`}
+              </Text>
+            </View>
+          </Pressable>
+        </View>
+
           {continueReading.length > 0 ? (
             <View className="mt-xl">
               <SectionHeader
@@ -149,91 +225,77 @@ export function DiscoverScreen() {
             </View>
           ) : null}
 
-          <View className="mx-lg mt-xl flex-row gap-sm">
+          {recentlyAdded.length > 0 ? (
+            <View className="mt-xl">
+              <SectionHeader
+                title="Recently added"
+                onPress={() => router.push('/(tabs)/library')}
+                accessibilityLabel="View your library"
+              />
+              <ScrollRow>
+                {recentlyAdded.map((item) => (
+                  <HomeSeriesCard
+                    key={item.id}
+                    series={item.series}
+                    variant="poster"
+                    onPress={() => router.push(`/series/${item.series.slug}`)}
+                  />
+                ))}
+              </ScrollRow>
+            </View>
+          ) : null}
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerClassName="gap-sm px-lg pt-lg"
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open reading home"
               onPress={() => router.push('/reader')}
-              className="flex-1 gap-xs rounded-2xl border border-border bg-card p-md active:bg-elevated"
+              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
             >
-              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-                <BookOpen size={17} color={colors.primary} />
-              </View>
-              <View className="mt-xs">
-                <Text className="font-inter-semibold text-caption text-foreground">Reading</Text>
-                <Text numberOfLines={1} className="text-micro text-muted">
-                  Recent chapters
-                </Text>
-              </View>
+              <BookOpen size={15} color={colors.primary} />
+              <Text className="font-inter-semibold text-caption text-foreground">Reading</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open local CBZ library"
               onPress={() => router.push('/local')}
-              className="flex-1 gap-xs rounded-2xl border border-border bg-card p-md active:bg-elevated"
+              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
             >
-              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-                <FolderOpen size={17} color={colors.primary} />
-              </View>
-              <View className="mt-xs">
-                <Text className="font-inter-semibold text-caption text-foreground">Local CBZ</Text>
-                <Text numberOfLines={1} className="text-micro text-muted">
-                  Import &amp; map
-                </Text>
-              </View>
+              <FolderOpen size={15} color={colors.primary} />
+              <Text className="font-inter-semibold text-caption text-foreground">Local CBZ</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open series gallery"
               onPress={() => openGallery()}
-              className="flex-1 gap-xs rounded-2xl border border-border bg-card p-md active:bg-elevated"
+              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
             >
-              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-                <Image size={17} color={colors.primary} />
-              </View>
-              <View className="mt-xs">
-                <Text className="font-inter-semibold text-caption text-foreground">Gallery</Text>
-                <Text numberOfLines={1} className="text-micro text-muted">
-                  Artwork feed
-                </Text>
-              </View>
+              <Image size={15} color={colors.primary} />
+              <Text className="font-inter-semibold text-caption text-foreground">Gallery</Text>
             </Pressable>
-          </View>
-
-          <View className="mx-lg mt-sm flex-row gap-sm">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open rankings"
               onPress={() => router.push('/rankings')}
-              className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
+              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
             >
-              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-                <Trophy size={17} color={colors.primary} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-inter-semibold text-caption text-foreground">Rankings</Text>
-                <Text numberOfLines={1} className="text-micro text-muted">
-                  Top charts
-                </Text>
-              </View>
+              <Trophy size={15} color={colors.primary} />
+              <Text className="font-inter-semibold text-caption text-foreground">Rankings</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open community tier lists"
               onPress={() => router.push('/tier-lists')}
-              className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
+              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
             >
-              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-                <ListOrdered size={17} color={colors.primary} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-inter-semibold text-caption text-foreground">Tier Lists</Text>
-                <Text numberOfLines={1} className="text-micro text-muted">
-                  Community picks
-                </Text>
-              </View>
+              <ListOrdered size={15} color={colors.primary} />
+              <Text className="font-inter-semibold text-caption text-foreground">Tier Lists</Text>
             </Pressable>
-          </View>
+          </ScrollView>
 
           {isError && sections.every((s) => s.data.length === 0) ? (
             <View className="px-lg py-xl">
@@ -258,9 +320,13 @@ export function DiscoverScreen() {
                   showsHorizontalScrollIndicator={false}
                   contentContainerClassName="gap-lg px-lg"
                 >
-                  {[1, 2, 3, 4].map((i) => (
-                    <SkeletonCoverCard key={i} className="w-[156px]" />
-                  ))}
+                  {[1, 2, 3, 4].map((i) =>
+                    sectionIndex === 0 ? (
+                      <SkeletonFeaturedCard key={i} />
+                    ) : (
+                      <SkeletonCoverCard key={i} className="w-[156px]" />
+                    ),
+                  )}
                 </ScrollView>
               ) : (
                 <ScrollRow>

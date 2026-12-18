@@ -230,7 +230,7 @@ export function SettingsScreen() {
             </View>
           </View>
 
-          <View className="flex-row items-center justify-between rounded-xl border border-border/70 bg-elevated/70 px-md py-sm">
+          <View className="flex-row items-center justify-between border-t border-border/60 pt-sm">
             <Text className="text-micro text-muted">
               Theme: <Text className="font-inter-semibold text-foreground">{themeMode}</Text>
             </Text>

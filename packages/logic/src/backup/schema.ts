@@ -143,7 +143,7 @@ export function parseBackupJson(raw: string): InkShelfBackupV1 {
         obj.settings?.textSize === 'compact' || obj.settings?.textSize === 'large'
           ? obj.settings.textSize
           : 'default',
-      accentColor: obj.settings?.accentColor ?? 'sapphire',
+      accentColor: obj.settings?.accentColor ?? 'crimson',
     },
     localMappings: Array.isArray(obj.localMappings) ? obj.localMappings : [],
   };

@@ -11,7 +11,7 @@ import { hapticLight, hapticSelection } from '@manhwa/shared/lib/haptics';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import type { Series } from '@manhwa/shared/types/models';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
-import { Spinner } from '@manhwa/ui/components/feedback/Spinner';
+import { SkeletonRandomCard } from '@manhwa/ui/components/feedback/Skeleton';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { Button } from '@manhwa/ui/components/primitives/Button';
@@ -191,10 +191,7 @@ export function RandomPickScreen() {
         </View>
 
         {loading ? (
-          <View className="flex-1 items-center justify-center py-3xl gap-sm">
-            <Spinner size="large" />
-            <Text className="text-caption text-muted">Rolling a random series…</Text>
-          </View>
+          <SkeletonRandomCard />
         ) : error && !current ? (
           <ErrorState
             title="Could not pick a series"

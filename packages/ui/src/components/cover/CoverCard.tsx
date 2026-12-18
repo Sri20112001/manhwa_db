@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Star } from 'lucide-react-native';
 
@@ -7,6 +7,7 @@ import { formatRating } from '@manhwa/shared/lib/format';
 import { remoteImage } from '@manhwa/shared/lib/images';
 import type { Series, SeriesReference } from '@manhwa/shared/types/models';
 import { StatusChip } from '@manhwa/ui/components/domain/StatusChip';
+import { ScalePressable } from '@manhwa/ui/components/primitives/ScalePressable';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { iconTokens } from '@manhwa/ui/theme/tokens';
 
@@ -32,14 +33,14 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
   const averageRating = 'averageRating' in series ? series.averageRating : null;
 
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={series.title}
       onPress={onPress}
       disabled={!onPress}
       style={width ? { width } : undefined}
       className={cn(
-        'overflow-hidden rounded-2xl border border-border bg-card active:opacity-85',
+        'overflow-hidden rounded border border-border bg-card',
         className,
       )}
     >
@@ -89,6 +90,6 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
           </View>
         ) : null}
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }

@@ -7,7 +7,14 @@ import { queryClient } from '@manhwa/logic/query/client';
 import { flushQueue } from '@manhwa/logic/query/mutations.queue';
 import { asyncStoragePersister } from '@manhwa/logic/query/persistence';
 import { useRootStore } from '@manhwa/logic/store';
-import { clearApiKey, saveApiKey } from '@manhwa/shared/lib/secure';
+import {
+  clearApiKey,
+  loadAccountApiKey,
+  maskApiKey,
+  removeAccountApiKey,
+  saveAccountApiKey,
+  saveApiKey,
+} from '@manhwa/shared/lib/secure';
 
 export interface ConnectResult {
   ok: boolean;
@@ -41,6 +48,14 @@ export async function connectAccount(rawKey: string): Promise<ConnectResult> {
     } catch {
       // ignore
     }
+
+    await saveAccountApiKey(me.data.uid, key);
+    store.upsertSavedAccount({
+      uid: me.data.uid,
+      username: me.data.username,
+      maskedKey: maskApiKey(key),
+      savedAt: Date.now(),
+    });
 
     store.setSession({
       uid: me.data.uid,
@@ -81,6 +96,19 @@ export async function disconnectAccount(): Promise<void> {
 
   await clearApiKey();
   useRootStore.getState().clearSession();
+}
+
+export async function switchSavedAccount(uid: string): Promise<ConnectResult> {
+  const key = await loadAccountApiKey(uid);
+  if (!key) {
+    return { ok: false, error: 'Saved API key is no longer available on this device.' };
+  }
+  return connectAccount(key);
+}
+
+export async function forgetSavedAccount(uid: string): Promise<void> {
+  await removeAccountApiKey(uid);
+  useRootStore.getState().removeSavedAccount(uid);
 }
 
 export async function refreshSession(): Promise<boolean> {

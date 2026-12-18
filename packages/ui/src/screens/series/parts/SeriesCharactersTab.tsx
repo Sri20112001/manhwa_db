@@ -63,8 +63,8 @@ export function SeriesCharactersTab({ slug }: SeriesCharactersTabProps) {
       <View className="px-xs flex-row items-center justify-between">
         <View className="gap-xs flex-row items-center">
           <Users size={15} color={colors.primary} />
-          <Text className="font-inter-semibold text-caption text-muted uppercase tracking-wider">
-            Cast &amp; Characters
+          <Text className="font-inter-semibold text-caption text-muted">
+            Cast &amp; characters
           </Text>
           <View className="border-border bg-elevated px-sm rounded-full border py-0.5">
             <Text className="font-inter-semibold text-foreground text-[11px]">{items.length}</Text>

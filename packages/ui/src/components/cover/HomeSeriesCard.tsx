@@ -1,15 +1,16 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { ArrowRight, Star } from '@manhwa/ui/icons';
 
 import { formatRating } from '@manhwa/shared/lib/format';
 import { remoteImage } from '@manhwa/shared/lib/images';
-import type { Series } from '@manhwa/shared/types/models';
+import type { Series, SeriesReference } from '@manhwa/shared/types/models';
 import { StatusChip } from '@manhwa/ui/components/domain/StatusChip';
+import { ScalePressable } from '@manhwa/ui/components/primitives/ScalePressable';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 interface HomeSeriesCardProps {
-  series: Series;
+  series: Series | SeriesReference;
   variant?: 'featured' | 'poster';
   onPress: () => void;
 }
@@ -20,16 +21,22 @@ export function HomeSeriesCard({
   onPress,
 }: HomeSeriesCardProps) {
   const colors = useThemeColors();
-  const creator = series.authors[0] || series.artists[0] || null;
+  const creator =
+    ('authors' in series && series.authors?.[0]) ||
+    ('artists' in series && series.artists?.[0]) ||
+    null;
+  const averageRating = 'averageRating' in series ? series.averageRating : null;
+  const chapterCount =
+    'chapterCount' in series ? series.chapterCount : (series.totalChapters ?? 0);
 
   if (variant === 'featured') {
     return (
-      <Pressable
+      <ScalePressable
         accessibilityRole="button"
         accessibilityLabel={series.title}
         onPress={onPress}
         style={{ width: 276, height: 164 }}
-        className="flex-row overflow-hidden rounded-2xl border border-border bg-card active:opacity-85"
+        className="flex-row overflow-hidden rounded border border-border bg-card"
       >
         <View className="relative h-full w-28 bg-elevated">
           <Image
@@ -49,18 +56,21 @@ export function HomeSeriesCard({
         <View className="flex-1 justify-between p-md">
           <View className="gap-xs">
             <View className="flex-row items-center justify-between gap-xs">
-              {series.averageRating != null ? (
+              {averageRating != null ? (
                 <View className="flex-row items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5">
                   <Star size={11} color={colors.primary} fill={colors.primary} />
-                  <Text className="font-inter-bold text-overline text-primary">
-                    {formatRating(series.averageRating)}
+                  <Text
+                    style={{ fontVariant: ['tabular-nums'] }}
+                    className="font-inter-bold text-overline text-primary"
+                  >
+                    {formatRating(averageRating)}
                   </Text>
                 </View>
               ) : (
                 <View />
               )}
-              <Text className="text-micro text-muted">
-                {series.chapterCount} ch.
+              <Text style={{ fontVariant: ['tabular-nums'] }} className="text-micro text-muted">
+                {chapterCount} ch.
               </Text>
             </View>
 
@@ -76,7 +86,7 @@ export function HomeSeriesCard({
           </View>
 
           <View className="flex-row items-center justify-between">
-            {series.genreTags[0] ? (
+            {series.genreTags?.[0] ? (
               <View className="rounded-full bg-elevated px-2.5 py-0.5">
                 <Text numberOfLines={1} className="text-micro text-muted">
                   {series.genreTags[0]}
@@ -88,17 +98,17 @@ export function HomeSeriesCard({
             <ArrowRight size={14} color={colors.primary} />
           </View>
         </View>
-      </Pressable>
+      </ScalePressable>
     );
   }
 
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={series.title}
       onPress={onPress}
       style={{ width: 156 }}
-      className="overflow-hidden rounded-2xl border border-border bg-card active:opacity-85"
+      className="overflow-hidden rounded border border-border bg-card"
     >
       <View className="relative bg-elevated">
         <Image
@@ -115,18 +125,18 @@ export function HomeSeriesCard({
           </View>
         ) : null}
 
-        {series.averageRating != null ? (
+        {averageRating != null ? (
           <View className="absolute right-sm top-sm flex-row items-center gap-1 rounded-full bg-black/75 px-2 py-0.5">
             <Star size={10} color={colors.warning} fill={colors.warning} />
             <Text className="font-inter-bold text-overline text-white">
-              {formatRating(series.averageRating)}
+              {formatRating(averageRating)}
             </Text>
           </View>
         ) : null}
 
         <View className="absolute bottom-sm left-sm rounded-full bg-black/75 px-2 py-0.5">
           <Text className="font-inter-semibold text-overline text-white">
-            {series.chapterCount} ch.
+            {chapterCount} ch.
           </Text>
         </View>
       </View>
@@ -136,9 +146,9 @@ export function HomeSeriesCard({
           {series.title}
         </Text>
         <Text numberOfLines={1} className="text-caption text-muted">
-          {creator || series.genreTags[0] || 'Series'}
+          {creator || series.genreTags?.[0] || 'Series'}
         </Text>
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }

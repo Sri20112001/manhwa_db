@@ -73,14 +73,71 @@ export function SkeletonSeriesDetail() {
   );
 }
 
+export function SkeletonFeaturedCard({ className }: SkeletonProps) {
+  return (
+    <View
+      style={{ width: 276, height: 164 }}
+      className={cn('flex-row overflow-hidden rounded-2xl border border-border bg-card', className)}
+    >
+      <Skeleton className="h-full w-28 rounded-none" />
+      <View className="flex-1 justify-between p-md">
+        <View className="gap-xs">
+          <Skeleton className="h-4 w-16 rounded-full" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-3 w-1/2" />
+        </View>
+        <Skeleton className="h-5 w-16 rounded-full" />
+      </View>
+    </View>
+  );
+}
+
+export function SkeletonRandomCard({ className }: SkeletonProps) {
+  return (
+    <View className={cn('gap-lg', className)}>
+      <View className="overflow-hidden rounded-2xl border border-border bg-card">
+        <Skeleton className="h-80 w-full rounded-none" />
+        <View className="gap-md p-lg">
+          <Skeleton className="h-6 w-3/4" />
+          <Skeleton className="h-3 w-1/2" />
+          <View className="flex-row gap-xs">
+            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="h-5 w-16 rounded-full" />
+          </View>
+          <Skeleton className="h-12 w-full" />
+        </View>
+      </View>
+      <View className="flex-row gap-md">
+        <Skeleton className="h-11 flex-1 rounded-full" />
+        <Skeleton className="h-11 flex-1 rounded-full" />
+      </View>
+    </View>
+  );
+}
+
 export function SkeletonCharacterDetail() {
   return (
-    <View className="items-center gap-md p-lg">
-      <Skeleton className="h-24 w-24 rounded-full" />
-      <Skeleton className="h-6 w-48" />
-      <Skeleton className="h-4 w-36" />
-      <Skeleton className="h-10 w-32 rounded-full" />
-      <Skeleton className="h-32 w-full mt-lg" />
+    <View className="gap-lg p-lg">
+      <View className="gap-lg rounded-2xl border border-border bg-card p-lg">
+        <View className="flex-row gap-md">
+          <Skeleton className="w-36 rounded-xl" />
+          <View className="flex-1 justify-between py-xs">
+            <View className="gap-xs">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-7 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+            </View>
+            <Skeleton className="h-7 w-24 rounded-full" />
+          </View>
+        </View>
+        <View className="flex-row gap-sm">
+          <Skeleton className="h-10 flex-1 rounded-full" />
+          <Skeleton className="h-10 flex-1 rounded-full" />
+        </View>
+      </View>
+      <Skeleton className="h-20 w-full rounded-2xl" />
+      <Skeleton className="h-32 w-full rounded-2xl" />
     </View>
   );
 }

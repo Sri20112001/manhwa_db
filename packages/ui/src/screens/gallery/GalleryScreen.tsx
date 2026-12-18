@@ -369,6 +369,24 @@ export function GalleryScreen({
           selectedIds={selectedIds}
           onPressPanel={handlePressPanel}
           onLongPressPanel={toggleSelectPanel}
+          onToggleFavoritePanel={toggleFavoritePanel}
+          onSavePanel={
+            gallerySupported
+              ? (panel) => {
+                  void saveGalleryPanelsToLibrary([panel]).then((res) => {
+                    pushToast(
+                      res.saved > 0
+                        ? `Saved to ${galleryLocationLabel()}`
+                        : 'Could not save image to gallery',
+                      res.saved > 0 ? 'success' : 'error',
+                    );
+                  });
+                }
+              : (panel) => {
+                  toggleFavoritePanel(panel);
+                  pushToast('Saved to your gallery collection', 'success');
+                }
+          }
           onScroll={handleScroll}
           onEndReached={() => {
             if (!showSavedOnly && hasNextPage && !isFetchingNextPage) {

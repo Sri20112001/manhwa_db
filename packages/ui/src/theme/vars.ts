@@ -6,7 +6,7 @@ import { getColorsWithAccent, hexToChannels, statusTokensByMode } from './tokens
 
 type Vars = Record<string, string>;
 
-export function buildThemeVars(mode: ThemeMode, accent: AccentColor = 'sapphire'): Vars {
+export function buildThemeVars(mode: ThemeMode, accent: AccentColor = 'crimson'): Vars {
   const colors = getColorsWithAccent(mode, accent);
   const status = statusTokensByMode[mode] ?? statusTokensByMode.dark;
   return vars({
@@ -36,7 +36,7 @@ export function buildThemeVars(mode: ThemeMode, accent: AccentColor = 'sapphire'
 }
 
 export const themeVars: Record<ThemeMode, Vars> = {
-  dark: buildThemeVars('dark', 'sapphire'),
-  amoled: buildThemeVars('amoled', 'sapphire'),
-  light: buildThemeVars('light', 'sapphire'),
+  dark: buildThemeVars('dark', 'crimson'),
+  amoled: buildThemeVars('amoled', 'crimson'),
+  light: buildThemeVars('light', 'crimson'),
 };

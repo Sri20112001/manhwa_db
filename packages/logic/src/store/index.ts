@@ -61,6 +61,7 @@ export const useRootStore = create<RootState>()(
         uid: state.uid,
         username: state.username,
         scopes: state.scopes,
+        savedAccounts: state.savedAccounts,
         themeMode: state.themeMode,
         textSize: state.textSize,
         accentColor: state.accentColor,

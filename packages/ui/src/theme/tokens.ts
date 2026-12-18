@@ -26,48 +26,49 @@ export interface StatusTokens {
 }
 
 export const darkColors: ColorTokens = {
-  background: '#000000',
-  surface: '#121418',
-  card: '#16191F',
-  elevated: '#1E222B',
-  border: '#252A34',
-  foreground: '#E8EAED',
-  muted: '#9AA0A6',
-  primary: '#8AB4F8',
-  primaryHover: '#72A1EE',
-  primarySoft: 'rgba(138,180,248,0.16)',
-  onPrimary: '#0B192C',
+  background: '#0B0C0E',
+  surface: '#131519',
+  card: '#131519',
+  elevated: '#1B1E24',
+  border: '#2A2824',
+  foreground: '#F3EFE6',
+  muted: '#A6A095',
+  primary: '#C94A38',
+  primaryHover: '#B23D2D',
+  primarySoft: 'rgba(201,74,56,0.16)',
+  onPrimary: '#FFFFFF',
   destructive: '#DC2626',
-  success: '#059669',
-  warning: '#D97706',
-  info: '#2563EB',
-  ring: '#8AB4F8',
+  success: '#6E8B74',
+  warning: '#D49B54',
+  info: '#6E8B74',
+  ring: '#C94A38',
 };
 
 export const amoledColors: ColorTokens = {
   ...darkColors,
-  surface: '#000000',
-  card: '#0E1014',
-  elevated: '#181B22',
+  background: '#000000',
+  surface: '#0B0C0E',
+  card: '#131519',
+  elevated: '#1B1E24',
 };
 
 export const lightColors: ColorTokens = {
-  background: '#FAF1F3',
-  surface: '#FFF7F9',
-  card: '#FFFAFB',
-  elevated: '#F0E0E5',
-  border: '#E2CDD4',
-  foreground: '#422D38',
-  muted: '#795568',
-  primary: '#9B3E64',
-  primaryHover: '#903C5F',
-  primarySoft: 'rgba(155,62,100,0.10)',
+  background: '#F8FAFC',
+  surface: '#FFFFFF',
+  card: '#FFFFFF',
+  elevated: '#F1F5F9',
+  border: '#E2E8F0',
+  foreground: '#0F172A',
+  muted: '#475569',
+  primary: '#1A73E8',
+  primaryHover: '#1557B0',
+  primarySoft: 'rgba(26,115,232,0.12)',
   onPrimary: '#FFFFFF',
   destructive: '#DC2626',
   success: '#059669',
   warning: '#D97706',
   info: '#2563EB',
-  ring: '#9B3E64',
+  ring: '#1A73E8',
 };
 
 /**
@@ -76,14 +77,14 @@ export const lightColors: ColorTokens = {
  */
 export const statusTokensByMode: Record<'dark' | 'amoled' | 'light', StatusTokens> = {
   dark: {
-    ongoing: { bg: 'rgba(229,138,174,0.16)', text: '#E58AAE' },
-    completed: { bg: 'rgba(52,211,153,0.14)', text: '#34D399' },
-    hiatus: { bg: 'rgba(251,191,36,0.14)', text: '#FBBF24' },
+    ongoing: { bg: 'rgba(201,74,56,0.16)', text: '#E88374' },
+    completed: { bg: 'rgba(110,139,116,0.16)', text: '#8FB096' },
+    hiatus: { bg: 'rgba(212,155,84,0.16)', text: '#D49B54' },
   },
   amoled: {
-    ongoing: { bg: 'rgba(229,138,174,0.16)', text: '#E58AAE' },
-    completed: { bg: 'rgba(52,211,153,0.14)', text: '#34D399' },
-    hiatus: { bg: 'rgba(251,191,36,0.14)', text: '#FBBF24' },
+    ongoing: { bg: 'rgba(201,74,56,0.16)', text: '#E88374' },
+    completed: { bg: 'rgba(110,139,116,0.16)', text: '#8FB096' },
+    hiatus: { bg: 'rgba(212,155,84,0.16)', text: '#D49B54' },
   },
   light: {
     ongoing: { bg: 'rgba(155,62,100,0.10)', text: '#9B3E64' },
@@ -95,9 +96,16 @@ export const statusTokensByMode: Record<'dark' | 'amoled' | 'light', StatusToken
 /** Default (dark) status palette, kept for callers that are not mode-aware. */
 export const statusTokens: StatusTokens = statusTokensByMode.dark;
 
-export const radius = { sm: 6, md: 12, lg: 16, xl: 24, pill: 999 } as const;
+export const radius = { sm: 4, md: 6, lg: 8, xl: 12, pill: 999 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, '2xl': 32, '3xl': 48 } as const;
+
+export const editorial = {
+  paper: '#E6D9C2',
+  hairline: 'rgba(230,217,194,0.12)',
+  sage: '#6E8B74',
+  vermilion: '#C94A38',
+} as const;
 
 export const type = {
   display: { size: 28, weight: '700', lineHeight: 36 },
@@ -111,7 +119,7 @@ export const type = {
   micro: { size: 11, weight: '500', lineHeight: 14, letterSpacing: 0.2 },
 } as const;
 
-export const cover = { aspectRatio: 2 / 3, radius: 12, gap: 12 } as const;
+export const cover = { aspectRatio: 2 / 3, radius: 4, gap: 12 } as const;
 
 export const icons = { stroke: 1.75, size: { nav: 26, action: 22, inline: 18 } } as const;
 
@@ -158,10 +166,10 @@ export const ACCENT_PALETTES: Record<
     primarySoft: 'rgba(245,158,11,0.16)',
   },
   crimson: {
-    label: 'Crimson',
-    primary: '#E11D48',
-    primaryHover: '#BE123C',
-    primarySoft: 'rgba(225,29,72,0.16)',
+    label: 'Vermilion',
+    primary: '#C94A38',
+    primaryHover: '#B23D2D',
+    primarySoft: 'rgba(201,74,56,0.16)',
   },
 };
 

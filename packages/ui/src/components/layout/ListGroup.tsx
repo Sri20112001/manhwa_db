@@ -20,9 +20,9 @@ export function ListSection({ title, footer, children, className }: ListSectionP
   return (
     <View className={cn('gap-sm', className)}>
       {title ? (
-        <Text className="px-xs text-overline font-inter-semibold text-muted">{title.toUpperCase()}</Text>
+        <Text className="px-xs font-inter-semibold text-caption text-muted">{title}</Text>
       ) : null}
-      <View className="overflow-hidden rounded-lg border border-border bg-card">
+      <View className="overflow-hidden rounded-2xl border border-border bg-card">
         {items.map((child, index) => (
           <Fragment key={child.key ?? index}>
             {index > 0 ? <View className="ml-lg h-px bg-border" /> : null}

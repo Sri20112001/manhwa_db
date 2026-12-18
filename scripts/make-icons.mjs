@@ -16,13 +16,13 @@ const OUT = resolve('assets/images');
 
 const ROSE = `
   <linearGradient id="rose" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024">
-    <stop offset="0" stop-color="#D76A93"/>
-    <stop offset="0.55" stop-color="#9B3E64"/>
-    <stop offset="1" stop-color="#6E2946"/>
+    <stop offset="0" stop-color="#A8C7FA"/>
+    <stop offset="0.55" stop-color="#8AB4F8"/>
+    <stop offset="1" stop-color="#4D8DF6"/>
   </linearGradient>
   <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="512" cy="450" r="560">
-    <stop offset="0" stop-color="#9B3E64" stop-opacity="0.4"/>
-    <stop offset="1" stop-color="#9B3E64" stop-opacity="0"/>
+    <stop offset="0" stop-color="#8AB4F8" stop-opacity="0.32"/>
+    <stop offset="1" stop-color="#8AB4F8" stop-opacity="0"/>
   </radialGradient>`;
 
 const GLYPHS = {
@@ -79,7 +79,7 @@ const FAVICON_TRANSFORMS = {
 function iconSvg(glyph, withBackground) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
     <defs>${ROSE}</defs>
-    ${withBackground ? '<rect width="1024" height="1024" fill="#0B0B0B"/><circle cx="512" cy="470" r="430" fill="url(#glow)"/>' : ''}
+    ${withBackground ? '<rect width="1024" height="1024" fill="#0B0D11"/><circle cx="512" cy="470" r="430" fill="url(#glow)"/>' : ''}
     ${glyph}
   </svg>`;
 }
@@ -130,6 +130,7 @@ await writeFile(
 );
 await writeFile(
   resolve(OUT, 'favicon.png'),
-  await sharp(resolve(OUT, 'favicon-waifudb.png')).toBuffer(),
+  await sharp(resolve(OUT, 'favicon-db.png')).toBuffer(),
 );
-console.log('Icons ready.');
+await render('splash.png', iconSvg(GLYPHS.db, true));
+console.log('Icons and splash ready.');

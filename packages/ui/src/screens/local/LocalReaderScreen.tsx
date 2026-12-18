@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Pressable,
   Text,
@@ -15,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ensureLocalEntryPagesExtracted } from '@manhwa/logic/localLibrary/importer';
 import { useLocalLibraryStore } from '@manhwa/logic/localLibrary/store';
 import { useRootStore } from '@manhwa/logic/store';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
@@ -24,6 +26,7 @@ import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { ArrowLeft, ChevronLeft, ChevronRight, Link2, SlidersHorizontal } from '@manhwa/ui/icons';
 import { PageScrubber } from '@manhwa/ui/screens/reader/parts/PageScrubber';
 import { ReaderSettingsSheet } from '@manhwa/ui/screens/reader/parts/ReaderSettingsSheet';
+import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 interface LocalReaderScreenProps {
   id: string;
@@ -52,12 +55,32 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
   const itemsMap = useLocalLibraryStore((state) => state.items);
   const entry = itemsMap[id];
   const settings = useRootStore((state) => state.readerSettings);
+  const colors = useThemeColors();
 
   const [hudVisible, setHudVisible] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
+  const [extractError, setExtractError] = useState<string | null>(null);
   const listRef = useRef<FlatList>(null);
   const scrollY = useRef(0);
+
+  useEffect(() => {
+    if (!entry) return;
+    if (entry.pages.every((p) => Boolean(p.uri))) return;
+    let cancelled = false;
+    ensureLocalEntryPagesExtracted(entry.id)
+      .then(() => {
+        if (!cancelled) setExtractError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setExtractError(err instanceof Error ? err.message : 'Failed to extract CBZ pages.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entry]);
 
   useEffect(() => {
     if (!settings.keepAwake) return;
@@ -174,18 +197,33 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
           offset: layout.offsets[index] ?? 0,
           index,
         })}
-        renderItem={({ item, index }) => (
-          <Pressable onPress={handlePageTap} style={{ marginBottom: gap }}>
-            <Image
-              source={{ uri: item.uri }}
-              contentFit="contain"
-              style={{
-                width,
-                height: (layout.heights[index] ?? Math.round(width * 1.5)) - gap,
-              }}
-            />
-          </Pressable>
-        )}
+        renderItem={({ item, index }) => {
+          const itemHeight = (layout.heights[index] ?? Math.round(width * 1.5)) - gap;
+          return (
+            <Pressable onPress={handlePageTap} style={{ marginBottom: gap }}>
+              {item.uri ? (
+                <Image
+                  source={{ uri: item.uri }}
+                  contentFit="contain"
+                  style={{ width, height: itemHeight }}
+                />
+              ) : (
+                <View
+                  className="items-center justify-center bg-surface"
+                  style={{ width, height: itemHeight }}
+                >
+                  {extractError ? (
+                    <Text className="px-lg text-center text-caption text-destructive">
+                      {extractError}
+                    </Text>
+                  ) : (
+                    <ActivityIndicator color={colors.primary} />
+                  )}
+                </View>
+              )}
+            </Pressable>
+          );
+        }}
       />
 
       {settings.dim > 0 ? (

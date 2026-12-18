@@ -109,7 +109,7 @@ export function ProfileHeaderCard({
           <Text className="text-body leading-5 text-muted">{profile.bio}</Text>
         ) : null}
 
-        <View className="flex-row items-center rounded-xl border border-border/70 bg-elevated/70 py-md">
+        <View className="flex-row items-center border-t border-border/60 pt-md">
           <Stat value={profile?.followingCount ?? 0} label="Following" />
           <View className="h-7 w-px bg-border" />
           <Stat value={profile?.followerCount ?? 0} label="Followers" />

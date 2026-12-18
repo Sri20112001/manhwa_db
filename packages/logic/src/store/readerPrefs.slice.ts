@@ -3,8 +3,11 @@ import type { StateCreator } from 'zustand';
 import type { RootState } from './index';
 
 export type ReaderPageGap = 0 | 8 | 24;
+export type ReaderMode = 'webtoon' | 'paged';
 
 export interface ReaderSettings {
+  /** Reading layout mode: vertical webtoon strip or horizontal paged. */
+  readMode: ReaderMode;
   /** Keep the screen on while a chapter is open. */
   keepAwake: boolean;
   /** Space between pages, in points. */
@@ -20,6 +23,7 @@ export interface ReaderSettings {
 }
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
+  readMode: 'webtoon',
   keepAwake: true,
   pageGap: 0,
   dim: 0,

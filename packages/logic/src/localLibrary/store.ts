@@ -20,6 +20,7 @@ export function registerLocalLibraryManifestHandlers(handlers: ManifestHandlers)
 export interface LocalPage {
   ordinal: number;
   uri: string;
+  archivePath?: string;
   width: number;
   height: number;
 }
@@ -40,6 +41,7 @@ export interface LocalEntry {
   bytes: number;
   importedAt: number;
   coverUri: string | null;
+  archiveUri?: string | null;
   pages: LocalPage[];
   mappedSeries?: MappedSeriesRef | null;
 }
@@ -50,6 +52,7 @@ interface LocalLibraryState {
   removeItem: (id: string) => void;
   mapToSeries: (id: string, series: MappedSeriesRef | null) => void;
   updateMetadata: (id: string, patch: { title?: string; chapterNumber?: number }) => void;
+  updatePages: (id: string, pages: LocalPage[], bytes?: number) => void;
   clearAll: () => void;
 }
 
@@ -91,6 +94,21 @@ export const useLocalLibraryStore = create<LocalLibraryState>()(
                 ...existing,
                 ...(patch.title !== undefined ? { title: patch.title } : {}),
                 ...(patch.chapterNumber !== undefined ? { chapterNumber: patch.chapterNumber } : {}),
+              },
+            },
+          };
+        }),
+      updatePages: (id, pages, bytes) =>
+        set((state) => {
+          const existing = state.items[id];
+          if (!existing) return state;
+          return {
+            items: {
+              ...state.items,
+              [id]: {
+                ...existing,
+                pages,
+                ...(bytes !== undefined ? { bytes } : {}),
               },
             },
           };

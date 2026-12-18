@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowRight, ExternalLink, Eye, EyeOff, Info, KeyRound, ShieldCheck } from '@manhwa/ui/icons';
+import { ArrowRight, ExternalLink, Eye, EyeOff, Info, KeyRound, ShieldCheck, X } from '@manhwa/ui/icons';
 
 import { useValidateKey } from '@manhwa/logic/hooks/useValidateKey';
+import { useRootStore } from '@manhwa/logic/store';
+import { forgetSavedAccount, switchSavedAccount } from '@manhwa/logic/usecases/connectAccount';
 import { LogoMark } from '@manhwa/ui/components/brand/LogoMark';
+import { Avatar } from '@manhwa/ui/components/primitives/Avatar';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Input } from '@manhwa/ui/components/primitives/Input';
@@ -34,6 +37,8 @@ export function OnboardingScreen() {
   const router = useRouter();
   const colors = useThemeColors();
   const { validate, isValidating, error, clearError } = useValidateKey();
+  const savedAccounts = useRootStore((state) => state.savedAccounts);
+  const pushToast = useRootStore((state) => state.pushToast);
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
 
@@ -42,6 +47,15 @@ export function OnboardingScreen() {
     const ok = await validate(apiKey.trim());
     if (ok) {
       router.replace('/(tabs)');
+    }
+  };
+
+  const handleSignInSaved = async (uid: string) => {
+    const res = await switchSavedAccount(uid);
+    if (res.ok) {
+      router.replace('/(tabs)');
+    } else {
+      pushToast(res.error ?? 'Could not sign in with saved account', 'error');
     }
   };
 
@@ -62,6 +76,43 @@ export function OnboardingScreen() {
           </Text>
         </View>
       </View>
+
+      {savedAccounts.length > 0 ? (
+        <View className="mt-xl gap-sm">
+          <Text className="font-inter-semibold text-caption text-muted">
+            Saved accounts
+          </Text>
+          {savedAccounts.map((acc) => (
+            <View
+              key={acc.uid}
+              className="flex-row items-center gap-md rounded-2xl border border-border bg-card p-md"
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Sign in as ${acc.username}`}
+                onPress={() => void handleSignInSaved(acc.uid)}
+                disabled={isValidating}
+                className="flex-1 flex-row items-center gap-md active:opacity-75"
+              >
+                <Avatar name={acc.username} size={40} />
+                <View className="flex-1">
+                  <Text className="font-inter-semibold text-body text-foreground">
+                    {acc.username}
+                  </Text>
+                  <Text className="font-mono text-micro text-muted">{acc.maskedKey}</Text>
+                </View>
+                <ArrowRight size={16} color={colors.primary} />
+              </Pressable>
+              <IconButton
+                icon={X}
+                size={16}
+                accessibilityLabel={`Forget ${acc.username}`}
+                onPress={() => void forgetSavedAccount(acc.uid)}
+              />
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View className="mt-xl gap-sm">
         {STEPS.map((step, index) => (

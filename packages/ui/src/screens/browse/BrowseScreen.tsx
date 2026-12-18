@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronDown, Dices, SlidersHorizontal } from '@manhwa/ui/icons';
+import { ChevronDown, Dices, Search as EmptySearch, SlidersHorizontal, Users as EmptyUsers } from '@manhwa/ui/icons';
 
 import { useBrowse } from '@manhwa/logic/hooks/useBrowse';
 import { useBrowseCharacters } from '@manhwa/logic/hooks/useBrowseCharacters';
 import { useRandomSeries } from '@manhwa/logic/hooks/useRandomSeries';
 import { useRootStore } from '@manhwa/logic/store';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
+import type { CatalogueSort, SeriesStatus } from '@manhwa/shared/types/filters';
 import { CharacterGrid } from '@manhwa/ui/components/cover/CharacterGrid';
 import { CoverGrid } from '@manhwa/ui/components/cover/CoverGrid';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
@@ -16,10 +18,7 @@ import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { ScrollRow } from '@manhwa/ui/components/layout/ScrollRow';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
-import { Input } from '@manhwa/ui/components/primitives/Input';
-import type { CatalogueSort, SeriesStatus } from '@manhwa/shared/types/filters';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
-import { Search as EmptySearch, Users as EmptyUsers } from '@manhwa/ui/icons';
 
 const STATUS_FILTERS: { label: string; value: SeriesStatus }[] = [
   { label: 'On Going', value: 'On Going' },
@@ -96,17 +95,7 @@ export function BrowseScreen() {
     <Screen edges={['top']}>
       <GlassHeader
         edge={false}
-        left={
-          <View className="flex-1 pr-sm">
-            <Pressable onPress={() => router.push('/(tabs)/search')}>
-              <Input
-                placeholder="Search title, creator, or character..."
-                editable={false}
-                pointerEvents="none"
-              />
-            </Pressable>
-          </View>
-        }
+        title="Explore"
         right={
           <View className="flex-row items-center gap-xs">
             <IconButton
@@ -122,46 +111,42 @@ export function BrowseScreen() {
               loading={isPickingRandom}
               size={20}
             />
-            <IconButton
-              icon={SlidersHorizontal}
-              accessibilityLabel={`Filters (${activeCount} active)`}
-              variant={activeCount > 0 ? 'primary-soft' : 'plain'}
-              onPress={() => router.push('/filters')}
-            />
+            {segment === 'series' ? (
+              <IconButton
+                icon={SlidersHorizontal}
+                accessibilityLabel={`Filters (${activeCount} active)`}
+                variant={activeCount > 0 ? 'primary-soft' : 'plain'}
+                onPress={() => router.push('/filters')}
+              />
+            ) : null}
           </View>
         }
       />
 
-      {segment === 'characters' ? (
-        <View className="py-xs">
-          <ScrollRow className="px-lg">
-            <Chip
-              label="Series"
-              active={false}
-              onPress={() => setSegment('series')}
-            />
-            <Chip
-              label="Characters"
-              active
-              onPress={() => setSegment('characters')}
-            />
-          </ScrollRow>
+      <View className="gap-xs pb-xs">
+        <View className="flex-row items-center gap-xs px-lg pt-xs">
+          <Chip
+            label="Series"
+            active={segment === 'series'}
+            onPress={() => {
+              if (segment === 'series') return;
+              hapticSelection();
+              setSegment('series');
+            }}
+          />
+          <Chip
+            label="Characters"
+            active={segment === 'characters'}
+            onPress={() => {
+              if (segment === 'characters') return;
+              hapticSelection();
+              setSegment('characters');
+            }}
+          />
         </View>
-      ) : null}
 
-      {segment === 'series' ? (
-        <View className="py-xs">
+        {segment === 'series' ? (
           <ScrollRow className="px-lg">
-            <Chip
-              label="Series"
-              active
-              onPress={() => setSegment('series')}
-            />
-            <Chip
-              label="Characters"
-              active={false}
-              onPress={() => setSegment('characters')}
-            />
             {STATUS_FILTERS.map((s) => {
               const active = filters.status.includes(s.value);
               return (
@@ -169,24 +154,36 @@ export function BrowseScreen() {
                   key={s.value}
                   label={s.label}
                   active={active}
-                  onPress={() => toggleStatus(s.value)}
+                  onPress={() => {
+                    hapticSelection();
+                    toggleStatus(s.value);
+                  }}
                 />
               );
             })}
             <Chip
               label="Yaoi"
               active={filters.orientation === 'yaoi'}
-              onPress={() => handleToggleOrientation('yaoi')}
+              onPress={() => {
+                hapticSelection();
+                handleToggleOrientation('yaoi');
+              }}
             />
             <Chip
               label="Yuri"
               active={filters.orientation === 'yuri'}
-              onPress={() => handleToggleOrientation('yuri')}
+              onPress={() => {
+                hapticSelection();
+                handleToggleOrientation('yuri');
+              }}
             />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Sort: ${SORTS[sortIndex]?.label}`}
-              onPress={handleNextSort}
+              onPress={() => {
+                hapticSelection();
+                handleNextSort();
+              }}
               className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-xs"
             >
               <Text className="font-inter-medium text-caption text-foreground">
@@ -195,8 +192,8 @@ export function BrowseScreen() {
               <ChevronDown size={14} color={colors.muted} />
             </Pressable>
           </ScrollRow>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
 
       {segment === 'series' ? (
         isError && items.length === 0 ? (

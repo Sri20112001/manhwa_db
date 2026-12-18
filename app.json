@@ -1,7 +1,0 @@
-{
-  "expo": {
-    "plugins": [
-      "expo-sharing"
-    ]
-  }
-}

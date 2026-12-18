@@ -175,8 +175,8 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
               <BookOpen size={20} color={colors.primary} />
             </View>
             <View className="flex-1 gap-0.5">
-              <Text className="font-inter-semibold text-overline uppercase tracking-wider text-muted">
-                Appears In
+              <Text className="font-inter-semibold text-caption text-muted">
+                Appears in
               </Text>
               <Text numberOfLines={1} className="font-inter-semibold text-h3 text-foreground">
                 {character.series.title}
@@ -189,8 +189,8 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
         {/* Traits & Tags */}
         {character.tags.length > 0 ? (
           <View className="gap-sm rounded-2xl border border-border bg-card p-lg">
-            <Text className="font-inter-semibold text-overline uppercase tracking-wider text-muted">
-              Traits &amp; Tags
+            <Text className="font-inter-semibold text-caption text-muted">
+              Traits &amp; tags
             </Text>
             <View className="flex-row flex-wrap gap-xs">
               {character.tags.map((t) => (
@@ -203,7 +203,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
         {/* About */}
         {character.description ? (
           <View className="gap-xs rounded-2xl border border-border bg-card p-lg">
-            <Text className="font-inter-semibold text-overline uppercase tracking-wider text-muted">
+            <Text className="font-inter-semibold text-caption text-muted">
               About
             </Text>
             <Text className="text-body leading-6 text-foreground/90">

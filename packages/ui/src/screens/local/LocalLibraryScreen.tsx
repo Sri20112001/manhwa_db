@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import {
   deleteLocalEntry,
   importCbzArchive,
+  importCbzFolder,
   importImageFolder,
 } from '@manhwa/logic/localLibrary/importer';
 import { chapterCoverKey, pickAndSaveChapterCover } from '@manhwa/logic/localLibrary/customCover';
@@ -45,7 +46,7 @@ export function LocalLibraryScreen() {
   const mapToSeries = useLocalLibraryStore((state) => state.mapToSeries);
   const customCovers = useRootStore((state) => state.customChapterCovers);
 
-  const [importing, setImporting] = useState<'cbz' | 'folder' | null>(null);
+  const [importing, setImporting] = useState<'cbz' | 'cbzFolder' | 'folder' | null>(null);
   const [mappingEntry, setMappingEntry] = useState<LocalEntry | null>(null);
   const [filter, setFilter] = useState<LocalFilter>('all');
 
@@ -75,11 +76,30 @@ export function LocalLibraryScreen() {
     setImporting('cbz');
     try {
       const created = await importCbzArchive();
-      if (created) {
-        pushToast(`Imported ${created.title} (${created.pageCount} pages)`, 'success');
+      if (created.length === 1 && created[0]) {
+        pushToast(`Imported ${created[0].title} (${created[0].pageCount} pages)`, 'success');
+      } else if (created.length > 1) {
+        pushToast(`Imported ${created.length} CBZ archives`, 'success');
       }
     } catch (error) {
       pushToast(error instanceof Error ? error.message : 'Could not import CBZ', 'error');
+    } finally {
+      setImporting(null);
+    }
+  };
+
+  const handleImportCbzFolder = async () => {
+    if (importing) return;
+    setImporting('cbzFolder');
+    try {
+      const created = await importCbzFolder();
+      if (created.length === 1 && created[0]) {
+        pushToast(`Imported ${created[0].title} (${created[0].pageCount} pages)`, 'success');
+      } else if (created.length > 1) {
+        pushToast(`Imported ${created.length} CBZ archives from folder`, 'success');
+      }
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : 'Could not import CBZ folder', 'error');
     } finally {
       setImporting(null);
     }
@@ -137,7 +157,7 @@ export function LocalLibraryScreen() {
         <View className="flex-row gap-sm">
           <View className="flex-1">
             <Button
-              label={importing === 'cbz' ? 'Importing...' : 'Import CBZ'}
+              label={importing === 'cbz' ? 'Importing...' : 'CBZ Files'}
               icon={Plus}
               size="sm"
               onPress={() => void handleImportCbz()}
@@ -147,8 +167,19 @@ export function LocalLibraryScreen() {
           </View>
           <View className="flex-1">
             <Button
-              label={importing === 'folder' ? 'Importing...' : 'Import Folder'}
+              label={importing === 'cbzFolder' ? 'Importing...' : 'CBZ Folder'}
               icon={FolderOpen}
+              variant="secondary"
+              size="sm"
+              onPress={() => void handleImportCbzFolder()}
+              disabled={importing !== null}
+              fullWidth
+            />
+          </View>
+          <View className="flex-1">
+            <Button
+              label={importing === 'folder' ? 'Importing...' : 'Images'}
+              icon={ImageIcon}
               variant="secondary"
               size="sm"
               onPress={() => void handleImportFolder()}
