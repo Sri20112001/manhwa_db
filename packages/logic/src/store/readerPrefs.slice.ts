@@ -4,6 +4,14 @@ import type { RootState } from './index';
 
 export type ReaderPageGap = 0 | 8 | 24;
 export type ReaderMode = 'webtoon' | 'paged';
+export type AutoScrollSpeed = 'slow' | 'medium' | 'fast';
+
+/** Auto-scroll speed in points per second. */
+export const AUTO_SCROLL_SPEEDS: Record<AutoScrollSpeed, number> = {
+  slow: 45,
+  medium: 90,
+  fast: 180,
+};
 
 export interface ReaderSettings {
   /** Reading layout mode: vertical webtoon strip or horizontal paged. */
@@ -22,6 +30,10 @@ export interface ReaderSettings {
   swipeChapters: boolean;
   /** Update library progress when a chapter is finished. */
   autoTrack: boolean;
+  /** Turn pages with the volume keys (Android). Volume down goes forward. */
+  volumeKeys: boolean;
+  /** Speed of the webtoon auto-scroll. */
+  autoScrollSpeed: AutoScrollSpeed;
 }
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
@@ -33,6 +45,8 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   tapZones: true,
   swipeChapters: true,
   autoTrack: true,
+  volumeKeys: false,
+  autoScrollSpeed: 'medium',
 };
 
 export interface ReaderPrefsSlice {

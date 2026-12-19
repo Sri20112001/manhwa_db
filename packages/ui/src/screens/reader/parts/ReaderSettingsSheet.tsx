@@ -1,8 +1,13 @@
 import { ScrollView, Text, View } from 'react-native';
 
 import { useReaderSettings } from '@manhwa/logic/hooks/useReadingSession';
+import { volumeKeysSupported } from '@manhwa/logic/reading/volumeKeys';
 import { useRootStore } from '@manhwa/logic/store';
-import type { ReaderMode, ReaderPageGap } from '@manhwa/logic/store/readerPrefs.slice';
+import type {
+  AutoScrollSpeed,
+  ReaderMode,
+  ReaderPageGap,
+} from '@manhwa/logic/store/readerPrefs.slice';
 import { Segmented } from '@manhwa/ui/components/primitives/Segmented';
 import { Sheet } from '@manhwa/ui/components/primitives/Sheet';
 import { Switch } from '@manhwa/ui/components/primitives/Switch';
@@ -29,6 +34,12 @@ const GAP_OPTIONS = [
   { label: 'Small', value: '8' },
   { label: 'Large', value: '24' },
 ] as const;
+
+const AUTO_SCROLL_OPTIONS: { label: string; value: AutoScrollSpeed }[] = [
+  { label: 'Slow', value: 'slow' },
+  { label: 'Medium', value: 'medium' },
+  { label: 'Fast', value: 'fast' },
+];
 
 function ToggleRow({
   title,
@@ -96,6 +107,19 @@ export function ReaderSettingsSheet({ visible, onClose }: ReaderSettingsSheetPro
           />
         </View>
 
+        <View className="gap-sm">
+          <Text className="text-overline font-inter-semibold text-muted">AUTO-SCROLL SPEED</Text>
+          <Segmented
+            options={AUTO_SCROLL_OPTIONS.map((option) => ({ ...option }))}
+            value={settings.autoScrollSpeed}
+            onChange={(value) => setSetting('autoScrollSpeed', value as AutoScrollSpeed)}
+          />
+          <Text className="text-caption text-muted">
+            Start auto-scroll with the play button at the bottom of the reader in Webtoon mode. Touching
+            the screen pauses it.
+          </Text>
+        </View>
+
         <View className="gap-xs">
           <ToggleRow
             title="Fit images to screen"
@@ -115,6 +139,14 @@ export function ReaderSettingsSheet({ visible, onClose }: ReaderSettingsSheetPro
             value={settings.tapZones}
             onChange={(value) => setSetting('tapZones', value)}
           />
+          {volumeKeysSupported() ? (
+            <ToggleRow
+              title="Volume keys turn pages"
+              description="Volume down moves forward and volume up moves back while a chapter is open. The volume doesn't change while reading."
+              value={settings.volumeKeys}
+              onChange={(value) => setSetting('volumeKeys', value)}
+            />
+          ) : null}
           <ToggleRow
             title="Swipe to change chapter"
             description="Swipe left for the next chapter, right for the previous one."
