@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import { Flag, MoreVertical, Plus, Star } from 'lucide-react-native';
+import { Flag, MoreVertical, Pencil, Plus, Star } from 'lucide-react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { progressLabel, progressRatio } from '@manhwa/shared/lib/format';
@@ -17,9 +17,18 @@ interface TrackingRowProps {
   onIncrement?: () => void;
   onRate?: () => void;
   onMenu?: () => void;
+  /** Opens the sheet that sets the chapter count to an exact number. */
+  onEditProgress?: () => void;
 }
 
-export function TrackingRow({ entry, onPress, onIncrement, onRate, onMenu }: TrackingRowProps) {
+export function TrackingRow({
+  entry,
+  onPress,
+  onIncrement,
+  onRate,
+  onMenu,
+  onEditProgress,
+}: TrackingRowProps) {
   const colors = useThemeColors();
 
   const rightActions = () => (
@@ -30,6 +39,15 @@ export function TrackingRow({ entry, onPress, onIncrement, onRate, onMenu }: Tra
         onPress={onIncrement}
         variant="primary-soft"
       />
+      {onEditProgress ? (
+        <IconButton
+          icon={Pencil}
+          accessibilityLabel={`Set chapters read for ${entry.series.title}`}
+          onPress={onEditProgress}
+          variant="surface"
+          size={20}
+        />
+      ) : null}
       <IconButton
         icon={Star}
         accessibilityLabel={`Rate ${entry.series.title}`}
@@ -72,12 +90,21 @@ export function TrackingRow({ entry, onPress, onIncrement, onRate, onMenu }: Tra
           {entry.priority != null ? (
             <Flag size={16} strokeWidth={iconTokens.stroke} color={colors.primary} />
           ) : null}
-          <IconButton
-            icon={MoreVertical}
-            accessibilityLabel={`Options for ${entry.series.title}`}
-            onPress={onMenu}
-            size={18}
-          />
+          {onMenu || !onEditProgress ? (
+            <IconButton
+              icon={MoreVertical}
+              accessibilityLabel={`Options for ${entry.series.title}`}
+              onPress={onMenu}
+              size={18}
+            />
+          ) : (
+            <IconButton
+              icon={Pencil}
+              accessibilityLabel={`Set chapters read for ${entry.series.title}`}
+              onPress={onEditProgress}
+              size={18}
+            />
+          )}
         </View>
       </View>
     </ReanimatedSwipeable>

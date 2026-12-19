@@ -22,6 +22,7 @@ import { Button } from '@manhwa/ui/components/primitives/Button';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Sheet } from '@manhwa/ui/components/primitives/Sheet';
+import { ChapterProgressSheet } from '@manhwa/ui/components/domain/ChapterProgressSheet';
 
 import { SeriesActionRow, statusLabel, TrackingStatusPicker } from './parts/SeriesActions';
 import { SeriesChaptersTab } from './parts/SeriesChaptersTab';
@@ -50,11 +51,12 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
   const { openChapter, openGallery } = useCrossAppNav();
   const [activeSection, setActiveSection] = useState<DetailSection>('chapters');
   const [showStatusSheet, setShowStatusSheet] = useState(false);
+  const [showProgressSheet, setShowProgressSheet] = useState(false);
 
   const { series, isPending, isError, refetch } = useSeries(slug);
   const { entry } = useTrackingEntry(slug);
   const { isFavorited, setFavorited } = useFavorite(slug);
-  const { setStatus, favorite, incrementChapter } = useTrackingMutations();
+  const { setStatus, favorite, incrementChapter, setProgress } = useTrackingMutations();
   const chaptersQuery = useChapters(slug, series?.id ?? 0);
   const readingHistory = useRootStore((state) => state.readingHistory);
 
@@ -153,7 +155,9 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
           seriesId={series.id}
           seriesTitle={series.title}
           isFavorited={isFavorited}
+          currentChapter={entry?.currentChapter ?? null}
           onIncrementChapter={() => incrementChapter(slug)}
+          onEditProgress={() => setShowProgressSheet(true)}
           onToggleFavorite={handleToggleFavorite}
         />
 
@@ -222,6 +226,18 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
           />
         </View>
       </View>
+
+      <ChapterProgressSheet
+        visible={showProgressSheet}
+        onClose={() => setShowProgressSheet(false)}
+        seriesTitle={series.title}
+        currentChapter={entry?.currentChapter ?? null}
+        totalChapters={series.totalChapters ?? null}
+        onSave={(chapter) => {
+          setProgress(slug, entry, chapter);
+          setShowProgressSheet(false);
+        }}
+      />
 
       <Sheet
         visible={showStatusSheet}

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
@@ -21,6 +22,8 @@ import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import type { LibrarySort, LibraryStatusTab } from '@manhwa/shared/types/filters';
 import { CoverCard } from '@manhwa/ui/components/cover/CoverCard';
 import { TrackingRow } from '@manhwa/ui/components/domain/TrackingRow';
+import { ChapterProgressSheet } from '@manhwa/ui/components/domain/ChapterProgressSheet';
+import type { TrackingEntry } from '@manhwa/shared/types/models';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { SkeletonSeriesRow } from '@manhwa/ui/components/feedback/Skeleton';
@@ -78,7 +81,8 @@ export function LibraryScreen() {
   const { counts, total: libraryTotal } = useLibraryCounts();
   const { total: bookmarkTotal } = useBookmarks();
   const localCount = useLocalLibraryStore((state) => Object.keys(state.items).length);
-  const { incrementChapter } = useTrackingMutations();
+  const { incrementChapter, setProgress } = useTrackingMutations();
+  const [progressEntry, setProgressEntry] = useState<TrackingEntry | null>(null);
 
   const handleCycleSort = () => {
     hapticSelection();
@@ -252,6 +256,7 @@ export function LibraryScreen() {
               onPress={() => router.push(`/series/${item.series.slug}`)}
               onIncrement={() => incrementChapter(item.series.slug)}
               onRate={() => router.push(`/review/${item.series.slug}`)}
+              onEditProgress={() => setProgressEntry(item)}
             />
           )}
           onEndReached={() => {
@@ -286,6 +291,17 @@ export function LibraryScreen() {
           }}
         />
       )}
+      <ChapterProgressSheet
+        visible={progressEntry != null}
+        onClose={() => setProgressEntry(null)}
+        seriesTitle={progressEntry?.series.title ?? ''}
+        currentChapter={progressEntry?.currentChapter ?? null}
+        totalChapters={progressEntry?.series.totalChapters ?? null}
+        onSave={(chapter) => {
+          if (progressEntry) setProgress(progressEntry.series.slug, progressEntry, chapter);
+          setProgressEntry(null);
+        }}
+      />
     </Screen>
   );
 }
