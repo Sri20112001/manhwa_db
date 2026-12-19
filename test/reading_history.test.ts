@@ -10,7 +10,7 @@ import {
   upsertHistory,
   type ReadingHistoryEntry,
 } from '@manhwa/logic/reading/history';
-import { buildProgressUpdate } from '@manhwa/logic/reading/progress';
+import { buildManualProgressUpdate, buildProgressUpdate } from '@manhwa/logic/reading/progress';
 import type { TrackingEntry } from '@manhwa/shared/types/models';
 
 function entry(overrides: Partial<ReadingHistoryEntry> = {}): ReadingHistoryEntry {
@@ -153,4 +153,44 @@ test('Progress - plan to read, on hold and dropped switch to reading', () => {
     assert.equal(buildProgressUpdate(tracking({ status }), 4, TODAY)?.status, 'reading');
   }
   assert.equal(buildProgressUpdate(tracking({ status: 're_reading' }), 4, TODAY)?.status, 're_reading');
+});
+
+test('Manual progress - sets an exact count, backwards too, keeping user fields', () => {
+  assert.deepEqual(buildManualProgressUpdate(tracking({ currentChapter: 9 }), 4, TODAY), {
+    status: 'reading',
+    currentChapter: 4,
+    startedAt: '2026-01-02',
+    finishedAt: null,
+    notes: 'keep me',
+    timesCompleted: 2,
+    priority: 4,
+    isPrivate: true,
+  });
+  assert.equal(buildManualProgressUpdate(tracking(), 25, TODAY)?.currentChapter, 25);
+  assert.equal(buildManualProgressUpdate(tracking(), 12.5, TODAY)?.currentChapter, 12.5);
+});
+
+test('Manual progress - rejects invalid or unchanged counts', () => {
+  assert.equal(buildManualProgressUpdate(tracking({ currentChapter: 3 }), 3, TODAY), null);
+  assert.equal(buildManualProgressUpdate(tracking({ currentChapter: null }), 0, TODAY), null);
+  assert.equal(buildManualProgressUpdate(tracking(), -1, TODAY), null);
+  assert.equal(buildManualProgressUpdate(tracking(), Number.NaN, TODAY), null);
+});
+
+test('Manual progress - statuses', () => {
+  for (const status of ['plan_to_read', 'on_hold', 'dropped'] as const) {
+    assert.equal(buildManualProgressUpdate(tracking({ status }), 7, TODAY)?.status, 'reading');
+  }
+  assert.equal(
+    buildManualProgressUpdate(tracking({ status: 'completed', currentChapter: 50 }), 40, TODAY)
+      ?.status,
+    'completed',
+  );
+  assert.deepEqual(buildManualProgressUpdate(null, 10, TODAY), {
+    status: 'reading',
+    currentChapter: 10,
+    startedAt: '2026-12-11',
+    timesCompleted: 0,
+    isPrivate: false,
+  });
 });
