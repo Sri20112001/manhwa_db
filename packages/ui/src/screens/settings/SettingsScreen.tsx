@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import {
   ArrowLeft,
+  Bell,
   Check,
   Download,
   ExternalLink,
@@ -33,6 +34,12 @@ import { estimateCacheBytes } from '@manhwa/shared/lib/storage';
 import { formatBytes } from '@manhwa/shared/lib/format';
 import { disconnectAccount } from '@manhwa/logic/usecases/connectAccount';
 import { useRootStore } from '@manhwa/logic/store';
+import {
+  requestChapterAlertPermission,
+  setChapterCheckScheduled,
+} from '@manhwa/logic/updates/backgroundTask';
+import { checkForNewChapters } from '@manhwa/logic/updates/checker';
+import { formatDistanceToNowStrict } from 'date-fns';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { loadApiKey, maskApiKey, peekApiKey } from '@manhwa/shared/lib/secure';
 import type { AccentColor, TextSize, ThemeMode } from '@manhwa/shared/types/filters';
@@ -72,6 +79,10 @@ export function SettingsScreen() {
   const setTextSize = useRootStore((state) => state.setTextSize);
   const setAccentColor = useRootStore((state) => state.setAccentColor);
   const setBiometricLockEnabled = useRootStore((state) => state.setBiometricLockEnabled);
+  const chapterAlertsEnabled = useRootStore((state) => state.chapterAlertsEnabled);
+  const setChapterAlertsEnabled = useRootStore((state) => state.setChapterAlertsEnabled);
+  const chapterCheckAt = useRootStore((state) => state.chapterCheckAt);
+  const [checkingChapters, setCheckingChapters] = useState(false);
   const pushToast = useRootStore((state) => state.pushToast);
 
   const downloads = useDownloadsStore((state) => state.items);
@@ -151,6 +162,41 @@ export function SettingsScreen() {
     } else {
       hapticWarning();
       pushToast(res.error ?? 'Biometric verification cancelled', 'info');
+    }
+  };
+
+  const handleToggleChapterAlerts = async (next: boolean) => {
+    hapticSelection();
+    if (!next) {
+      setChapterAlertsEnabled(false);
+      void setChapterCheckScheduled(false).catch(() => {});
+      pushToast('New chapter alerts turned off', 'info');
+      return;
+    }
+    const allowed = await requestChapterAlertPermission();
+    setChapterAlertsEnabled(true);
+    void setChapterCheckScheduled(true).catch(() => {});
+    pushToast(
+      allowed
+        ? 'You will be notified when series you read get new chapters'
+        : 'Alerts will show in Notifications. Allow notifications in system settings to get them on your phone.',
+      allowed ? 'success' : 'info',
+    );
+  };
+
+  const handleCheckChaptersNow = async () => {
+    if (checkingChapters) return;
+    setCheckingChapters(true);
+    try {
+      const alerts = await checkForNewChapters({ force: true });
+      pushToast(
+        alerts.length === 0
+          ? 'No new chapters yet'
+          : `Found new chapters in ${alerts.length} series`,
+        alerts.length === 0 ? 'info' : 'success',
+      );
+    } finally {
+      setCheckingChapters(false);
     }
   };
 
@@ -361,6 +407,48 @@ export function SettingsScreen() {
                     label="Open"
                     accessibilityLabel="Open the phone gallery"
                     onPress={() => void openGallery()}
+                  />
+                }
+              />
+            ) : null}
+          </ListSection>
+        ) : null}
+
+        {Platform.OS !== 'web' ? (
+          <ListSection
+            title="New chapter alerts"
+            footer="Checks the series you've read or bookmarked a few times a day and notifies you when new chapters appear. Your phone decides exactly when the check runs."
+          >
+            <ListItem
+              icon={Bell}
+              title="Notify me about new chapters"
+              subtitle={
+                chapterAlertsEnabled
+                  ? chapterCheckAt
+                    ? `Last checked ${formatDistanceToNowStrict(chapterCheckAt, { addSuffix: true })}`
+                    : 'Waiting for the first check'
+                  : 'Off'
+              }
+              trailing={
+                <Switch
+                  value={chapterAlertsEnabled}
+                  onValueChange={(next) => void handleToggleChapterAlerts(next)}
+                  trackColor={{ false: themeColors.surface, true: themeColors.primary }}
+                  thumbColor={chapterAlertsEnabled ? themeColors.foreground : themeColors.muted}
+                  accessibilityLabel="Toggle new chapter alerts"
+                />
+              }
+            />
+            {chapterAlertsEnabled ? (
+              <ListItem
+                icon={Check}
+                title="Check now"
+                subtitle="Look for new chapters right away"
+                trailing={
+                  <ListAction
+                    label={checkingChapters ? 'Checking…' : 'Check'}
+                    accessibilityLabel="Check for new chapters now"
+                    onPress={() => void handleCheckChaptersNow()}
                   />
                 }
               />
