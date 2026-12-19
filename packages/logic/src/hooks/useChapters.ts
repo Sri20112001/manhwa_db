@@ -2,9 +2,18 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 
 import { getPornhwaChapters } from '@manhwa/api/endpoints/catalogue';
 import { getChapter } from '@manhwa/api/endpoints/characters';
-import { getChapterTags, getChaptersByTag } from '@manhwa/api/endpoints/search';
+import type { Paginated } from '@manhwa/api/envelope';
+import {
+  getChapterTags,
+  getChaptersByTag,
+  searchChapters,
+  type ChapterSearchHitDTO,
+  type ChapterSearchParams,
+} from '@manhwa/api/endpoints/search';
 import { STALE } from '@manhwa/shared/constants/query';
 import { toChapter } from '@manhwa/logic/mappers/chapter';
+import { toChapterDetail, toChapterHit, toChapterTag } from '@manhwa/logic/mappers/community';
+import type { ChapterHit } from '@manhwa/shared/types/models';
 
 import { queryKeys } from '../query/keys';
 
@@ -63,41 +72,86 @@ export function useChapters(slug: string, pornhwaId = 0) {
 export function useChapter(id: number) {
   return useQuery({
     queryKey: queryKeys.chapter(id),
-    queryFn: async () => toChapter((await getChapter(id)).data),
+    queryFn: async () => toChapterDetail((await getChapter(id)).data),
     enabled: Number.isFinite(id) && id > 0,
     staleTime: STALE.chapters,
   });
 }
 
+/** Chapter tags with how many chapters carry each one, most used first. */
 export function useChapterTags() {
   return useQuery({
-    queryKey: queryKeys.tagsByType('chapter'),
-    queryFn: async () => (await getChapterTags()).data,
+    queryKey: queryKeys.chapterTags,
+    queryFn: async () =>
+      (await getChapterTags()).data
+        .map(toChapterTag)
+        .filter((tag) => tag.name.length > 0)
+        .sort((a, b) => b.count - a.count),
     staleTime: STALE.tags,
   });
 }
 
-export function useChaptersByTag(tag: string, enabled = true) {
-  const query = useInfiniteQuery({
-    queryKey: queryKeys.chapterSearch({ tag }),
-    enabled: enabled && tag.length > 0,
+function chapterHitPages(
+  key: readonly unknown[],
+  enabled: boolean,
+  fetchPage: (page: number) => Promise<Paginated<ChapterSearchHitDTO>>,
+) {
+  return {
+    queryKey: key,
+    enabled,
     staleTime: STALE.search,
     initialPageParam: 1,
-    queryFn: async ({ pageParam }) => {
-      const page = await getChaptersByTag(tag, { page: pageParam, limit: 20 });
-      return {
-        items: page.data.map((dto) => toChapter(dto, dto.pornhwaId)),
-        pagination: page.pagination,
-      };
+    queryFn: async ({ pageParam }: { pageParam: number }) => {
+      const page = await fetchPage(pageParam);
+      return { items: page.data.map(toChapterHit), pagination: page.pagination };
     },
-    getNextPageParam: (last) => (last.pagination.hasMore ? last.pagination.page + 1 : undefined),
-  });
+    getNextPageParam: (last: { pagination: { hasMore: boolean; page: number } }) =>
+      last.pagination.hasMore ? last.pagination.page + 1 : undefined,
+  };
+}
 
+interface HitPages {
+  data?: { pages: { items: ChapterHit[]; pagination: { total: number } }[] };
+  isPending: boolean;
+  isError: boolean;
+  isRefetching: boolean;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => Promise<unknown>;
+  refetch: () => Promise<unknown>;
+}
+
+function hitResult(query: HitPages) {
+  const pages = query.data?.pages ?? [];
   return {
-    chapters: query.data?.pages.flatMap((page) => page.items) ?? [],
+    hits: pages.flatMap((page) => page.items),
+    total: pages.at(-1)?.pagination.total ?? null,
     isPending: query.isPending,
     isError: query.isError,
+    isRefetching: query.isRefetching,
     hasNextPage: Boolean(query.hasNextPage),
+    isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: () => void query.fetchNextPage(),
+    refetch: () => void query.refetch(),
   };
+}
+
+/** Chapters carrying one tag (GET /chapters/tag/{tag}). */
+export function useChaptersByTag(tag: string, enabled = true) {
+  const query = useInfiniteQuery(
+    chapterHitPages(queryKeys.chapterSearch({ tag }), enabled && tag.length > 0, (page) =>
+      getChaptersByTag(tag, { page, limit: 20 }),
+    ),
+  );
+  return hitResult(query);
+}
+
+/** Chapter search across tags, character tags, status and rating (GET /chapters/search). */
+export function useChapterSearch(params: Omit<ChapterSearchParams, 'page' | 'limit'>, enabled = true) {
+  const query = useInfiniteQuery(
+    chapterHitPages(queryKeys.chapterSearch({ ...params, mode: 'search' }), enabled, (page) =>
+      searchChapters({ ...params, page, limit: 20 }),
+    ),
+  );
+  return hitResult(query);
 }

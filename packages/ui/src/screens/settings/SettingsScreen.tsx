@@ -8,6 +8,7 @@ import {
   Check,
   Download,
   ExternalLink,
+  Globe,
   FolderOpen,
   HardDrive,
   Image as ImageIcon,
@@ -20,6 +21,7 @@ import {
 
 import { cacheEntryCount, clearCache } from '@manhwa/api/cache';
 import { exportBackupToJsonFile, importBackupFromJsonFile } from '@manhwa/logic/backup/io';
+import { useApiInfo } from '@manhwa/logic/hooks/useApiInfo';
 import { asyncStoragePersister } from '@manhwa/logic/query/persistence';
 import {
   downloadsSupported,
@@ -128,6 +130,7 @@ export function SettingsScreen() {
   }, [uid]);
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const apiInfo = useApiInfo();
   const sdkVersion = Constants.expoConfig?.sdkVersion ?? '—';
 
   const handleClearCache = async () => {
@@ -587,6 +590,20 @@ export function SettingsScreen() {
                 v{appVersion} · SDK {sdkVersion}
               </Text>
             }
+          />
+          <ListItem
+            icon={Globe}
+            tone="muted"
+            title="Database API"
+            subtitle={
+              apiInfo.version
+                ? `v${apiInfo.version} · open the API docs`
+                : apiInfo.isError
+                  ? 'Version unavailable · open the API docs'
+                  : 'Checking version…'
+            }
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(apiInfo.docsUrl)}
           />
           <ListItem
             icon={ExternalLink}

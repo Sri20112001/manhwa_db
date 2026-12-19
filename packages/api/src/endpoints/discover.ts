@@ -1,5 +1,5 @@
 import { apiRequest } from '../client';
-import type { Paginated } from '../envelope';
+import type { Paginated, Single } from '../envelope';
 import type { PornhwaDTO, QueryParams } from './catalogue';
 
 export function getTrending(params: QueryParams = {}) {
@@ -19,5 +19,5 @@ export function getNewReleases(params: QueryParams = {}) {
 }
 
 export function getRandomPicks(params: QueryParams = {}) {
-  return apiRequest<Paginated<PornhwaDTO>>({ url: '/discover/random', params });
+  return apiRequest<Single<PornhwaDTO[]>>({ url: '/discover/random', params });
 }

@@ -5,6 +5,20 @@ import type { QueryParams } from './catalogue';
 
 export type ReviewDTO = ReviewDto;
 
+/** A row of the global /reviews feed: a review plus the series it belongs to. */
+export type ReviewFeedDTO = ReviewDto & {
+  pornhwaId: number;
+  pornhwaTitle?: string;
+  pornhwa?: { id: number; title: string; slug: string; coverImage?: string | null } | null;
+  avatarImage?: string | null;
+};
+
+export interface ReviewFeedParams extends QueryParams {
+  page?: number;
+  limit?: number;
+  pornhwaId?: number;
+}
+
 export interface WriteReviewInput {
   pornhwaId: number;
   reviewText: string;
@@ -17,8 +31,8 @@ export interface UpdateReviewInput {
   rating?: number | null;
 }
 
-export function listReviews(params: QueryParams = {}) {
-  return apiRequest<Paginated<ReviewDTO>>({ url: '/reviews', params });
+export function listReviews(params: ReviewFeedParams = {}) {
+  return apiRequest<Paginated<ReviewFeedDTO>>({ url: '/reviews', params });
 }
 
 // The public v1.3.0 document exposes review and rating reads plus the

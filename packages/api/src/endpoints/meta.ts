@@ -9,5 +9,5 @@ export interface ApiInfoDTO {
 }
 
 export function getApiInfo() {
-  return apiRequest<Single<ApiInfoDTO>>({ url: '/' });
+  return apiRequest<Single<ApiInfoDTO>>({ url: '' });
 }

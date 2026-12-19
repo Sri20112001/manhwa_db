@@ -1,16 +1,19 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { useUserRatings } from '@manhwa/logic/hooks/useProfile';
+import { useMyRatings, useUserRatings } from '@manhwa/logic/hooks/useProfile';
 import { RatingStars } from '@manhwa/ui/components/domain/RatingStars';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { Star } from '@manhwa/ui/icons';
 
 import { LoadMoreButton, TabSkeleton } from './TabStates';
 
-export function ProfileRatingsTab({ uid }: { uid: string }) {
+/** Series ratings; your own come from /me/ratings so ratings still pending show too. */
+export function ProfileRatingsTab({ uid, isMe = false }: { uid: string; isMe?: boolean }) {
   const router = useRouter();
-  const { ratings, isPending, hasNextPage, fetchNextPage } = useUserRatings(uid);
+  const mine = useMyRatings(isMe);
+  const theirs = useUserRatings(uid, !isMe);
+  const { ratings, isPending, hasNextPage, fetchNextPage } = isMe ? mine : theirs;
 
   return (
     <View className="gap-md">
@@ -31,7 +34,14 @@ export function ProfileRatingsTab({ uid }: { uid: string }) {
               <Text className="flex-1 text-body font-inter-semibold text-foreground" numberOfLines={1}>
                 {r.title}
               </Text>
-              <RatingStars rating={r.rating} />
+              {r.pendingRating != null ? (
+                <View className="items-end">
+                  <RatingStars rating={r.pendingRating} />
+                  <Text className="text-micro text-muted">Pending review</Text>
+                </View>
+              ) : (
+                <RatingStars rating={r.rating} />
+              )}
             </Pressable>
           ))}
           <LoadMoreButton hasNextPage={hasNextPage} fetchNextPage={fetchNextPage} />

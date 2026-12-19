@@ -35,6 +35,7 @@ export const queryKeys = {
   characterReviews: (id: number, params?: QueryParamsRecord) =>
     ['character', id, 'reviews', normalize(params)] as const,
   chapter: (id: number) => ['chapter', id] as const,
+  chapterTags: ['chapter-tags'] as const,
   readerChapter: (slug: string, chapter: number | string) =>
     ['reader', slug, String(chapter)] as const,
 
@@ -54,6 +55,10 @@ export const queryKeys = {
 
   activity: (params?: QueryParamsRecord) => ['activity', normalize(params)] as const,
 
+  creators: (params?: QueryParamsRecord) => ['creators', normalize(params)] as const,
+  creator: (id: number) => ['creator', id] as const,
+  reviewsFeed: (params?: QueryParamsRecord) => ['reviews-feed', normalize(params)] as const,
+
   stats: ['stats'] as const,
   leaderboard: (params?: QueryParamsRecord) => ['leaderboard', normalize(params)] as const,
 
@@ -68,10 +73,15 @@ export const queryKeys = {
     ['profile', uid, 'lists', normalize(params)] as const,
   userContributions: (uid: string, params?: QueryParamsRecord) =>
     ['profile', uid, 'contributions', normalize(params)] as const,
+  userCharacterRatings: (uid: string) => ['profile', uid, 'character-ratings'] as const,
+  userCharacterReviews: (uid: string) => ['profile', uid, 'character-reviews'] as const,
+  userFollows: (uid: string, mode: 'followers' | 'following') =>
+    ['profile', uid, mode] as const,
 
   me: ['me'] as const,
   myRatings: (params?: QueryParamsRecord) => ['me', 'ratings', normalize(params)] as const,
   myFavorites: (params?: QueryParamsRecord) => ['me', 'favorites', normalize(params)] as const,
+  seriesBatch: (ids: number[]) => ['series-batch', ids.join(',')] as const,
 
   tracking: (params?: QueryParamsRecord) => ['tracking', normalize(params)] as const,
   trackingEntry: (identifier: string) => ['tracking', 'entry', identifier] as const,

@@ -39,6 +39,7 @@ export interface ListPornhwaParams extends QueryParams {
   minRating?: number;
   maxRating?: number;
   creator?: string;
+  creatorId?: number;
 }
 
 export function listPornhwa(params: ListPornhwaParams = {}) {
@@ -57,10 +58,11 @@ export function getPornhwa(slug: string, params: QueryParams = {}) {
   return apiRequest<Single<PornhwaDetailDTO>>({ url: `/pornhwa/${slug}`, params });
 }
 
+/** Up to 50 series by id, in request order; missing ids come back as null. */
 export function getPornhwaBatch(ids: number[]) {
-  return apiRequest<Paginated<PornhwaDTO>>({
+  return apiRequest<Single<(PornhwaDTO | null)[]>>({
     url: '/pornhwa/batch',
-    params: { ids: ids.join(',') },
+    params: { ids: ids.slice(0, 50).join(',') },
   });
 }
 

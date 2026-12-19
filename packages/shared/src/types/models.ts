@@ -276,6 +276,57 @@ export interface UserContribution {
   createdAt: string;
 }
 
+/** A chapter from chapter search, with the series it belongs to. */
+export interface ChapterHit {
+  chapter: Chapter;
+  series: SeriesReference;
+}
+
+export interface ChapterTag {
+  name: string;
+  count: number;
+}
+
+export interface CreatorSummary {
+  id: number;
+  name: string;
+  aliases: string[];
+  roles: ('artist' | 'author')[];
+  matchedAlias: string | null;
+  totalWorks: number | null;
+}
+
+export interface CreatorDetail extends CreatorSummary {
+  socialLinks: { platform: string; url: string; label: string | null }[];
+}
+
+/** A community review from the global /reviews feed. */
+export interface FeedReview {
+  id: number;
+  series: SeriesReference | null;
+  pornhwaId: number;
+  reviewText: string;
+  isEdited: boolean;
+  userDisplayName: string;
+  avatarImage: string | null;
+  rating: number | null;
+  createdAt: string;
+}
+
+/** A user's rating or review of a character. */
+export interface UserCharacterOpinion {
+  characterId: number;
+  characterName: string;
+  characterImage: string | null;
+  pornhwaId: number;
+  pornhwaTitle: string;
+  pornhwaSlug: string;
+  rating: number | null;
+  reviewText: string | null;
+  isEdited: boolean;
+  createdAt: string;
+}
+
 export interface FollowUser {
   uid: string;
   username: string;

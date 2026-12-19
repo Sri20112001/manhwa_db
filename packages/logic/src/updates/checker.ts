@@ -25,7 +25,7 @@ async function fetchCounts(ids: number[]): Promise<ChapterCountResult[]> {
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {
     const page = await getPornhwaBatch(ids.slice(i, i + BATCH_SIZE));
     for (const dto of page.data ?? []) {
-      if (typeof dto.id !== 'number' || typeof dto.chapterCount !== 'number') continue;
+      if (!dto || typeof dto.id !== 'number' || typeof dto.chapterCount !== 'number') continue;
       results.push({
         pornhwaId: dto.id,
         chapterCount: dto.chapterCount,
