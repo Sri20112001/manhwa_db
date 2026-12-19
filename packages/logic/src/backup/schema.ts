@@ -1,3 +1,4 @@
+import { localIdFromHistorySlug } from '@manhwa/logic/localLibrary/series';
 import type { LocalEntry, MappedSeriesRef } from '@manhwa/logic/localLibrary/store';
 import { upsertHistory, type ReadingHistoryEntry } from '@manhwa/logic/reading/history';
 import type { BookmarkCollection, BookmarkViewMode } from '@manhwa/logic/store/bookmarks.slice';
@@ -176,6 +177,9 @@ export function mergeBackupIntoState(
   let mergedHistory = [...current.readingHistory];
   let historyMerged = 0;
   for (const entry of backup.readingHistory) {
+    // Local items have device-specific ids; skip history for ones not on this device.
+    const localId = localIdFromHistorySlug(entry.slug);
+    if (localId !== null && !current.localItems[localId]) continue;
     const exists = mergedHistory.some(
       (h) => h.slug === entry.slug && h.chapter === entry.chapter && h.readAt >= entry.readAt,
     );
@@ -187,6 +191,8 @@ export function mergeBackupIntoState(
 
   const mergedLastChapter: Record<string, number> = { ...current.lastChapter };
   for (const [slug, ch] of Object.entries(backup.lastChapter)) {
+    const localId = localIdFromHistorySlug(slug);
+    if (localId !== null && !current.localItems[localId]) continue;
     if (typeof ch === 'number' && Number.isFinite(ch)) {
       mergedLastChapter[slug] = Math.max(mergedLastChapter[slug] ?? 0, ch);
     }

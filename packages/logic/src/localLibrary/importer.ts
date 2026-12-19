@@ -3,8 +3,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import JSZip from 'jszip';
 
+import { useRootStore } from '@manhwa/logic/store';
+
 import { getNativeLocalZip } from './nativeZip';
 import { isSupportedImageName, parseTitleAndChapter, sortImageNames } from './naming';
+import { localHistorySlug } from './series';
 import { useLocalLibraryStore, type LocalEntry, type LocalPage } from './store';
 
 const ROOT_DIR_NAME = 'local-library';
@@ -638,4 +641,13 @@ export function deleteLocalEntry(id: string): void {
     }
   }
   useLocalLibraryStore.getState().removeItem(id);
+  // Drop reading history for the deleted item so Continue Reading never points at it.
+  const slug = localHistorySlug(id);
+  useRootStore.setState((state) => {
+    const { [slug]: _removed, ...lastChapter } = state.lastChapter;
+    return {
+      readingHistory: state.readingHistory.filter((h) => h.slug !== slug),
+      lastChapter,
+    };
+  });
 }

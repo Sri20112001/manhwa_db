@@ -12,6 +12,8 @@ dist/
 # Native builds
 ios/
 android/
+# Local Expo native modules keep their Android source in git (EAS builds need it).
+!apps/db/modules/*/android/
 *.jks
 *.p8
 *.p12

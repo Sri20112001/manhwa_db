@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Pressable, SectionList, Text, View } from 'react-native';
 import { format, isToday, isYesterday } from 'date-fns';
 
+import { useVisibleReadingHistory } from '@manhwa/logic/hooks/useVisibleReadingHistory';
 import { chapterProgress, type ReadingHistoryEntry } from '@manhwa/logic/reading/history';
 import { useRootStore } from '@manhwa/logic/store';
 import { confirmAction } from '@manhwa/shared/lib/confirm';
@@ -68,7 +69,7 @@ function HistoryRow({ entry }: { entry: ReadingHistoryEntry }) {
 
 export function HistoryScreen() {
   const { goBack } = useSafeBack(IS_READER_APP ? '/(tabs)' : '/(tabs)/profile');
-  const history = useRootStore((state) => state.readingHistory);
+  const history = useVisibleReadingHistory();
   const clearReadingHistory = useRootStore((state) => state.clearReadingHistory);
 
   const sections = useMemo(() => {

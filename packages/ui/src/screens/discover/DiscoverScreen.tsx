@@ -15,11 +15,11 @@ import {
   Trophy,
 } from '@manhwa/ui/icons';
 
+import { useVisibleReadingHistory } from '@manhwa/logic/hooks/useVisibleReadingHistory';
 import { useDiscover } from '@manhwa/logic/hooks/useDiscover';
 import { useLibrary, useLibraryCounts } from '@manhwa/logic/hooks/useLibrary';
 import { useRandomSeries } from '@manhwa/logic/hooks/useRandomSeries';
 import { latestPerSeries } from '@manhwa/logic/reading/history';
-import { useRootStore } from '@manhwa/logic/store';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
 import { compactNumber } from '@manhwa/shared/lib/format';
 import { LogoLockup } from '@manhwa/ui/components/brand/LogoLockup';
@@ -37,7 +37,7 @@ import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 export function DiscoverScreen() {
   const router = useRouter();
   const { openGallery } = useCrossAppNav();
-  const readingHistory = useRootStore((state) => state.readingHistory);
+  const readingHistory = useVisibleReadingHistory();
   const continueReading = useMemo(() => latestPerSeries(readingHistory, 12), [readingHistory]);
   const colors = useThemeColors();
   const {

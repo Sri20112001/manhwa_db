@@ -10,6 +10,7 @@ import {
   importImageFolder,
 } from '@manhwa/logic/localLibrary/importer';
 import { chapterCoverKey, pickAndSaveChapterCover } from '@manhwa/logic/localLibrary/customCover';
+import { compareLocalChapters, localSeriesKey } from '@manhwa/logic/localLibrary/series';
 import { useLocalLibraryStore, type LocalEntry } from '@manhwa/logic/localLibrary/store';
 import { useRootStore } from '@manhwa/logic/store';
 import { confirmAction } from '@manhwa/shared/lib/confirm';
@@ -88,18 +89,14 @@ export function LocalLibraryScreen() {
   const seriesGroups = useMemo<SeriesGroup[]>(() => {
     const map = new Map<string, LocalEntry[]>();
     for (const entry of entries) {
-      const key = entry.mappedSeries
-        ? `series:${entry.mappedSeries.slug}`
-        : `title:${entry.title.trim().toLowerCase()}`;
+      const key = localSeriesKey(entry);
       const list = map.get(key);
       if (list) list.push(entry);
       else map.set(key, [entry]);
     }
     const groups: SeriesGroup[] = [];
     for (const [key, list] of map.entries()) {
-      const chapters = [...list].sort(
-        (a, b) => a.chapterNumber - b.chapterNumber || a.importedAt - b.importedAt,
-      );
+      const chapters = [...list].sort(compareLocalChapters);
       const first = chapters[0]!;
       const mappedSeries = chapters.find((c) => c.mappedSeries)?.mappedSeries ?? null;
       groups.push({
