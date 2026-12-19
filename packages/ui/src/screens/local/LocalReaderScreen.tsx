@@ -55,14 +55,27 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
   const itemsMap = useLocalLibraryStore((state) => state.items);
   const entry = itemsMap[id];
   const settings = useRootStore((state) => state.readerSettings);
+  const recordReading = useRootStore((state) => state.recordReading);
+  const readingHistory = useRootStore((state) => state.readingHistory);
   const colors = useThemeColors();
+
+  const historySlug = entry?.mappedSeries?.slug ?? (entry ? `local::${entry.id}` : '');
+  const savedPage = useMemo(() => {
+    if (!entry || !historySlug) return 0;
+    const match = readingHistory.find(
+      (h) => h.slug === historySlug && h.chapter === entry.chapterNumber,
+    );
+    return match ? Math.max(0, Math.min(match.page, Math.max(0, entry.pages.length - 1))) : 0;
+  }, [entry, historySlug, readingHistory]);
 
   const [hudVisible, setHudVisible] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
-  const [currentPage, setCurrentPage] = useState(0);
+  const [currentPage, setCurrentPage] = useState(() => savedPage);
   const [extractError, setExtractError] = useState<string | null>(null);
+  const [pageSizes, setPageSizes] = useState<Record<number, { width: number; height: number }>>({});
   const listRef = useRef<FlatList>(null);
   const scrollY = useRef(0);
+  const didInitialScrollRef = useRef(false);
 
   useEffect(() => {
     if (!entry) return;
@@ -108,14 +121,17 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
 
   const pages = useMemo(() => entry?.pages ?? [], [entry]);
   const gap = settings.pageGap;
+  const isPaged = settings.readMode === 'paged';
+  const fitToScreen = settings.fitToScreen ?? true;
+  const readerWidth = fitToScreen ? Math.min(width, 760) : width;
 
   const layout = useMemo(() => {
     const heights = pages.map((page) => {
-      const h =
-        page.width > 0 && page.height > 0
-          ? Math.round((page.height / page.width) * width)
-          : Math.round(width * 1.5);
-      return h + gap;
+      const measured = pageSizes[page.ordinal];
+      const w = measured?.width ?? page.width;
+      const h = measured?.height ?? page.height;
+      const itemH = w > 0 && h > 0 ? Math.round((h / w) * readerWidth) : Math.round(readerWidth * 1.5);
+      return itemH + gap;
     });
     const offsets: number[] = [];
     let total = 0;
@@ -124,24 +140,69 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
       total += h;
     }
     return { heights, offsets };
-  }, [gap, pages, width]);
+  }, [gap, pageSizes, pages, readerWidth]);
+
+  // Sync local reading progress into readingHistory so local series appear in Continue Reading.
+  useEffect(() => {
+    if (!entry || pages.length === 0) return;
+    const timer = setTimeout(() => {
+      recordReading({
+        pornhwaId: entry.mappedSeries?.id ?? 0,
+        slug: entry.mappedSeries?.slug ?? `local::${entry.id}`,
+        seriesTitle: entry.mappedSeries?.title ?? entry.title,
+        coverImage: entry.mappedSeries?.coverImage ?? entry.coverUri,
+        chapter: entry.chapterNumber,
+        chapterTitle: `Ch. ${entry.chapterNumber}`,
+        page: currentPage,
+        pageCount: pages.length,
+        finished: currentPage >= Math.max(0, pages.length - 1),
+        nextChapter: nextEntry?.chapterNumber ?? null,
+      });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [currentPage, entry, nextEntry?.chapterNumber, pages.length, recordReading]);
+
+  useEffect(() => {
+    if (didInitialScrollRef.current || savedPage <= 0 || pages.length === 0) return;
+    didInitialScrollRef.current = true;
+    const timer = setTimeout(() => {
+      if (isPaged) {
+        listRef.current?.scrollToIndex({ index: savedPage, animated: false });
+      } else {
+        const offset = layout.offsets[savedPage] ?? 0;
+        listRef.current?.scrollToOffset({ offset, animated: false });
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [isPaged, layout.offsets, pages.length, savedPage]);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (isPaged) {
+        const x = event.nativeEvent.contentOffset.x;
+        const idx = width > 0 ? Math.round(x / width) : 0;
+        setCurrentPage(Math.max(0, Math.min(pages.length - 1, idx)));
+        return;
+      }
       const y = event.nativeEvent.contentOffset.y;
       scrollY.current = y;
       setCurrentPage(pageIndexAt(layout.offsets, y + height * 0.35));
     },
-    [height, layout.offsets],
+    [height, isPaged, layout.offsets, pages.length, width],
   );
 
   const handleSeek = useCallback(
     (index: number) => {
+      if (isPaged) {
+        listRef.current?.scrollToIndex({ index, animated: false });
+        setCurrentPage(index);
+        return;
+      }
       const offset = layout.offsets[index] ?? 0;
       listRef.current?.scrollToOffset({ offset, animated: false });
       setCurrentPage(index);
     },
-    [layout.offsets],
+    [isPaged, layout.offsets],
   );
 
   const scrollByScreen = useCallback(
@@ -187,30 +248,80 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
 
       <FlatList
         ref={listRef}
+        key={isPaged ? 'local-paged' : 'local-webtoon'}
         data={pages}
+        horizontal={isPaged}
+        pagingEnabled={isPaged}
         keyExtractor={(item) => String(item.ordinal)}
         onScroll={handleScroll}
         scrollEventThrottle={100}
         showsVerticalScrollIndicator={false}
-        getItemLayout={(_data, index) => ({
-          length: layout.heights[index] ?? 0,
-          offset: layout.offsets[index] ?? 0,
-          index,
-        })}
+        showsHorizontalScrollIndicator={false}
+        getItemLayout={(_data, index) =>
+          isPaged
+            ? { length: width, offset: width * index, index }
+            : {
+                length: layout.heights[index] ?? 0,
+                offset: layout.offsets[index] ?? 0,
+                index,
+              }
+        }
         renderItem={({ item, index }) => {
-          const itemHeight = (layout.heights[index] ?? Math.round(width * 1.5)) - gap;
+          if (isPaged) {
+            return (
+              <Pressable
+                onPress={() => setHudVisible((prev) => !prev)}
+                style={{ width, height }}
+                className="items-center justify-center bg-black"
+              >
+                {item.uri ? (
+                  <Image
+                    source={{ uri: item.uri }}
+                    contentFit="contain"
+                    style={{ width, height }}
+                  />
+                ) : (
+                  <View className="items-center justify-center bg-surface" style={{ width, height }}>
+                    {extractError ? (
+                      <Text className="px-lg text-center text-caption text-destructive">
+                        {extractError}
+                      </Text>
+                    ) : (
+                      <ActivityIndicator color={colors.primary} />
+                    )}
+                  </View>
+                )}
+              </Pressable>
+            );
+          }
+
+          const itemHeight = (layout.heights[index] ?? Math.round(readerWidth * 1.5)) - gap;
           return (
-            <Pressable onPress={handlePageTap} style={{ marginBottom: gap }}>
+            <Pressable
+              onPress={handlePageTap}
+              style={{ width: readerWidth, marginBottom: gap, alignSelf: 'center' }}
+            >
               {item.uri ? (
                 <Image
                   source={{ uri: item.uri }}
                   contentFit="contain"
-                  style={{ width, height: itemHeight }}
+                  onLoad={(e) => {
+                    const nw = e.source?.width ?? 0;
+                    const nh = e.source?.height ?? 0;
+                    if (nw > 0 && nh > 0) {
+                      setPageSizes((prev) => {
+                        const cur = prev[item.ordinal];
+                        if (cur && cur.width === nw && cur.height === nh) return prev;
+                        return { ...prev, [item.ordinal]: { width: nw, height: nh } };
+                      });
+                    }
+                  }}
+                  style={{ width: readerWidth, height: itemHeight }}
                 />
               ) : (
                 <View
                   className="items-center justify-center bg-surface"
-                  style={{ width, height: itemHeight }}
+                  style={{ width: readerWidth, height: itemHeight }}
                 >
                   {extractError ? (
                     <Text className="px-lg text-center text-caption text-destructive">

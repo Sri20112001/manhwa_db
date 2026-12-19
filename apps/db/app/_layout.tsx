@@ -196,7 +196,7 @@ function RootNavigation() {
       <ToastHost />
       {showBiometricGate ? (
         <View className="absolute inset-0 z-50 items-center justify-center bg-background px-2xl">
-          <View className="w-full max-w-xs items-center gap-lg rounded-2xl border border-border bg-card p-2xl">
+          <View className="w-full max-w-xs items-center gap-lg rounded border border-border bg-card p-2xl">
             <View className="h-14 w-14 items-center justify-center rounded-full bg-primary/15">
               <Lock size={26} color={themeColors.primary} />
             </View>

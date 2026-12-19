@@ -30,10 +30,18 @@ export function useCrossAppNav() {
 
   return useMemo(() => {
     const openChapter = (slug: string, chapter: number | string) => {
+      if (slug.startsWith('local::')) {
+        router.push(`/local-read/${enc(slug.slice(7))}` as never);
+        return;
+      }
       router.push(`/read/${enc(slug)}/${enc(chapter)}` as never);
     };
 
     const openChapterList = (slug: string) => {
+      if (slug.startsWith('local::')) {
+        router.push('/local' as never);
+        return;
+      }
       router.push(`/reader/${enc(slug)}` as never);
     };
 

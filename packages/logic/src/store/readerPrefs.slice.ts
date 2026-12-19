@@ -8,6 +8,8 @@ export type ReaderMode = 'webtoon' | 'paged';
 export interface ReaderSettings {
   /** Reading layout mode: vertical webtoon strip or horizontal paged. */
   readMode: ReaderMode;
+  /** Fit images cleanly inside the screen width in Webtoon mode. */
+  fitToScreen: boolean;
   /** Keep the screen on while a chapter is open. */
   keepAwake: boolean;
   /** Space between pages, in points. */
@@ -24,6 +26,7 @@ export interface ReaderSettings {
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   readMode: 'webtoon',
+  fitToScreen: true,
   keepAwake: true,
   pageGap: 0,
   dim: 0,

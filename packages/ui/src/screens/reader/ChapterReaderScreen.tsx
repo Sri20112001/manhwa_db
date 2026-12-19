@@ -144,14 +144,16 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
 
   const pages = useMemo(() => chapterDetail?.pages ?? [], [chapterDetail]);
   const gap = settings.pageGap;
+  const fitToScreen = settings.fitToScreen ?? true;
+  const readerWidth = fitToScreen ? Math.min(viewport.width, 760) : viewport.width;
 
   /** Height and top offset of every page, so the list can jump to any page. */
   const layout = useMemo(() => {
     const heights = pages.map((page) => {
       const height =
         page.width > 0 && page.height > 0
-          ? Math.round((page.height / page.width) * viewport.width)
-          : Math.round(viewport.width * 1.5);
+          ? Math.round((page.height / page.width) * readerWidth)
+          : Math.round(readerWidth * 1.5);
       return height + gap;
     });
     const offsets: number[] = [];
@@ -161,7 +163,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
       total += height;
     }
     return { heights, offsets, total };
-  }, [gap, pages, viewport.width]);
+  }, [gap, pages, readerWidth]);
 
   // A new chapter starts at its saved page.
   useEffect(() => {
@@ -385,21 +387,21 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
         );
       }
 
-      const height = (layout.heights[index] ?? viewport.width * 1.5) - gap;
+      const height = (layout.heights[index] ?? readerWidth * 1.5) - gap;
       return (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
           accessibilityHint="Tap the middle to show or hide controls"
           onPress={handlePageTap}
-          style={{ width: viewport.width, height, marginBottom: gap }}
+          style={{ width: readerWidth, height, marginBottom: gap, alignSelf: 'center' }}
           className="bg-background"
         >
           <Image
             source={{ uri: item.url }}
             placeholder={item.placeholder ? { uri: item.placeholder } : undefined}
-            contentFit="fill"
-            style={{ width: viewport.width, height }}
+            contentFit="contain"
+            style={{ width: readerWidth, height }}
             transition={150}
             cachePolicy="memory-disk"
             recyclingKey={item.url}
@@ -408,7 +410,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
         </Pressable>
       );
     },
-    [gap, handlePageTap, isPaged, layout.heights, pages.length, viewport.height, viewport.width],
+    [gap, handlePageTap, isPaged, layout.heights, pages.length, readerWidth, viewport.height, viewport.width],
   );
 
   const renderFooter = useCallback(() => {

@@ -98,6 +98,12 @@ export function ReaderSettingsSheet({ visible, onClose }: ReaderSettingsSheetPro
 
         <View className="gap-xs">
           <ToggleRow
+            title="Fit images to screen"
+            description="Scale webtoon panels to fit cleanly inside the screen width without clipping."
+            value={settings.fitToScreen ?? true}
+            onChange={(value) => setSetting('fitToScreen', value)}
+          />
+          <ToggleRow
             title="Keep screen on"
             description="Stop the screen from sleeping while a chapter is open."
             value={settings.keepAwake}

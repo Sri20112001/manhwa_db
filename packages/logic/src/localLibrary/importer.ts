@@ -3,6 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import JSZip from 'jszip';
 
+import { getNativeLocalZip } from './nativeZip';
 import { isSupportedImageName, parseTitleAndChapter, sortImageNames } from './naming';
 import { useLocalLibraryStore, type LocalEntry, type LocalPage } from './store';
 
@@ -142,16 +143,37 @@ async function writeExtractedPage(
 
 interface IndexCbzOptions {
   name: string;
-  buffer: ArrayBuffer | Uint8Array;
+  buffer?: ArrayBuffer | Uint8Array;
   sourceUri?: string;
   keepSourceUri?: boolean;
   archiveBytes?: number;
+  seriesTitleHint?: string;
+}
+
+function resolveSeriesTitleAndChapter(
+  fileName: string,
+  seriesTitleHint?: string,
+): { title: string; chapterNumber: number } {
+  const parsed = parseTitleAndChapter(fileName || 'Imported CBZ');
+  if (!seriesTitleHint) return parsed;
+  const base = fileName.replace(/\.(cbz|zip|cbr)$/i, '').replace(/[_]+/g, ' ').trim();
+  const isChapterOnlyName =
+    /^(?:ch(?:apter)?\.?|c\.?|vol(?:ume)?\.?|#)?\s*\d+(?:\.\d+)?$/i.test(base);
+  if (isChapterOnlyName) {
+    const numMatch = base.match(/(\d+(?:\.\d+)?)/);
+    return {
+      title: seriesTitleHint,
+      chapterNumber: numMatch ? Number(numMatch[1]) || parsed.chapterNumber : parsed.chapterNumber,
+    };
+  }
+  return parsed;
 }
 
 /**
  * Indexes a .cbz / .zip archive by reading only its ZIP central directory
- * and extracting just the first page for the cover thumbnail. Remaining pages
- * are extracted lazily when the entry is opened in LocalReaderScreen.
+ * and extracting just the first page for the cover thumbnail. On Android native
+ * builds, uses LocalZipModule (java.util.zip.ZipFile on Dispatchers.IO) without
+ * loading archive bytes into JS memory; falls back to JSZip elsewhere.
  */
 async function indexCbzArchive({
   name,
@@ -159,9 +181,66 @@ async function indexCbzArchive({
   sourceUri,
   keepSourceUri = false,
   archiveBytes,
+  seriesTitleHint,
 }: IndexCbzOptions): Promise<LocalEntry> {
   const id = createId();
-  const zip = await JSZip.loadAsync(buffer, { createFolders: false });
+  const dir = entryDir(id);
+  const nativeZip = Platform.OS === 'android' ? getNativeLocalZip() : null;
+  const resolvedMeta = resolveSeriesTitleAndChapter(name, seriesTitleHint);
+
+  if (nativeZip && sourceUri) {
+    dir.create({ intermediates: true, idempotent: true });
+    let persistedArchiveUri = sourceUri;
+    if (!keepSourceUri) {
+      const archiveOut = new File(dir, 'archive.cbz');
+      new File(sourceUri).copy(archiveOut);
+      persistedArchiveUri = archiveOut.uri;
+    }
+
+    const coverOut = new File(dir, 'cover.jpg');
+    const indexed = await nativeZip.indexArchive(persistedArchiveUri, coverOut.uri);
+    if (indexed.entries.length === 0) {
+      throw new Error(`No images found inside "${name}".`);
+    }
+
+    const coverUri = indexed.coverExtracted ? coverOut.uri : null;
+    const pages: LocalPage[] = indexed.entries.map((zipPath, i) => ({
+      ordinal: i + 1,
+      uri: i === 0 && coverUri ? coverUri : '',
+      archivePath: zipPath,
+      width: 800,
+      height: 1200,
+    }));
+
+    const entry: LocalEntry = {
+      id,
+      title: resolvedMeta.title,
+      sourceType: 'cbz',
+      chapterNumber: resolvedMeta.chapterNumber,
+      pageCount: pages.length,
+      bytes: archiveBytes ?? 0,
+      importedAt: Date.now(),
+      coverUri,
+      archiveUri: persistedArchiveUri,
+      pages,
+      mappedSeries: null,
+    };
+
+    useLocalLibraryStore.getState().addItem(entry);
+    return entry;
+  }
+
+  let resolvedBuffer = buffer;
+  if (!resolvedBuffer) {
+    if (!sourceUri) throw new Error(`Missing archive source for "${name}".`);
+    if (Platform.OS === 'web') {
+      resolvedBuffer = await (await fetch(sourceUri)).arrayBuffer();
+    } else {
+      resolvedBuffer = await new File(sourceUri).bytes();
+    }
+  }
+
+  const zip = await JSZip.loadAsync(resolvedBuffer, { createFolders: false });
   const imagePaths = sortImageNames(
     Object.keys(zip.files).filter((entryName) => {
       const entry = zip.files[entryName];
@@ -178,18 +257,21 @@ async function indexCbzArchive({
   }
 
   let persistedArchiveUri: string | null = sourceUri ?? null;
-  const dir = entryDir(id);
-
   if (Platform.OS !== 'web') {
     dir.create({ intermediates: true, idempotent: true });
     if (!keepSourceUri || !persistedArchiveUri) {
       const archiveOut = new File(dir, 'archive.cbz');
       archiveOut.create({ overwrite: true });
-      archiveOut.write(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+      archiveOut.write(
+        resolvedBuffer instanceof Uint8Array ? resolvedBuffer : new Uint8Array(resolvedBuffer),
+      );
       persistedArchiveUri = archiveOut.uri;
     }
   } else if (!persistedArchiveUri) {
-    const webBytes = buffer instanceof Uint8Array ? Uint8Array.from(buffer) : new Uint8Array(buffer);
+    const webBytes =
+      resolvedBuffer instanceof Uint8Array
+        ? Uint8Array.from(resolvedBuffer)
+        : new Uint8Array(resolvedBuffer);
     persistedArchiveUri = URL.createObjectURL(new Blob([webBytes], { type: 'application/zip' }));
   }
 
@@ -202,14 +284,13 @@ async function indexCbzArchive({
     height: 1200,
   }));
 
-  const parsed = parseTitleAndChapter(name || 'Imported CBZ');
   const entry: LocalEntry = {
     id,
-    title: parsed.title,
+    title: resolvedMeta.title,
     sourceType: 'cbz',
-    chapterNumber: parsed.chapterNumber,
+    chapterNumber: resolvedMeta.chapterNumber,
     pageCount: pages.length,
-    bytes: archiveBytes ?? buffer.byteLength,
+    bytes: archiveBytes ?? resolvedBuffer.byteLength,
     importedAt: Date.now(),
     coverUri: firstPage.uri,
     archiveUri: persistedArchiveUri,
@@ -223,8 +304,7 @@ async function indexCbzArchive({
 
 /**
  * Lazily extracts unextracted CBZ pages for a LocalEntry when opened.
- * Commits the first batch immediately so reading starts without waiting
- * for the entire archive to finish decompressing.
+ * Uses native LocalZipModule on Android when available; falls back to JSZip.
  */
 export function ensureLocalEntryPagesExtracted(id: string): Promise<void> {
   const existingTask = pendingExtractions.get(id);
@@ -235,15 +315,6 @@ export function ensureLocalEntryPagesExtracted(id: string): Promise<void> {
     if (!entry || entry.sourceType !== 'cbz' || !entry.archiveUri) return;
     if (entry.pages.every((p) => Boolean(p.uri))) return;
 
-    let buffer: ArrayBuffer | Uint8Array;
-    if (Platform.OS === 'web') {
-      const response = await fetch(entry.archiveUri);
-      buffer = await response.arrayBuffer();
-    } else {
-      buffer = await new File(entry.archiveUri).bytes();
-    }
-
-    const zip = await JSZip.loadAsync(buffer, { createFolders: false });
     const dir = entryDir(id);
     if (Platform.OS !== 'web') {
       dir.create({ intermediates: true, idempotent: true });
@@ -256,6 +327,38 @@ export function ensureLocalEntryPagesExtracted(id: string): Promise<void> {
         missingIndices.push(i);
       }
     }
+
+    const nativeZip = Platform.OS === 'android' ? getNativeLocalZip() : null;
+    if (nativeZip) {
+      for (let start = 0; start < missingIndices.length; start += EXTRACT_BATCH_SIZE) {
+        const batch = missingIndices.slice(start, start + EXTRACT_BATCH_SIZE);
+        const targets = batch.map((pageIdx) => {
+          const archivePath = nextPages[pageIdx]!.archivePath!;
+          const outName = `page-${String(pageIdx + 1).padStart(4, '0')}${extensionOf(archivePath)}`;
+          return { archivePath, outPath: new File(dir, outName).uri };
+        });
+        const extractedMap = await nativeZip.extractEntries(entry.archiveUri, targets);
+        for (const pageIdx of batch) {
+          const page = nextPages[pageIdx]!;
+          const uri = page.archivePath ? extractedMap[page.archivePath] : undefined;
+          if (uri) {
+            nextPages[pageIdx] = { ...page, uri };
+          }
+        }
+        useLocalLibraryStore.getState().updatePages(id, [...nextPages]);
+      }
+      return;
+    }
+
+    let buffer: ArrayBuffer | Uint8Array;
+    if (Platform.OS === 'web') {
+      const response = await fetch(entry.archiveUri);
+      buffer = await response.arrayBuffer();
+    } else {
+      buffer = await new File(entry.archiveUri).bytes();
+    }
+
+    const zip = await JSZip.loadAsync(buffer, { createFolders: false });
 
     for (let start = 0; start < missingIndices.length; start += EXTRACT_BATCH_SIZE) {
       const batch = missingIndices.slice(start, start + EXTRACT_BATCH_SIZE);
@@ -292,20 +395,11 @@ export async function importCbzArchive(): Promise<LocalEntry[]> {
 
   const created: LocalEntry[] = [];
   for (const asset of picked.assets) {
-    let buffer: ArrayBuffer | Uint8Array;
-    if (Platform.OS === 'web') {
-      const response = await fetch(asset.uri);
-      buffer = await response.arrayBuffer();
-    } else {
-      const sourceFile = new File(asset.uri);
-      buffer = await sourceFile.bytes();
-    }
     created.push(
       await indexCbzArchive({
         name: asset.name || 'Imported CBZ',
-        buffer,
-        sourceUri: Platform.OS === 'web' ? asset.uri : undefined,
-        archiveBytes: asset.size ?? buffer.byteLength,
+        sourceUri: asset.uri,
+        archiveBytes: asset.size ?? undefined,
       }),
     );
   }
@@ -325,6 +419,11 @@ export async function importCbzFolder(): Promise<LocalEntry[]> {
       return [];
     }
 
+    const nativeZip = Platform.OS === 'android' ? getNativeLocalZip() : null;
+    if (nativeZip) {
+      await nativeZip.takePersistablePermission(pickedDir.uri).catch(() => {});
+    }
+
     const candidates = collectFilesRecursively(pickedDir, '', isArchiveName).sort((a, b) =>
       naturalPathCompare(a.relativePath, b.relativePath),
     );
@@ -333,20 +432,20 @@ export async function importCbzFolder(): Promise<LocalEntry[]> {
       throw new Error('No .cbz or .zip files found in the selected folder.');
     }
 
+    const rootTitle = pickedDir.name || undefined;
     const created: LocalEntry[] = [];
     for (let i = 0; i < candidates.length; i += ARCHIVE_CONCURRENCY) {
       const batch = candidates.slice(i, i + ARCHIVE_CONCURRENCY);
       const entries = await Promise.all(
-        batch.map(async ({ file }) => {
-          const buffer = await file.bytes();
-          return indexCbzArchive({
+        batch.map(({ file }) =>
+          indexCbzArchive({
             name: file.name,
-            buffer,
             sourceUri: file.uri,
             keepSourceUri: true,
-            archiveBytes: file.size ?? buffer.byteLength,
-          });
-        }),
+            archiveBytes: file.size ?? undefined,
+            seriesTitleHint: rootTitle,
+          }),
+        ),
       );
       created.push(...entries);
     }
@@ -364,20 +463,20 @@ export async function importCbzFolder(): Promise<LocalEntry[]> {
       throw new Error('No .cbz or .zip files found in the selected folder.');
     }
 
+    const rootTitle = archives[0]?.relativePath.split('/')[0] || undefined;
     const created: LocalEntry[] = [];
     for (let i = 0; i < archives.length; i += ARCHIVE_CONCURRENCY) {
       const batch = archives.slice(i, i + ARCHIVE_CONCURRENCY);
       const entries = await Promise.all(
-        batch.map(async ({ file }) => {
-          const buffer = await file.arrayBuffer();
-          return indexCbzArchive({
+        batch.map(({ file }) =>
+          indexCbzArchive({
             name: file.name,
-            buffer,
             sourceUri: URL.createObjectURL(file),
             keepSourceUri: true,
             archiveBytes: file.size,
-          });
-        }),
+            seriesTitleHint: rootTitle,
+          }),
+        ),
       );
       created.push(...entries);
     }
@@ -400,6 +499,11 @@ export async function importImageFolder(): Promise<LocalEntry | null> {
       pickedDir = await Directory.pickDirectoryAsync();
     } catch {
       return null;
+    }
+
+    const nativeZip = Platform.OS === 'android' ? getNativeLocalZip() : null;
+    if (nativeZip) {
+      await nativeZip.takePersistablePermission(pickedDir.uri).catch(() => {});
     }
 
     const imageFiles = collectFilesRecursively(pickedDir, '', isSupportedImageName).sort((a, b) =>
