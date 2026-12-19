@@ -17,6 +17,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ensureLocalEntryPagesExtracted } from '@manhwa/logic/localLibrary/importer';
+import { localHistorySlug, localSeriesSequence } from '@manhwa/logic/localLibrary/series';
 import { useLocalLibraryStore } from '@manhwa/logic/localLibrary/store';
 import { useRootStore } from '@manhwa/logic/store';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
@@ -59,12 +60,16 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
   const readingHistory = useRootStore((state) => state.readingHistory);
   const colors = useThemeColors();
 
-  const historySlug = entry?.mappedSeries?.slug ?? (entry ? `local::${entry.id}` : '');
+  const historySlug = entry ? localHistorySlug(entry.id) : '';
   const savedPage = useMemo(() => {
     if (!entry || !historySlug) return 0;
-    const match = readingHistory.find(
-      (h) => h.slug === historySlug && h.chapter === entry.chapterNumber,
-    );
+    // Older builds saved mapped chapters under the online series slug; still honour that.
+    const legacySlug = entry.mappedSeries?.slug;
+    const match =
+      readingHistory.find((h) => h.slug === historySlug && h.chapter === entry.chapterNumber) ??
+      (legacySlug
+        ? readingHistory.find((h) => h.slug === legacySlug && h.chapter === entry.chapterNumber)
+        : undefined);
     return match ? Math.max(0, Math.min(match.page, Math.max(0, entry.pages.length - 1))) : 0;
   }, [entry, historySlug, readingHistory]);
 
@@ -103,16 +108,10 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
     };
   }, [settings.keepAwake]);
 
-  const sequence = useMemo(() => {
-    if (!entry) return [];
-    const all = Object.values(itemsMap);
-    if (entry.mappedSeries) {
-      return all
-        .filter((it) => it.mappedSeries?.slug === entry.mappedSeries?.slug)
-        .sort((a, b) => a.chapterNumber - b.chapterNumber || a.importedAt - b.importedAt);
-    }
-    return all.sort((a, b) => a.importedAt - b.importedAt);
-  }, [entry, itemsMap]);
+  const sequence = useMemo(
+    () => (entry ? localSeriesSequence(itemsMap, entry) : []),
+    [entry, itemsMap],
+  );
 
   const currentIdx = sequence.findIndex((it) => it.id === id);
   const prevEntry = currentIdx > 0 ? sequence[currentIdx - 1] ?? null : null;
@@ -148,7 +147,8 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
     const timer = setTimeout(() => {
       recordReading({
         pornhwaId: entry.mappedSeries?.id ?? 0,
-        slug: entry.mappedSeries?.slug ?? `local::${entry.id}`,
+        // Always the local slug, so Continue Reading reopens this file, not the online reader.
+        slug: localHistorySlug(entry.id),
         seriesTitle: entry.mappedSeries?.title ?? entry.title,
         coverImage: entry.mappedSeries?.coverImage ?? entry.coverUri,
         chapter: entry.chapterNumber,

@@ -8,13 +8,56 @@ interface ManifestHandlers {
 }
 
 let manifestHandlers: ManifestHandlers | null = null;
+// 'idle' until both the store has hydrated and handlers are registered; writes to
+// the on-disk manifest are held back until reconciliation is 'done', so an early
+// import can't overwrite a manifest that hasn't been read yet.
+let manifestSyncState: 'idle' | 'reconciling' | 'done' = 'idle';
+let storeHydrationSettled = false;
+
+/**
+ * Runs once both AsyncStorage hydration and handler registration have happened,
+ * in whichever order: restores from the on-disk manifest when AsyncStorage is
+ * empty, merging with anything imported meanwhile, then resumes normal writes.
+ */
+function reconcileManifest(): void {
+  const handlers = manifestHandlers;
+  if (!handlers || manifestSyncState !== 'idle') return;
+  if (!storeHydrationSettled && !useLocalLibraryStore.persist.hasHydrated()) return;
+  manifestSyncState = 'reconciling';
+
+  const finish = () => {
+    manifestSyncState = 'done';
+    const items = useLocalLibraryStore.getState().items;
+    if (Object.keys(items).length > 0) void handlers.write(items);
+  };
+
+  if (Object.keys(useLocalLibraryStore.getState().items).length > 0) {
+    finish();
+    return;
+  }
+
+  void handlers
+    .read()
+    .then((manifestItems) => {
+      if (manifestItems && Object.keys(manifestItems).length > 0) {
+        useLocalLibraryStore.setState((state) => ({
+          items: { ...manifestItems, ...state.items },
+        }));
+      }
+    })
+    .catch(() => {})
+    .finally(finish);
+}
 
 export function registerLocalLibraryManifestHandlers(handlers: ManifestHandlers): void {
   manifestHandlers = handlers;
-  const current = useLocalLibraryStore.getState().items;
-  if (Object.keys(current).length > 0) {
-    void handlers.write(current);
-  }
+  reconcileManifest();
+}
+
+/** Test-only: forget registered handlers so reconciliation can run again. */
+export function resetLocalLibraryManifestSyncForTests(): void {
+  manifestHandlers = null;
+  manifestSyncState = 'idle';
 }
 
 export interface LocalPage {
@@ -93,7 +136,9 @@ export const useLocalLibraryStore = create<LocalLibraryState>()(
               [id]: {
                 ...existing,
                 ...(patch.title !== undefined ? { title: patch.title } : {}),
-                ...(patch.chapterNumber !== undefined ? { chapterNumber: patch.chapterNumber } : {}),
+                ...(patch.chapterNumber !== undefined
+                  ? { chapterNumber: patch.chapterNumber }
+                  : {}),
               },
             },
           };
@@ -119,24 +164,17 @@ export const useLocalLibraryStore = create<LocalLibraryState>()(
       name: LOCAL_LIBRARY_STORAGE_KEY,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({ items: state.items }),
-      onRehydrateStorage: () => (state) => {
-        if (!state || !manifestHandlers) return;
-        if (Object.keys(state.items).length === 0) {
-          void manifestHandlers.read().then((manifestItems) => {
-            if (manifestItems && Object.keys(manifestItems).length > 0) {
-              useLocalLibraryStore.setState({ items: manifestItems });
-            }
-          });
-        } else {
-          void manifestHandlers.write(state.items);
-        }
+      onRehydrateStorage: () => () => {
+        // Runs on success and on failure; hasHydrated() only flips after this returns.
+        storeHydrationSettled = true;
+        queueMicrotask(reconcileManifest);
       },
     },
   ),
 );
 
 useLocalLibraryStore.subscribe((state, prevState) => {
-  if (state.items !== prevState.items && manifestHandlers) {
+  if (state.items !== prevState.items && manifestHandlers && manifestSyncState === 'done') {
     void manifestHandlers.write(state.items);
   }
 });

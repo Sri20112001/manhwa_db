@@ -9,6 +9,7 @@ import {
   openGallery,
   useDownloadsStore,
 } from '@manhwa/logic/downloads';
+import { useVisibleReadingHistory } from '@manhwa/logic/hooks/useVisibleReadingHistory';
 import { latestPerSeries } from '@manhwa/logic/reading/history';
 import { useRootStore } from '@manhwa/logic/store';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
@@ -142,7 +143,7 @@ export function ReaderHomeScreen() {
   const colors = useThemeColors();
   const { openCatalogue, openChapterList } = useCrossAppNav();
   const username = useRootStore((state) => state.username);
-  const readingHistory = useRootStore((state) => state.readingHistory);
+  const readingHistory = useVisibleReadingHistory();
   const pushToast = useRootStore((state) => state.pushToast);
 
   const continueReading = useMemo(() => latestPerSeries(readingHistory), [readingHistory]);
