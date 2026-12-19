@@ -25,6 +25,8 @@ import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { ArrowLeft, Download, HardDrive, Image as ImageIcon, Trash2 } from '@manhwa/ui/icons';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
+import { DownloadQueuePanel } from './parts/DownloadQueuePanel';
+
 interface SeriesGroup {
   slug: string;
   title: string;
@@ -147,7 +149,7 @@ export function DownloadsScreen() {
       deleteAllDownloads,
     );
 
-  const header =
+  const summary =
     list.length > 0 ? (
       <View className="mx-lg mb-lg gap-md rounded-lg border border-border bg-card p-lg">
         <View className="flex-row items-center gap-md">
@@ -187,7 +189,14 @@ export function DownloadsScreen() {
           </>
         ) : null}
       </View>
-    ) : undefined;
+    ) : null;
+
+  const header = (
+    <>
+      <DownloadQueuePanel />
+      {summary}
+    </>
+  );
 
   return (
     <Screen edges={['top']}>
@@ -226,7 +235,7 @@ export function DownloadsScreen() {
               title={downloadsSupported ? 'No downloads yet' : 'Downloads need the mobile app'}
               description={
                 downloadsSupported
-                  ? `Tap download in the reader. The chapter is kept for offline reading and copied to your ${gallerySupported ? galleryLocationLabel() : 'phone'} automatically.`
+                  ? `Tap download in the reader, or queue chapters from a series page. The chapter is kept for offline reading and copied to your ${gallerySupported ? galleryLocationLabel() : 'phone'} automatically.`
                   : 'Saving chapters for offline reading works in the Android and iOS apps.'
               }
             />

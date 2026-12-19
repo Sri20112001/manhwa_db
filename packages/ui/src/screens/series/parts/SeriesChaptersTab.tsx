@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { BookOpen, Check, ChevronRight, Download, Layers, X } from '@manhwa/ui/icons';
 
-import { fetchReaderChapter } from '@manhwa/api/endpoints/reader';
-import { downloadChapter, downloadId, downloadsSupported, useDownloadsStore } from '@manhwa/logic/downloads';
+import { downloadId, downloadsSupported, useDownloadsStore } from '@manhwa/logic/downloads';
+import { enqueueChapters } from '@manhwa/logic/downloads/queue';
+import { useQueueNextChapters } from '@manhwa/logic/hooks/useQueueNextChapters';
 import { useRootStore } from '@manhwa/logic/store';
+import { useRouter } from 'expo-router';
+
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
 import { hapticSelection, hapticSuccess } from '@manhwa/shared/lib/haptics';
 import type { Chapter, SeriesDetail } from '@manhwa/shared/types/models';
@@ -24,10 +27,13 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
   const colors = useThemeColors();
   const pushToast = useRootStore((state) => state.pushToast);
   const downloadedItems = useDownloadsStore((state) => state.items);
+  const lastRead = useRootStore((state) => state.lastChapter[series.slug] ?? null);
+  const queueNext = useQueueNextChapters(series.slug, series.title);
+  const router = useRouter();
+  const [queueingNext, setQueueingNext] = useState(false);
 
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
 
   if (chapters.length === 0 && !isPending) {
     return (
@@ -49,40 +55,48 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
     });
   };
 
-  const runBatchDownload = async (targets: Chapter[]) => {
-    if (batchProgress || targets.length === 0) return;
+  const queueDownloads = (targets: Chapter[]) => {
+    if (targets.length === 0) return;
     const pending = targets.filter((ch) => !downloadedItems[downloadId(series.slug, ch.chapterStart)]);
     if (pending.length === 0) {
       pushToast('Selected chapters are already downloaded', 'info');
       return;
     }
-
-    setBatchProgress({ done: 0, total: pending.length });
-    let succeeded = 0;
-    let failed = 0;
-
-    for (let i = 0; i < pending.length; i++) {
-      const ch = pending[i]!;
-      try {
-        const detail = await fetchReaderChapter(series.slug, ch.chapterStart);
-        await downloadChapter(detail, series.slug);
-        succeeded += 1;
-      } catch {
-        failed += 1;
-      }
-      setBatchProgress({ done: i + 1, total: pending.length });
-    }
-
-    setBatchProgress(null);
+    const added = enqueueChapters(
+      series.slug,
+      series.title,
+      pending.map((ch) => ch.chapterStart),
+    );
     setSelectMode(false);
     setSelectedIds(new Set());
     hapticSuccess();
     pushToast(
-      failed > 0
-        ? `Downloaded ${succeeded} chapters (${failed} failed)`
-        : `Downloaded ${succeeded} ${succeeded === 1 ? 'chapter' : 'chapters'}`,
-      failed > 0 ? 'error' : 'success',
+      added === 0
+        ? 'Those chapters are already in the download queue'
+        : `Added ${added} ${added === 1 ? 'chapter' : 'chapters'} to the download queue`,
+      'success',
     );
+  };
+
+  const handleQueueNext = async (count: number) => {
+    if (queueingNext) return;
+    setQueueingNext(true);
+    try {
+      const { found, added } = await queueNext(lastRead, count);
+      hapticSuccess();
+      pushToast(
+        found === 0
+          ? 'No more chapters after the one you read last'
+          : added === 0
+            ? 'Those chapters are already downloaded or queued'
+            : `Queued ${added} ${added === 1 ? 'chapter' : 'chapters'} for offline reading`,
+        added > 0 ? 'success' : 'info',
+      );
+    } catch {
+      pushToast('Could not load the chapter list. Check your connection.', 'error');
+    } finally {
+      setQueueingNext(false);
+    }
   };
 
   const selectedChapters = chapters.filter((ch) => selectedIds.has(ch.id));
@@ -147,9 +161,7 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
         <View className="gap-sm rounded-2xl border border-border bg-card p-md">
           <View className="flex-row items-center justify-between">
             <Text className="font-inter-semibold text-caption text-foreground">
-              {batchProgress
-                ? `Downloading ${batchProgress.done} / ${batchProgress.total}…`
-                : `${selectedIds.size} selected`}
+              {`${selectedIds.size} selected`}
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -176,13 +188,33 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
               }
               icon={Download}
               size="sm"
-              loading={Boolean(batchProgress)}
-              onPress={() =>
-                void runBatchDownload(selectedIds.size > 0 ? selectedChapters : chapters)
-              }
+              onPress={() => queueDownloads(selectedIds.size > 0 ? selectedChapters : chapters)}
               className="flex-1"
             />
           </View>
+          <Text className="text-caption text-muted">
+            {lastRead !== null
+              ? `Or queue the chapters after Ch. ${lastRead}, the last one you read:`
+              : 'Or queue the first chapters:'}
+          </Text>
+          <View className="flex-row gap-sm">
+            {[5, 10, 25].map((count) => (
+              <Button
+                key={count}
+                label={`Next ${count}`}
+                size="sm"
+                variant="outline"
+                loading={queueingNext}
+                onPress={() => void handleQueueNext(count)}
+                className="flex-1"
+              />
+            ))}
+          </View>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/downloads')}>
+            <Text className="font-inter-semibold text-caption text-primary">
+              See the download queue
+            </Text>
+          </Pressable>
         </View>
       ) : null}
 

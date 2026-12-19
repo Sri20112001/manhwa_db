@@ -31,6 +31,7 @@ import {
   useDownloadsStore,
 } from '@manhwa/logic/downloads';
 import { useBookmarks, useChapterBookmark } from '@manhwa/logic/hooks/useBookmarks';
+import { useQueueNextChapters } from '@manhwa/logic/hooks/useQueueNextChapters';
 import { useReaderChapter } from '@manhwa/logic/hooks/useReaderChapter';
 import { useReadingSession } from '@manhwa/logic/hooks/useReadingSession';
 import { useVolumeKeys } from '@manhwa/logic/reading/volumeKeys';
@@ -406,6 +407,22 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
       .catch(() => pushToast('Download failed. Check your connection and try again.', 'error'));
   }, [chapter, chapterDetail, isDownloaded, pushToast, queryClient, slug]);
 
+  const queueNext = useQueueNextChapters(slug, chapterDetail?.series.title || series?.title || slug);
+  const handleQueueNext = useCallback(() => {
+    void queueNext(chapterNumber, 5)
+      .then(({ found, added }) =>
+        pushToast(
+          found === 0
+            ? 'This is the latest chapter'
+            : added === 0
+              ? 'The next chapters are already downloaded or queued'
+              : `Downloading the next ${added} ${added === 1 ? 'chapter' : 'chapters'} in the background`,
+          added > 0 ? 'success' : 'info',
+        ),
+      )
+      .catch(() => pushToast('Could not load the chapter list. Check your connection.', 'error'));
+  }, [chapterNumber, pushToast, queueNext]);
+
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     if (width !== viewport.width || height !== viewport.height) setViewport({ width, height });
@@ -497,6 +514,15 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
             fullWidth
             onPress={toggleBookmark}
           />
+          {downloadsSupported && chapterDetail.next ? (
+            <Button
+              label="Download next 5 chapters"
+              variant="outline"
+              icon={Download}
+              fullWidth
+              onPress={handleQueueNext}
+            />
+          ) : null}
           <Button label="Back to chapter list" variant="outline" fullWidth onPress={goBack} />
           <Button
             label="Open on the reader site"
@@ -508,7 +534,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
         </View>
       </View>
     );
-  }, [chapterDetail, goBack, handleNavNext, handleOpenWeb, insets.bottom, isBookmarked, toggleBookmark]);
+  }, [chapterDetail, goBack, handleNavNext, handleOpenWeb, handleQueueNext, insets.bottom, isBookmarked, toggleBookmark]);
 
   const formatChanged = isError && isReaderFormatError(error);
   const pageCount = pages.length;

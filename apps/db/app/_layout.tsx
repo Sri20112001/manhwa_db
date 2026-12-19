@@ -11,6 +11,7 @@ import { Lock } from '@manhwa/ui/icons';
 
 import { hydrateCache } from '@manhwa/api/cache';
 import { setAuthFailureHandler } from '@manhwa/api/client';
+import { startDownloadQueue } from '@manhwa/logic/downloads/queue';
 import { initLocalLibraryManifestSync } from '@manhwa/logic/localLibrary/manifest';
 import { queryClient } from '@manhwa/logic/query/client';
 import { startConnectivityMonitoring } from '@manhwa/logic/query/connectivity';
@@ -128,6 +129,7 @@ function RootNavigation() {
   useEffect(() => {
     startConnectivityMonitoring();
     initLocalLibraryManifestSync();
+    startDownloadQueue();
     void Promise.all([
       hydrateQueue().catch(() => {}),
       hydrateCache().catch(() => {}),
