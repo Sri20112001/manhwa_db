@@ -1,7 +1,12 @@
 import { localIdFromHistorySlug } from '@manhwa/logic/localLibrary/series';
 import type { LocalEntry, MappedSeriesRef } from '@manhwa/logic/localLibrary/store';
 import { upsertHistory, type ReadingHistoryEntry } from '@manhwa/logic/reading/history';
+import type { GalleryPanel } from '@manhwa/api/endpoints/gallery';
 import type { BookmarkCollection, BookmarkViewMode } from '@manhwa/logic/store/bookmarks.slice';
+import {
+  DEFAULT_READER_SETTINGS,
+  type ReaderSettings,
+} from '@manhwa/logic/store/readerPrefs.slice';
 import type { AccentColor, TextSize, ThemeMode } from '@manhwa/shared/types/filters';
 import type { ChapterBookmark } from '@manhwa/shared/types/models';
 
@@ -15,6 +20,17 @@ export interface PortableLocalMapping {
   mappedSeries: MappedSeriesRef | null;
 }
 
+/** A downloaded chapter, so a restore can download it again on the new device. */
+export interface PortableDownload {
+  slug: string;
+  chapter: number;
+  seriesTitle: string;
+}
+
+/**
+ * Version 1 backups. Fields added later (reader settings, gallery favorites, alerts, downloads)
+ * are optional, so older backup files still import.
+ */
 export interface InkShelfBackupV1 {
   schema: typeof BACKUP_SCHEMA_VERSION;
   exportedAt: string;
@@ -31,6 +47,10 @@ export interface InkShelfBackupV1 {
     accentColor: AccentColor;
   };
   localMappings: PortableLocalMapping[];
+  readerSettings?: Partial<ReaderSettings>;
+  favoritePanels?: GalleryPanel[];
+  chapterAlertsEnabled?: boolean;
+  downloads?: PortableDownload[];
 }
 
 export interface BackupSourceState {
@@ -45,6 +65,10 @@ export interface BackupSourceState {
   textSize: TextSize;
   accentColor: AccentColor;
   localItems: Record<string, LocalEntry>;
+  readerSettings?: ReaderSettings;
+  favoritePanels?: GalleryPanel[];
+  chapterAlertsEnabled?: boolean;
+  downloads?: PortableDownload[];
 }
 
 export interface BackupMergeResult {
@@ -60,10 +84,17 @@ export interface BackupMergeResult {
     accentColor: AccentColor;
   };
   localItems: Record<string, LocalEntry>;
+  /** Present when the backup carried reader settings. */
+  readerSettings: ReaderSettings | null;
+  favoritePanels: GalleryPanel[];
+  chapterAlertsEnabled: boolean | null;
+  /** Chapters downloaded on the old device that are not downloaded here. */
+  downloadsToRestore: PortableDownload[];
   stats: {
     bookmarksAdded: number;
     historyMerged: number;
     localMappingsApplied: number;
+    galleryFavoritesAdded: number;
   };
 }
 
@@ -104,7 +135,40 @@ export function buildBackupPayload(source: BackupSourceState): InkShelfBackupV1 
       accentColor: source.accentColor,
     },
     localMappings,
+    readerSettings: source.readerSettings ? { ...source.readerSettings } : undefined,
+    favoritePanels: source.favoritePanels ? [...source.favoritePanels] : undefined,
+    chapterAlertsEnabled: source.chapterAlertsEnabled,
+    downloads: source.downloads ? [...source.downloads] : undefined,
   };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Keeps only reader settings this version knows, with values of the right type. */
+function sanitizeReaderSettings(value: unknown): Partial<ReaderSettings> | undefined {
+  if (!isObject(value)) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(DEFAULT_READER_SETTINGS) as (keyof ReaderSettings)[]) {
+    if (key in value && typeof value[key] === typeof DEFAULT_READER_SETTINGS[key]) {
+      out[key] = value[key];
+    }
+  }
+  return out as Partial<ReaderSettings>;
+}
+
+function sanitizeDownloads(value: unknown): PortableDownload[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.filter(
+    (item): item is PortableDownload =>
+      isObject(item) &&
+      typeof item.slug === 'string' &&
+      item.slug.length > 0 &&
+      typeof item.chapter === 'number' &&
+      Number.isFinite(item.chapter) &&
+      typeof item.seriesTitle === 'string',
+  );
 }
 
 export function parseBackupJson(raw: string): InkShelfBackupV1 {
@@ -147,6 +211,13 @@ export function parseBackupJson(raw: string): InkShelfBackupV1 {
       accentColor: obj.settings?.accentColor ?? 'crimson',
     },
     localMappings: Array.isArray(obj.localMappings) ? obj.localMappings : [],
+    readerSettings: sanitizeReaderSettings(obj.readerSettings),
+    favoritePanels: Array.isArray(obj.favoritePanels)
+      ? obj.favoritePanels.filter((panel) => isObject(panel) && typeof panel.id === 'number')
+      : undefined,
+    chapterAlertsEnabled:
+      typeof obj.chapterAlertsEnabled === 'boolean' ? obj.chapterAlertsEnabled : undefined,
+    downloads: sanitizeDownloads(obj.downloads),
   };
 }
 
@@ -217,7 +288,28 @@ export function mergeBackupIntoState(
     }
   }
 
+  const currentPanels = current.favoritePanels ?? [];
+  const panelIds = new Set(currentPanels.map((panel) => panel.id));
+  const addedPanels = (backup.favoritePanels ?? []).filter((panel) => !panelIds.has(panel.id));
+
+  const downloaded = new Set(
+    (current.downloads ?? []).map((d) => `${d.slug.trim().toLowerCase()}::${d.chapter}`),
+  );
+  const restoreKeys = new Set<string>();
+  const downloadsToRestore = (backup.downloads ?? []).filter((d) => {
+    const key = `${d.slug.trim().toLowerCase()}::${d.chapter}`;
+    if (downloaded.has(key) || restoreKeys.has(key)) return false;
+    restoreKeys.add(key);
+    return true;
+  });
+
   return {
+    readerSettings: backup.readerSettings
+      ? { ...DEFAULT_READER_SETTINGS, ...current.readerSettings, ...backup.readerSettings }
+      : null,
+    favoritePanels: [...currentPanels, ...addedPanels],
+    chapterAlertsEnabled: backup.chapterAlertsEnabled ?? null,
+    downloadsToRestore,
     bookmarks: mergedBookmarks,
     favoriteChapterIds: Array.from(favoriteSet),
     bookmarkViewMode: backup.bookmarkViewMode,
@@ -230,6 +322,7 @@ export function mergeBackupIntoState(
       bookmarksAdded,
       historyMerged,
       localMappingsApplied,
+      galleryFavoritesAdded: addedPanels.length,
     },
   };
 }

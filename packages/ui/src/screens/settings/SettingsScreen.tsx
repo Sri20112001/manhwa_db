@@ -28,6 +28,7 @@ import {
   openGallery,
   useDownloadsStore,
 } from '@manhwa/logic/downloads';
+import { enqueueChapters } from '@manhwa/logic/downloads/queue';
 import { authenticateWithBiometrics, isBiometricAvailable } from '@manhwa/shared/lib/biometrics';
 import { hapticSelection, hapticSuccess, hapticWarning } from '@manhwa/shared/lib/haptics';
 import { estimateCacheBytes } from '@manhwa/shared/lib/storage';
@@ -40,6 +41,7 @@ import {
 } from '@manhwa/logic/updates/backgroundTask';
 import { checkForNewChapters } from '@manhwa/logic/updates/checker';
 import { formatDistanceToNowStrict } from 'date-fns';
+import { confirmAction } from '@manhwa/shared/lib/confirm';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { loadApiKey, maskApiKey, peekApiKey } from '@manhwa/shared/lib/secure';
 import type { AccentColor, TextSize, ThemeMode } from '@manhwa/shared/types/filters';
@@ -222,10 +224,39 @@ export function SettingsScreen() {
       const summary = await importBackupFromJsonFile();
       if (!summary) return;
       hapticSuccess();
-      pushToast(
-        `Merged ${summary.bookmarksAdded} bookmarks, ${summary.historyMerged} history, ${summary.localMappingsApplied} mappings`,
-        'success',
-      );
+      const parts = [
+        `${summary.bookmarksAdded} bookmarks`,
+        `${summary.historyMerged} history`,
+        `${summary.localMappingsApplied} mappings`,
+      ];
+      if (summary.galleryFavoritesAdded > 0) parts.push(`${summary.galleryFavoritesAdded} gallery favorites`);
+      if (summary.readerSettingsRestored) parts.push('reader settings');
+      pushToast(`Merged ${parts.join(', ')}`, 'success');
+      const restore = summary.downloadsToRestore;
+      if (restore.length > 0 && downloadsSupported) {
+        confirmAction(
+          {
+            title: 'Download chapters again?',
+            message: `The backup lists ${restore.length} downloaded ${restore.length === 1 ? 'chapter' : 'chapters'} that aren't on this device. Add them to the download queue?`,
+            confirmLabel: 'Queue downloads',
+          },
+          () => {
+            let added = 0;
+            const bySeries = new Map<string, typeof restore>();
+            for (const item of restore) {
+              bySeries.set(item.slug, [...(bySeries.get(item.slug) ?? []), item]);
+            }
+            for (const [slug, items] of bySeries) {
+              added += enqueueChapters(
+                slug,
+                items[0]!.seriesTitle,
+                items.map((item) => item.chapter),
+              );
+            }
+            pushToast(`Queued ${added} ${added === 1 ? 'chapter' : 'chapters'} to download`, 'success');
+          },
+        );
+      }
     } catch (err) {
       hapticWarning();
       pushToast(err instanceof Error ? err.message : 'Import failed', 'error');
@@ -481,12 +512,12 @@ export function SettingsScreen() {
 
         <ListSection
           title="Backup & sync"
-          footer="Reading status, progress, and lists sync automatically across devices with the same API key. Use JSON backup to transfer bookmarks, favorites, history, settings, and local series mappings."
+          footer="Reading status, progress, and lists sync automatically across devices with the same API key. Use JSON backup to move bookmarks, favorites, history, app and reader settings, gallery favorites, new chapter alerts, local series mappings, and your list of downloaded chapters (which can be downloaded again after import)."
         >
           <ListItem
             icon={Download}
             title="Export JSON backup"
-            subtitle="Save bookmarks, history, settings, and local mappings"
+            subtitle="Bookmarks, history, app and reader settings, gallery favorites, download list"
             onPress={() => void handleExportBackup()}
             trailing={
               <ListAction

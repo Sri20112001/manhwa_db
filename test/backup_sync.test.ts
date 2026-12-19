@@ -176,3 +176,65 @@ test('Backup - rejects invalid or unknown JSON schema', () => {
   assert.throws(() => parseBackupJson('not json'), /valid JSON/i);
   assert.throws(() => parseBackupJson('{"schema":"other.v1"}'), /Unsupported backup format/i);
 });
+
+test('backup carries reader settings, gallery favorites, alerts and the download list', () => {
+  const panel = { id: 7 } as unknown as import('@manhwa/api/endpoints/gallery').GalleryPanel;
+  const payload = buildBackupPayload(
+    makeSource({
+      readerSettings: {
+        readMode: 'paged',
+        fitToScreen: false,
+        keepAwake: true,
+        pageGap: 8,
+        dim: 0.2,
+        tapZones: false,
+        swipeChapters: true,
+        autoTrack: true,
+        volumeKeys: true,
+        autoScrollSpeed: 'fast',
+      },
+      favoritePanels: [panel],
+      chapterAlertsEnabled: true,
+      downloads: [{ slug: 'series-a', chapter: 3, seriesTitle: 'Series A' }],
+    }),
+  );
+  const parsed = parseBackupJson(JSON.stringify(payload));
+  assert.equal(parsed.readerSettings?.readMode, 'paged');
+  assert.equal(parsed.readerSettings?.autoScrollSpeed, 'fast');
+  assert.equal(parsed.chapterAlertsEnabled, true);
+
+  const merged = mergeBackupIntoState(
+    makeSource({ downloads: [], favoritePanels: [] }),
+    parsed,
+  );
+  assert.equal(merged.readerSettings?.volumeKeys, true);
+  assert.equal(merged.readerSettings?.pageGap, 8);
+  assert.equal(merged.stats.galleryFavoritesAdded, 1);
+  assert.equal(merged.chapterAlertsEnabled, true);
+  assert.deepEqual(merged.downloadsToRestore, [
+    { slug: 'series-a', chapter: 3, seriesTitle: 'Series A' },
+  ]);
+
+  // Chapters already downloaded here are not offered again.
+  const again = mergeBackupIntoState(
+    makeSource({ downloads: [{ slug: 'Series-A', chapter: 3, seriesTitle: 'Series A' }] }),
+    parsed,
+  );
+  assert.deepEqual(again.downloadsToRestore, []);
+});
+
+test('older backups without the new fields still import and leave settings alone', () => {
+  const legacy = JSON.stringify({ schema: BACKUP_SCHEMA_VERSION, bookmarks: [] });
+  const merged = mergeBackupIntoState(makeSource(), parseBackupJson(legacy));
+  assert.equal(merged.readerSettings, null);
+  assert.equal(merged.chapterAlertsEnabled, null);
+  assert.deepEqual(merged.downloadsToRestore, []);
+});
+
+test('unknown or mistyped reader settings in a backup are dropped', () => {
+  const raw = JSON.stringify({
+    schema: BACKUP_SCHEMA_VERSION,
+    readerSettings: { readMode: 'paged', dim: 'lots', hacked: true },
+  });
+  assert.deepEqual(parseBackupJson(raw).readerSettings, { readMode: 'paged' });
+});
