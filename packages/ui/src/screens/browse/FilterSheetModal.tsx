@@ -3,7 +3,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { RotateCcw } from '@manhwa/ui/icons';
 
-import { useGenreTags } from '@manhwa/logic/hooks/useGenreTags';
+import { useAvailableGenreTags, useGenreTags } from '@manhwa/logic/hooks/useGenreTags';
 import { useRootStore } from '@manhwa/logic/store';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
@@ -44,9 +44,22 @@ export function FilterSheetModal() {
   const resetFilters = useRootStore((state) => state.resetFilters);
   const { tags, isPending: tagsPending } = useGenreTags();
 
-  const tagOptions = tags.length > 0 ? tags : FALLBACK_TAG_OPTIONS;
-
   const [draft, setDraft] = useState<BrowseFilters>({ ...currentFilters });
+
+  // In "All" mode, only offer tags that still match something alongside the
+  // ones already picked (GET /tags/available). Picked tags always stay listed.
+  const narrowed = useAvailableGenreTags({
+    selected: draft.tags,
+    tagMode: draft.tagMode,
+    status: draft.status.length === 1 ? draft.status[0] : undefined,
+  });
+  const baseOptions = tags.length > 0 ? tags : FALLBACK_TAG_OPTIONS;
+  const tagOptions = narrowed
+    ? [
+        ...draft.tags,
+        ...baseOptions.filter((tag) => !draft.tags.includes(tag) && narrowed.includes(tag)),
+      ]
+    : baseOptions;
 
   const handleApply = () => {
     patchFilters(draft);

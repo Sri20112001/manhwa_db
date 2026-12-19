@@ -216,6 +216,14 @@ function RootNavigation() {
           }}
         />
         <Stack.Screen name="u/[uid]" options={{ headerShown: false }} />
+        <Stack.Screen name="discover/[feed]" options={{ headerShown: false }} />
+        <Stack.Screen name="creators/index" options={{ headerShown: false }} />
+        <Stack.Screen name="creators/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="chapters/index" options={{ headerShown: false }} />
+        <Stack.Screen name="chapters/tag/[tag]" options={{ headerShown: false }} />
+        <Stack.Screen name="chapter/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="reviews" options={{ headerShown: false }} />
+        <Stack.Screen name="follows/[uid]" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ title: 'Oops!' }} />
       </Stack>
       <ConnectivityBanner hidden={segments[0] === 'read' || segments[0] === '(auth)'} />

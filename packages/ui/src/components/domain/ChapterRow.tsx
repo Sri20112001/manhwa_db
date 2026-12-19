@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Bookmark, ChevronRight } from '@manhwa/ui/icons';
+import { useRouter } from 'expo-router';
+import { Bookmark, ChevronRight, Info } from '@manhwa/ui/icons';
 
 import { useChapterBookmark } from '@manhwa/logic/hooks/useBookmarks';
 import { chapterCoverKey, pickAndSaveChapterCover } from '@manhwa/logic/localLibrary/customCover';
@@ -36,6 +37,7 @@ export function ChapterRow({
   isLast = false,
 }: ChapterRowProps) {
   const { openChapter } = useCrossAppNav();
+  const router = useRouter();
   const colors = useThemeColors();
   const label = `Chapter ${chapterRange(chapter.chapterStart, chapter.chapterEnd)}`;
   const effectivePornhwaId = pornhwaId || chapter.pornhwaId || 0;
@@ -121,6 +123,20 @@ export function ChapterRow({
           </Pressable>
 
           <View className="flex-row items-center gap-sm">
+            {chapter.id > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Details for ${label}`}
+                hitSlop={8}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  router.push(`/chapter/${chapter.id}`);
+                }}
+                className="h-8 w-8 items-center justify-center rounded-full border border-border/80 bg-elevated/60 active:bg-elevated"
+              >
+                <Info size={14} strokeWidth={iconTokens.stroke} color={colors.muted} />
+              </Pressable>
+            ) : null}
             {bookmarkButton}
             <Pressable
               accessibilityRole="button"

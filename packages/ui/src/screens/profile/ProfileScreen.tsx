@@ -14,7 +14,9 @@ import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 
+import { ProfileCharactersTab } from './parts/ProfileCharactersTab';
 import { ProfileContributionsTab } from './parts/ProfileContributionsTab';
+import { ProfileFavoritesTab } from './parts/ProfileFavoritesTab';
 import { ProfileHeaderCard } from './parts/ProfileHeaderCard';
 import { ProfileListsTab } from './parts/ProfileListsTab';
 import { ProfileRatingsTab } from './parts/ProfileRatingsTab';
@@ -26,19 +28,26 @@ interface ProfileScreenProps {
 }
 
 const PROFILE_TABS = [
-  { id: 'tracking', label: 'Tracking' },
-  { id: 'reviews', label: 'Reviews' },
-  { id: 'ratings', label: 'Ratings' },
-  { id: 'lists', label: 'Lists' },
-  { id: 'contributions', label: 'Contributions' },
+  { id: 'tracking', label: 'Tracking', meOnly: false },
+  { id: 'favorites', label: 'Favourites', meOnly: true },
+  { id: 'reviews', label: 'Reviews', meOnly: false },
+  { id: 'ratings', label: 'Ratings', meOnly: false },
+  { id: 'characters', label: 'Characters', meOnly: false },
+  { id: 'lists', label: 'Lists', meOnly: false },
+  { id: 'contributions', label: 'Contributions', meOnly: false },
 ] as const;
 
 type ProfileTab = (typeof PROFILE_TABS)[number]['id'];
 
-const TAB_CONTENT: Record<ProfileTab, (props: { uid: string }) => React.ReactElement> = {
+const TAB_CONTENT: Record<
+  ProfileTab,
+  (props: { uid: string; isMe: boolean }) => React.ReactElement
+> = {
   tracking: ProfileTrackingTab,
+  favorites: ProfileFavoritesTab,
   reviews: ProfileReviewsTab,
   ratings: ProfileRatingsTab,
+  characters: ProfileCharactersTab,
   lists: ProfileListsTab,
   contributions: ProfileContributionsTab,
 };
@@ -142,7 +151,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
           showsHorizontalScrollIndicator={false}
           contentContainerClassName="gap-xs px-lg pt-lg"
         >
-          {PROFILE_TABS.map((tab) => (
+          {PROFILE_TABS.filter((tab) => isMe || !tab.meOnly).map((tab) => (
             <Chip
               key={tab.id}
               label={tab.label}
@@ -157,7 +166,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
         </ScrollView>
 
         <View className="p-lg">
-          <TabContent uid={effectiveUid} />
+          <TabContent uid={effectiveUid} isMe={isMe} />
         </View>
       </ScrollView>
     </Screen>

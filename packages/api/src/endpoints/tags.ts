@@ -19,7 +19,7 @@ export function listTagsByType(type: TagType) {
 }
 
 export interface AvailableTagsParams extends QueryParams {
-  type: TagType;
+  type: Exclude<TagType, 'chapter'>;
   selectedTags?: string;
   tagMode?: 'any' | 'all';
   status?: string;
@@ -27,9 +27,5 @@ export interface AvailableTagsParams extends QueryParams {
 }
 
 export function getAvailableTags(params: AvailableTagsParams) {
-  const { selectedTags, ...rest } = params;
-  return apiRequest<Single<string[]>>({
-    url: '/tags/available',
-    params: { ...rest, ...(selectedTags ? { tags: selectedTags } : {}) },
-  });
+  return apiRequest<Single<string[]>>({ url: '/tags/available', params });
 }

@@ -21,8 +21,12 @@ export function getCharacter(id: number) {
   return apiRequest<Single<CharacterDTO>>({ url: `/characters/${id}` });
 }
 
+export type ChapterDetailDTO = ChapterDTO & {
+  pornhwa: { id: number; title: string; slug: string; coverImage?: string | null };
+};
+
 export function getChapter(id: number) {
-  return apiRequest<Single<ChapterDTO>>({ url: `/chapters/${id}` });
+  return apiRequest<Single<ChapterDetailDTO>>({ url: `/chapters/${id}` });
 }
 
 export function getCharacterRatings(characterId: number, params: QueryParams = {}) {

@@ -16,12 +16,18 @@ interface ProfileHeaderCardProps {
   isMe: boolean;
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   return (
-    <View className="flex-1 items-center gap-0.5">
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${value} ${label}`}
+      onPress={onPress}
+      disabled={!onPress}
+      className="flex-1 items-center gap-0.5 rounded-md py-xs active:bg-elevated"
+    >
       <Text className="font-inter-bold text-h2 text-foreground">{value}</Text>
       <Text className="text-micro text-muted">{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -68,6 +74,7 @@ export function ProfileHeaderCard({
   contributionsCount,
   isMe,
 }: ProfileHeaderCardProps) {
+  const router = useRouter();
   const colors = useThemeColors();
   const { total: bookmarkTotal } = useBookmarks();
   const historyCount = useRootStore((state) => state.readingHistory.length);
@@ -110,9 +117,25 @@ export function ProfileHeaderCard({
         ) : null}
 
         <View className="flex-row items-center border-t border-border/60 pt-md">
-          <Stat value={profile?.followingCount ?? 0} label="Following" />
+          <Stat
+            value={profile?.followingCount ?? 0}
+            label="Following"
+            onPress={
+              profile?.uid
+                ? () => router.push(`/follows/${encodeURIComponent(profile.uid)}?mode=following`)
+                : undefined
+            }
+          />
           <View className="h-7 w-px bg-border" />
-          <Stat value={profile?.followerCount ?? 0} label="Followers" />
+          <Stat
+            value={profile?.followerCount ?? 0}
+            label="Followers"
+            onPress={
+              profile?.uid
+                ? () => router.push(`/follows/${encodeURIComponent(profile.uid)}?mode=followers`)
+                : undefined
+            }
+          />
           <View className="h-7 w-px bg-border" />
           <Stat value={contributionsCount} label="Contributions" />
         </View>

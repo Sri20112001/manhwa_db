@@ -9,10 +9,13 @@ import {
   Dices,
   FolderOpen,
   Image,
+  Layers,
   ListOrdered,
+  MessageSquare,
   Play,
   Shuffle,
   Trophy,
+  Users,
 } from '@manhwa/ui/icons';
 
 import { useVisibleReadingHistory } from '@manhwa/logic/hooks/useVisibleReadingHistory';
@@ -295,6 +298,33 @@ export function DiscoverScreen() {
               <ListOrdered size={15} color={colors.primary} />
               <Text className="font-inter-semibold text-caption text-foreground">Tier Lists</Text>
             </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open community reviews"
+              onPress={() => router.push('/reviews')}
+              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
+            >
+              <MessageSquare size={15} color={colors.primary} />
+              <Text className="font-inter-semibold text-caption text-foreground">Reviews</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Search chapters by tag"
+              onPress={() => router.push('/chapters')}
+              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
+            >
+              <Layers size={15} color={colors.primary} />
+              <Text className="font-inter-semibold text-caption text-foreground">Chapters</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Browse authors and artists"
+              onPress={() => router.push('/creators')}
+              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
+            >
+              <Users size={15} color={colors.primary} />
+              <Text className="font-inter-semibold text-caption text-foreground">Creators</Text>
+            </Pressable>
           </ScrollView>
 
           {isError && sections.every((s) => s.data.length === 0) ? (
@@ -311,7 +341,7 @@ export function DiscoverScreen() {
             <View key={section.key} className="mt-xl">
               <SectionHeader
                 title={section.title}
-                onPress={() => router.push('/(tabs)/browse')}
+                onPress={() => router.push(`/discover/${section.key}`)}
                 accessibilityLabel={`View all ${section.title}`}
               />
               {section.isPending && section.data.length === 0 ? (

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import type { SeriesDetail } from '@manhwa/shared/types/models';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
@@ -7,6 +8,7 @@ import { ExternalLink } from '@manhwa/ui/icons';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 export function SeriesInfoTab({ series }: { series: SeriesDetail }) {
+  const router = useRouter();
   const colors = useThemeColors();
   const [showFullSynopsis, setShowFullSynopsis] = useState(false);
 
@@ -41,13 +43,17 @@ export function SeriesInfoTab({ series }: { series: SeriesDetail }) {
           <Text className="text-h3 font-inter-bold text-foreground">Creators</Text>
           <View className="flex-row flex-wrap gap-sm">
             {series.creators.map((c, index) => (
-              <View
+              <Pressable
                 key={`${c.id}-${c.role}-${index}`}
-                className="rounded-md border border-border bg-card px-md py-xs"
+                accessibilityRole="button"
+                accessibilityLabel={`${c.canonicalName}, ${c.role}`}
+                disabled={!c.id}
+                onPress={() => router.push(`/creators/${c.id}`)}
+                className="rounded-md border border-border bg-card px-md py-xs active:bg-elevated"
               >
                 <Text className="text-body font-inter-medium text-foreground">{c.canonicalName}</Text>
                 <Text className="text-micro text-muted">{c.role}</Text>
-              </View>
+              </Pressable>
             ))}
           </View>
         </View>
