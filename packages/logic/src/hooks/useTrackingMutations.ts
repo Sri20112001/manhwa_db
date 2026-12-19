@@ -10,9 +10,12 @@ import {
   enqueueRating,
   enqueueTrackingAction,
   enqueueTrackingDelete,
+  enqueueTrackingProgress,
   enqueueTrackingStatus,
 } from '@manhwa/logic/usecases/queueTrackingWrite';
+import { buildManualProgressUpdate } from '@manhwa/logic/reading/progress';
 import type { TrackingStatus } from '@manhwa/shared/constants/status';
+import type { TrackingEntry } from '@manhwa/shared/types/models';
 
 import { queryKeys } from '../query/keys';
 
@@ -40,6 +43,20 @@ export function useTrackingMutations() {
     enqueueTrackingAction(identifier, 'increment-chapter');
   }, []);
 
+  /**
+   * Sets the chapter count to an exact number the user typed in. Returns
+   * false when the number is invalid or already the saved progress.
+   */
+  const setProgress = useCallback(
+    (identifier: string, entry: TrackingEntry | null, chapter: number): boolean => {
+      const body = buildManualProgressUpdate(entry, chapter);
+      if (!body) return false;
+      enqueueTrackingProgress(identifier, body);
+      return true;
+    },
+    [],
+  );
+
   const markCompleted = useCallback((identifier: string) => {
     enqueueTrackingAction(identifier, 'mark-completed');
   }, []);
@@ -48,7 +65,16 @@ export function useTrackingMutations() {
     enqueueTrackingAction(identifier, 'start-rereading');
   }, []);
 
-  return { setStatus, remove, favorite, rate, incrementChapter, markCompleted, startRereading };
+  return {
+    setStatus,
+    remove,
+    favorite,
+    rate,
+    incrementChapter,
+    setProgress,
+    markCompleted,
+    startRereading,
+  };
 }
 
 export function useFavorite(identifier: string) {

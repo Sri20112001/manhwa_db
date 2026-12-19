@@ -1,6 +1,13 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Heart, Image as ImageIcon, PlusSquare, Star, type LucideIcon } from '@manhwa/ui/icons';
+import {
+  Heart,
+  Image as ImageIcon,
+  Pencil,
+  PlusSquare,
+  Star,
+  type LucideIcon,
+} from '@manhwa/ui/icons';
 
 import type { TrackingStatus } from '@manhwa/shared/constants/status';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
@@ -26,7 +33,9 @@ interface SeriesActionRowProps {
   seriesId: number;
   seriesTitle: string;
   isFavorited: boolean;
+  currentChapter: number | null;
   onIncrementChapter: () => void;
+  onEditProgress: () => void;
   onToggleFavorite: () => void;
 }
 
@@ -75,7 +84,9 @@ export function SeriesActionRow({
   seriesId,
   seriesTitle,
   isFavorited,
+  currentChapter,
   onIncrementChapter,
+  onEditProgress,
   onToggleFavorite,
 }: SeriesActionRowProps) {
   const router = useRouter();
@@ -83,6 +94,12 @@ export function SeriesActionRow({
 
   return (
     <View className="mx-lg mt-md flex-row items-center rounded-2xl border border-border bg-card p-xs">
+      <ActionTile
+        icon={Pencil}
+        label={`Ch ${currentChapter ?? 0}`}
+        accessibilityLabel={`Chapters read: ${currentChapter ?? 0}. Set progress`}
+        onPress={onEditProgress}
+      />
       <ActionTile
         icon={PlusSquare}
         label="+1 Ch."

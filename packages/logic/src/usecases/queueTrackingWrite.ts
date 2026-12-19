@@ -119,6 +119,9 @@ export function enqueueTrackingAction(
       ...entry,
       currentChapter: (entry.currentChapter ?? 0) + 1,
     }));
+    queryClient.setQueryData<TrackingEntry | null>(['tracking', 'entry', identifier], (entry) =>
+      entry ? { ...entry, currentChapter: (entry.currentChapter ?? 0) + 1 } : entry,
+    );
   }
   if (action === 'mark-completed') {
     patchTrackingCaches(identifier, (entry) => ({ ...entry, status: 'completed' }));
