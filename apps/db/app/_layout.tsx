@@ -11,12 +11,18 @@ import { Lock } from '@manhwa/ui/icons';
 
 import { hydrateCache } from '@manhwa/api/cache';
 import { setAuthFailureHandler } from '@manhwa/api/client';
+import { startDownloadQueue } from '@manhwa/logic/downloads/queue';
 import { initLocalLibraryManifestSync } from '@manhwa/logic/localLibrary/manifest';
 import { queryClient } from '@manhwa/logic/query/client';
 import { startConnectivityMonitoring } from '@manhwa/logic/query/connectivity';
 import { hydrateQueue } from '@manhwa/logic/query/mutations.queue';
 import { persistOptions } from '@manhwa/logic/query/persistence';
 import { useRootStore } from '@manhwa/logic/store';
+import {
+  listenForChapterAlertTaps,
+  setChapterCheckScheduled,
+} from '@manhwa/logic/updates/backgroundTask';
+import { checkForNewChapters } from '@manhwa/logic/updates/checker';
 import { disconnectAccount, refreshSession } from '@manhwa/logic/usecases/connectAccount';
 import { IS_GALLERY_APP } from '@manhwa/shared/constants/variant';
 import { authenticateWithBiometrics, isBiometricAvailable } from '@manhwa/shared/lib/biometrics';
@@ -40,6 +46,7 @@ function RootNavigation() {
   const segments = useSegments();
   const hasKey = useRootStore((state) => state.hasKey);
   const biometricLockEnabled = useRootStore((state) => state.biometricLockEnabled);
+  const chapterAlertsEnabled = useRootStore((state) => state.chapterAlertsEnabled);
   const themeMode = useThemeMode();
   const themeColors = useThemeColors();
   const [storeHydrated, setStoreHydrated] = useState(false);
@@ -90,6 +97,24 @@ function RootNavigation() {
 
   const showBiometricGate = biometricLockEnabled && locked;
 
+  // New-chapter alerts: keep the background check in step with the setting, check when the app
+  // comes to the front, and open the series when an alert is tapped.
+  useEffect(() => {
+    if (!storeHydrated || IS_GALLERY_APP || Platform.OS === 'web') return;
+    void setChapterCheckScheduled(chapterAlertsEnabled).catch(() => {});
+    if (!chapterAlertsEnabled) return;
+    void checkForNewChapters();
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') void checkForNewChapters();
+    });
+    return () => sub.remove();
+  }, [storeHydrated, chapterAlertsEnabled]);
+
+  useEffect(() => {
+    if (IS_GALLERY_APP || Platform.OS === 'web') return;
+    return listenForChapterAlertTaps((url) => router.push(url as never));
+  }, [router]);
+
   useEffect(() => {
     if (IS_GALLERY_APP) return;
     setAuthFailureHandler(async (failedKey) => {
@@ -104,6 +129,7 @@ function RootNavigation() {
   useEffect(() => {
     startConnectivityMonitoring();
     initLocalLibraryManifestSync();
+    startDownloadQueue();
     void Promise.all([
       hydrateQueue().catch(() => {}),
       hydrateCache().catch(() => {}),

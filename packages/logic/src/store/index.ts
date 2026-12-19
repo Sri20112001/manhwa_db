@@ -7,6 +7,7 @@ import { STORAGE_KEYS } from '@manhwa/shared/lib/storage';
 
 import { createAuthSlice, type AuthSlice } from './auth.slice';
 import { createBookmarksSlice, type BookmarksSlice } from './bookmarks.slice';
+import { createChapterAlertsSlice, type ChapterAlertsSlice } from './chapterAlerts.slice';
 import { createBrowseFiltersSlice, type BrowseFiltersSlice } from './browseFilters.slice';
 import {
   createGalleryFavoritesSlice,
@@ -34,6 +35,7 @@ export type RootState = AuthSlice &
   ReadingHistorySlice &
   NotificationsSlice &
   GalleryFavoritesSlice &
+  ChapterAlertsSlice &
   ToastSlice;
 
 export const useRootStore = create<RootState>()(
@@ -51,6 +53,7 @@ export const useRootStore = create<RootState>()(
       ...createReadingHistorySlice(...args),
       ...createNotificationsSlice(...args),
       ...createGalleryFavoritesSlice(...args),
+      ...createChapterAlertsSlice(...args),
       ...createToastSlice(...args),
     }),
     {
@@ -87,6 +90,11 @@ export const useRootStore = create<RootState>()(
         readingHistory: state.readingHistory,
         readNotificationIds: state.readNotificationIds,
         notificationsLastSeenAt: state.notificationsLastSeenAt,
+        chapterAlertsEnabled: state.chapterAlertsEnabled,
+        chapterCounts: state.chapterCounts,
+        chapterAlerts: state.chapterAlerts,
+        seenChapterAlertIds: state.seenChapterAlertIds,
+        chapterCheckAt: state.chapterCheckAt,
       }),
     },
   ),

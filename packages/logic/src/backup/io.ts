@@ -3,15 +3,25 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
+import { useDownloadsStore } from '@manhwa/logic/downloads/store';
 import { useLocalLibraryStore } from '@manhwa/logic/localLibrary/store';
 import { useRootStore } from '@manhwa/logic/store';
 
-import { buildBackupPayload, mergeBackupIntoState, parseBackupJson } from './schema';
+import {
+  buildBackupPayload,
+  mergeBackupIntoState,
+  parseBackupJson,
+  type PortableDownload,
+} from './schema';
 
 export interface BackupImportSummary {
   bookmarksAdded: number;
   historyMerged: number;
   localMappingsApplied: number;
+  galleryFavoritesAdded: number;
+  readerSettingsRestored: boolean;
+  /** Chapters that were downloaded on the old device; the app offers to download them again. */
+  downloadsToRestore: PortableDownload[];
 }
 
 function backupFileName(): string {
@@ -34,11 +44,20 @@ function getCurrentSourceState() {
     textSize: root.textSize,
     accentColor: root.accentColor,
     localItems: local.items,
+    readerSettings: root.readerSettings,
+    favoritePanels: root.favoritePanels,
+    chapterAlertsEnabled: root.chapterAlertsEnabled,
+    downloads: Object.values(useDownloadsStore.getState().items).map((item) => ({
+      slug: item.slug,
+      chapter: item.chapter,
+      seriesTitle: item.seriesTitle,
+    })),
   };
 }
 
 /**
- * Exports bookmarks, favorites, reading history, settings, and local series mappings
+ * Exports bookmarks, favorites, reading history, app and reader settings, gallery favorites,
+ * the list of downloaded chapters, and local series mappings
  * as a portable `.json` backup file for saving or transferring to another device.
  */
 export async function exportBackupToJsonFile(): Promise<{ filename: string }> {
@@ -112,11 +131,20 @@ export async function importBackupFromJsonFile(): Promise<BackupImportSummary | 
     themeMode: merged.settings.themeMode,
     textSize: merged.settings.textSize,
     accentColor: merged.settings.accentColor,
+    favoritePanels: merged.favoritePanels,
+    ...(merged.readerSettings ? { readerSettings: merged.readerSettings } : {}),
+    ...(merged.chapterAlertsEnabled !== null
+      ? { chapterAlertsEnabled: merged.chapterAlertsEnabled }
+      : {}),
   });
 
   useLocalLibraryStore.setState({
     items: merged.localItems,
   });
 
-  return merged.stats;
+  return {
+    ...merged.stats,
+    readerSettingsRestored: merged.readerSettings !== null,
+    downloadsToRestore: merged.downloadsToRestore,
+  };
 }

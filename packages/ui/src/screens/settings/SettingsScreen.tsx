@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import {
   ArrowLeft,
+  Bell,
   Check,
   Download,
   ExternalLink,
@@ -27,12 +28,20 @@ import {
   openGallery,
   useDownloadsStore,
 } from '@manhwa/logic/downloads';
+import { enqueueChapters } from '@manhwa/logic/downloads/queue';
 import { authenticateWithBiometrics, isBiometricAvailable } from '@manhwa/shared/lib/biometrics';
 import { hapticSelection, hapticSuccess, hapticWarning } from '@manhwa/shared/lib/haptics';
 import { estimateCacheBytes } from '@manhwa/shared/lib/storage';
 import { formatBytes } from '@manhwa/shared/lib/format';
 import { disconnectAccount } from '@manhwa/logic/usecases/connectAccount';
 import { useRootStore } from '@manhwa/logic/store';
+import {
+  requestChapterAlertPermission,
+  setChapterCheckScheduled,
+} from '@manhwa/logic/updates/backgroundTask';
+import { checkForNewChapters } from '@manhwa/logic/updates/checker';
+import { formatDistanceToNowStrict } from 'date-fns';
+import { confirmAction } from '@manhwa/shared/lib/confirm';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { loadApiKey, maskApiKey, peekApiKey } from '@manhwa/shared/lib/secure';
 import type { AccentColor, TextSize, ThemeMode } from '@manhwa/shared/types/filters';
@@ -72,6 +81,10 @@ export function SettingsScreen() {
   const setTextSize = useRootStore((state) => state.setTextSize);
   const setAccentColor = useRootStore((state) => state.setAccentColor);
   const setBiometricLockEnabled = useRootStore((state) => state.setBiometricLockEnabled);
+  const chapterAlertsEnabled = useRootStore((state) => state.chapterAlertsEnabled);
+  const setChapterAlertsEnabled = useRootStore((state) => state.setChapterAlertsEnabled);
+  const chapterCheckAt = useRootStore((state) => state.chapterCheckAt);
+  const [checkingChapters, setCheckingChapters] = useState(false);
   const pushToast = useRootStore((state) => state.pushToast);
 
   const downloads = useDownloadsStore((state) => state.items);
@@ -154,6 +167,41 @@ export function SettingsScreen() {
     }
   };
 
+  const handleToggleChapterAlerts = async (next: boolean) => {
+    hapticSelection();
+    if (!next) {
+      setChapterAlertsEnabled(false);
+      void setChapterCheckScheduled(false).catch(() => {});
+      pushToast('New chapter alerts turned off', 'info');
+      return;
+    }
+    const allowed = await requestChapterAlertPermission();
+    setChapterAlertsEnabled(true);
+    void setChapterCheckScheduled(true).catch(() => {});
+    pushToast(
+      allowed
+        ? 'You will be notified when series you read get new chapters'
+        : 'Alerts will show in Notifications. Allow notifications in system settings to get them on your phone.',
+      allowed ? 'success' : 'info',
+    );
+  };
+
+  const handleCheckChaptersNow = async () => {
+    if (checkingChapters) return;
+    setCheckingChapters(true);
+    try {
+      const alerts = await checkForNewChapters({ force: true });
+      pushToast(
+        alerts.length === 0
+          ? 'No new chapters yet'
+          : `Found new chapters in ${alerts.length} series`,
+        alerts.length === 0 ? 'info' : 'success',
+      );
+    } finally {
+      setCheckingChapters(false);
+    }
+  };
+
   const handleExportBackup = async () => {
     if (backupBusy) return;
     setBackupBusy(true);
@@ -176,10 +224,39 @@ export function SettingsScreen() {
       const summary = await importBackupFromJsonFile();
       if (!summary) return;
       hapticSuccess();
-      pushToast(
-        `Merged ${summary.bookmarksAdded} bookmarks, ${summary.historyMerged} history, ${summary.localMappingsApplied} mappings`,
-        'success',
-      );
+      const parts = [
+        `${summary.bookmarksAdded} bookmarks`,
+        `${summary.historyMerged} history`,
+        `${summary.localMappingsApplied} mappings`,
+      ];
+      if (summary.galleryFavoritesAdded > 0) parts.push(`${summary.galleryFavoritesAdded} gallery favorites`);
+      if (summary.readerSettingsRestored) parts.push('reader settings');
+      pushToast(`Merged ${parts.join(', ')}`, 'success');
+      const restore = summary.downloadsToRestore;
+      if (restore.length > 0 && downloadsSupported) {
+        confirmAction(
+          {
+            title: 'Download chapters again?',
+            message: `The backup lists ${restore.length} downloaded ${restore.length === 1 ? 'chapter' : 'chapters'} that aren't on this device. Add them to the download queue?`,
+            confirmLabel: 'Queue downloads',
+          },
+          () => {
+            let added = 0;
+            const bySeries = new Map<string, typeof restore>();
+            for (const item of restore) {
+              bySeries.set(item.slug, [...(bySeries.get(item.slug) ?? []), item]);
+            }
+            for (const [slug, items] of bySeries) {
+              added += enqueueChapters(
+                slug,
+                items[0]!.seriesTitle,
+                items.map((item) => item.chapter),
+              );
+            }
+            pushToast(`Queued ${added} ${added === 1 ? 'chapter' : 'chapters'} to download`, 'success');
+          },
+        );
+      }
     } catch (err) {
       hapticWarning();
       pushToast(err instanceof Error ? err.message : 'Import failed', 'error');
@@ -368,6 +445,48 @@ export function SettingsScreen() {
           </ListSection>
         ) : null}
 
+        {Platform.OS !== 'web' ? (
+          <ListSection
+            title="New chapter alerts"
+            footer="Checks the series you've read or bookmarked a few times a day and notifies you when new chapters appear. Your phone decides exactly when the check runs."
+          >
+            <ListItem
+              icon={Bell}
+              title="Notify me about new chapters"
+              subtitle={
+                chapterAlertsEnabled
+                  ? chapterCheckAt
+                    ? `Last checked ${formatDistanceToNowStrict(chapterCheckAt, { addSuffix: true })}`
+                    : 'Waiting for the first check'
+                  : 'Off'
+              }
+              trailing={
+                <Switch
+                  value={chapterAlertsEnabled}
+                  onValueChange={(next) => void handleToggleChapterAlerts(next)}
+                  trackColor={{ false: themeColors.surface, true: themeColors.primary }}
+                  thumbColor={chapterAlertsEnabled ? themeColors.foreground : themeColors.muted}
+                  accessibilityLabel="Toggle new chapter alerts"
+                />
+              }
+            />
+            {chapterAlertsEnabled ? (
+              <ListItem
+                icon={Check}
+                title="Check now"
+                subtitle="Look for new chapters right away"
+                trailing={
+                  <ListAction
+                    label={checkingChapters ? 'Checking…' : 'Check'}
+                    accessibilityLabel="Check for new chapters now"
+                    onPress={() => void handleCheckChaptersNow()}
+                  />
+                }
+              />
+            ) : null}
+          </ListSection>
+        ) : null}
+
         <ListSection title="Storage">
           <ListItem
             icon={HardDrive}
@@ -393,12 +512,12 @@ export function SettingsScreen() {
 
         <ListSection
           title="Backup & sync"
-          footer="Reading status, progress, and lists sync automatically across devices with the same API key. Use JSON backup to transfer bookmarks, favorites, history, settings, and local series mappings."
+          footer="Reading status, progress, and lists sync automatically across devices with the same API key. Use JSON backup to move bookmarks, favorites, history, app and reader settings, gallery favorites, new chapter alerts, local series mappings, and your list of downloaded chapters (which can be downloaded again after import)."
         >
           <ListItem
             icon={Download}
             title="Export JSON backup"
-            subtitle="Save bookmarks, history, settings, and local mappings"
+            subtitle="Bookmarks, history, app and reader settings, gallery favorites, download list"
             onPress={() => void handleExportBackup()}
             trailing={
               <ListAction

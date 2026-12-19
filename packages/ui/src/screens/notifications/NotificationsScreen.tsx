@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { ArrowLeft, Check } from '@manhwa/ui/icons';
@@ -14,6 +14,8 @@ import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { SkeletonSeriesRow } from '@manhwa/ui/components/feedback/Skeleton';
 import { CheckCircle as EmptyCheckCircle } from '@manhwa/ui/icons';
 
+import { ChapterAlertsSection } from './parts/ChapterAlertsSection';
+
 export function NotificationsScreen() {
   const router = useRouter();
   const readNotificationIds = useRootStore((state) => state.readNotificationIds);
@@ -23,8 +25,12 @@ export function NotificationsScreen() {
   const { items, isPending, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isRefetching } =
     useActivity();
 
+  const chapterAlerts = useRootStore((state) => state.chapterAlerts);
+  const markChapterAlertsSeen = useRootStore((state) => state.markChapterAlertsSeen);
+
   const handleMarkAllRead = () => {
     markAllNotificationsRead(items.map((it) => String(it.id)));
+    markChapterAlertsSeen(chapterAlerts.map((alert) => alert.id));
   };
 
   return (
@@ -40,7 +46,7 @@ export function NotificationsScreen() {
         }
         title="Notifications"
         right={
-          items.length > 0 ? (
+          items.length > 0 || chapterAlerts.length > 0 ? (
             <IconButton
               icon={Check}
               accessibilityLabel="Mark all as read"
@@ -50,7 +56,11 @@ export function NotificationsScreen() {
         }
       />
 
-      {isPending && items.length === 0 ? (
+      {items.length === 0 && chapterAlerts.length > 0 ? (
+        <ScrollView>
+          <ChapterAlertsSection />
+        </ScrollView>
+      ) : isPending && items.length === 0 ? (
         <View className="gap-md p-lg">
           <SkeletonSeriesRow />
           <SkeletonSeriesRow />
@@ -76,6 +86,7 @@ export function NotificationsScreen() {
         <FlashList
           data={items}
           keyExtractor={(item) => String(item.id)}
+          ListHeaderComponent={ChapterAlertsSection}
           refreshing={isRefetching}
           onRefresh={refetch}
           renderItem={({ item }) => {

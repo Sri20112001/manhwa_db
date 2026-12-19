@@ -38,6 +38,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-secure-store',
     'expo-image',
     'expo-status-bar',
+    'expo-background-task',
+    [
+      'expo-notifications',
+      {
+        color: '#0B0D11',
+      },
+    ],
     [
       'expo-media-library',
       {

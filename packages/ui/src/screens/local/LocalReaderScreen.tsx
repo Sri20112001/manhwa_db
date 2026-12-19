@@ -2,11 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   Text,
   useWindowDimensions,
   View,
-  type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -16,17 +14,29 @@ import { StatusBar } from 'expo-status-bar';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useReaderSettings } from '@manhwa/logic/hooks/useReadingSession';
 import { ensureLocalEntryPagesExtracted } from '@manhwa/logic/localLibrary/importer';
 import { localHistorySlug, localSeriesSequence } from '@manhwa/logic/localLibrary/series';
 import { useLocalLibraryStore } from '@manhwa/logic/localLibrary/store';
+import { useVolumeKeys } from '@manhwa/logic/reading/volumeKeys';
 import { useRootStore } from '@manhwa/logic/store';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
+import { ZoomableReader } from '@manhwa/ui/components/reader/ZoomableReader';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
-import { ArrowLeft, ChevronLeft, ChevronRight, Link2, SlidersHorizontal } from '@manhwa/ui/icons';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Link2,
+  Pause,
+  Play,
+  SlidersHorizontal,
+} from '@manhwa/ui/icons';
 import { PageScrubber } from '@manhwa/ui/screens/reader/parts/PageScrubber';
 import { ReaderSettingsSheet } from '@manhwa/ui/screens/reader/parts/ReaderSettingsSheet';
+import { useAutoScroll } from '@manhwa/ui/screens/reader/parts/useAutoScroll';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 interface LocalReaderScreenProps {
@@ -55,7 +65,7 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
 
   const itemsMap = useLocalLibraryStore((state) => state.items);
   const entry = itemsMap[id];
-  const settings = useRootStore((state) => state.readerSettings);
+  const settings = useReaderSettings();
   const recordReading = useRootStore((state) => state.recordReading);
   const readingHistory = useRootStore((state) => state.readingHistory);
   const colors = useThemeColors();
@@ -78,6 +88,8 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
   const [currentPage, setCurrentPage] = useState(() => savedPage);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [pageSizes, setPageSizes] = useState<Record<number, { width: number; height: number }>>({});
+  const [zoomScale, setZoomScale] = useState(1);
+  const zoomed = zoomScale > 1.02;
   const listRef = useRef<FlatList>(null);
   const scrollY = useRef(0);
   const didInitialScrollRef = useRef(false);
@@ -138,7 +150,7 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
       offsets.push(total);
       total += h;
     }
-    return { heights, offsets };
+    return { heights, offsets, total };
   }, [gap, pageSizes, pages, readerWidth]);
 
   // Sync local reading progress into readingHistory so local series appear in Continue Reading.
@@ -207,25 +219,65 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
 
   const scrollByScreen = useCallback(
     (direction: 1 | -1) => {
-      const next = Math.max(0, scrollY.current + direction * height * TAP_SCROLL);
+      // While zoomed, one screen covers less of the list.
+      const distance = (height * TAP_SCROLL) / Math.max(1, zoomScale);
+      const next = Math.max(0, scrollY.current + direction * distance);
       listRef.current?.scrollToOffset({ offset: next, animated: true });
     },
-    [height],
+    [height, zoomScale],
   );
 
-  const handlePageTap = useCallback(
-    (event: GestureResponderEvent) => {
-      if (!settings.tapZones) {
+  const { autoScrolling, pauseAutoScroll, toggleAutoScroll } = useAutoScroll({
+    listRef,
+    scrollY,
+    speed: settings.autoScrollSpeed,
+    maxOffset: Math.max(0, layout.total - height * 0.6),
+    available: !isPaged && pages.length > 0,
+  });
+
+  useEffect(() => {
+    pauseAutoScroll();
+  }, [id, pauseAutoScroll]);
+
+  const handleTap = useCallback(
+    (_x: number, y: number) => {
+      if (autoScrolling) {
+        pauseAutoScroll();
+        return;
+      }
+      if (isPaged || !settings.tapZones) {
         setHudVisible((prev) => !prev);
         return;
       }
-      const y = event.nativeEvent.pageY;
       if (y < height * TAP_ZONE) scrollByScreen(-1);
       else if (y > height * (1 - TAP_ZONE)) scrollByScreen(1);
       else setHudVisible((prev) => !prev);
     },
-    [height, scrollByScreen, settings.tapZones],
+    [autoScrolling, height, isPaged, pauseAutoScroll, scrollByScreen, settings.tapZones],
   );
+
+  const goToNextEntry = useCallback(() => {
+    if (nextEntry) router.replace(`/local-read/${nextEntry.id}` as never);
+  }, [nextEntry, router]);
+
+  const handleVolumeKey = useCallback(
+    (direction: 'up' | 'down') => {
+      const forward = direction === 'down';
+      pauseAutoScroll();
+      if (isPaged) {
+        const target = currentPage + (forward ? 1 : -1);
+        if (target >= pages.length) goToNextEntry();
+        else if (target >= 0) listRef.current?.scrollToIndex({ index: target, animated: true });
+        return;
+      }
+      const atEnd = scrollY.current + height >= layout.total - 40;
+      if (forward && atEnd) goToNextEntry();
+      else scrollByScreen(forward ? 1 : -1);
+    },
+    [currentPage, goToNextEntry, height, isPaged, layout.total, pages.length, pauseAutoScroll, scrollByScreen],
+  );
+
+  useVolumeKeys(settings.volumeKeys && Boolean(entry), handleVolumeKey);
 
   if (!entry) {
     return (
@@ -246,6 +298,14 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
     <View className="flex-1 bg-black">
       <StatusBar style="light" hidden={!hudVisible} />
 
+      <ZoomableReader
+        mode={isPaged ? 'paged' : 'webtoon'}
+        width={width}
+        height={height}
+        onSingleTap={handleTap}
+        onZoomChange={setZoomScale}
+        resetKey={id}
+      >
       <FlatList
         ref={listRef}
         key={isPaged ? 'local-paged' : 'local-webtoon'}
@@ -254,6 +314,14 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
         pagingEnabled={isPaged}
         keyExtractor={(item) => String(item.ordinal)}
         onScroll={handleScroll}
+        onScrollBeginDrag={pauseAutoScroll}
+        scrollEnabled={!(isPaged && zoomed)}
+        contentContainerStyle={
+          !isPaged && zoomed
+            ? // Zoom is anchored at the top, so add room to reach the last page.
+              { paddingBottom: Math.round(height * (1 - 1 / zoomScale)) }
+            : undefined
+        }
         scrollEventThrottle={100}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
@@ -269,8 +337,11 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
         renderItem={({ item, index }) => {
           if (isPaged) {
             return (
-              <Pressable
-                onPress={() => setHudVisible((prev) => !prev)}
+              <View
+                accessible
+                accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
+                accessibilityActions={[{ name: 'activate' }]}
+                onAccessibilityAction={() => setHudVisible((prev) => !prev)}
                 style={{ width, height }}
                 className="items-center justify-center bg-black"
               >
@@ -291,14 +362,17 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
                     )}
                   </View>
                 )}
-              </Pressable>
+              </View>
             );
           }
 
           const itemHeight = (layout.heights[index] ?? Math.round(readerWidth * 1.5)) - gap;
           return (
-            <Pressable
-              onPress={handlePageTap}
+            <View
+              accessible
+              accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
+              accessibilityActions={[{ name: 'activate' }]}
+              onAccessibilityAction={() => setHudVisible((prev) => !prev)}
               style={{ width: readerWidth, marginBottom: gap, alignSelf: 'center' }}
             >
               {item.uri ? (
@@ -332,10 +406,11 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
                   )}
                 </View>
               )}
-            </Pressable>
+            </View>
           );
         }}
       />
+      </ZoomableReader>
 
       {settings.dim > 0 ? (
         <View
@@ -383,6 +458,17 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
                 {pageCount > 0 ? `${currentPage + 1} / ${pageCount}` : '0 pages'}
               </Text>
               <PageScrubber page={currentPage} total={pageCount} onSeek={handleSeek} />
+              {!isPaged ? (
+                <IconButton
+                  icon={autoScrolling ? Pause : Play}
+                  accessibilityLabel={autoScrolling ? 'Pause auto-scroll' : 'Start auto-scroll'}
+                  onPress={() => {
+                    if (!autoScrolling) setHudVisible(false);
+                    toggleAutoScroll();
+                  }}
+                  variant={autoScrolling ? 'primary-soft' : 'plain'}
+                />
+              ) : null}
             </View>
             <View className="flex-row items-center justify-between">
               <Button
@@ -402,7 +488,7 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
                 variant="outline"
                 trailingIcon={ChevronRight}
                 disabled={!nextEntry}
-                onPress={() => nextEntry && router.replace(`/local-read/${nextEntry.id}` as never)}
+                onPress={goToNextEntry}
               />
             </View>
           </View>

@@ -7,7 +7,6 @@ import {
   Text,
   useWindowDimensions,
   View,
-  type GestureResponderEvent,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -32,8 +31,10 @@ import {
   useDownloadsStore,
 } from '@manhwa/logic/downloads';
 import { useBookmarks, useChapterBookmark } from '@manhwa/logic/hooks/useBookmarks';
+import { useQueueNextChapters } from '@manhwa/logic/hooks/useQueueNextChapters';
 import { useReaderChapter } from '@manhwa/logic/hooks/useReaderChapter';
 import { useReadingSession } from '@manhwa/logic/hooks/useReadingSession';
+import { useVolumeKeys } from '@manhwa/logic/reading/volumeKeys';
 import { useSeries } from '@manhwa/logic/hooks/useSeries';
 import { queryKeys } from '@manhwa/logic/query/keys';
 import { useRootStore } from '@manhwa/logic/store';
@@ -42,6 +43,7 @@ import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { Spinner } from '@manhwa/ui/components/feedback/Spinner';
+import { ZoomableReader } from '@manhwa/ui/components/reader/ZoomableReader';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import {
@@ -53,6 +55,8 @@ import {
   Download,
   ExternalLink,
   ListOrdered,
+  Pause,
+  Play,
   Settings2,
 } from '@manhwa/ui/icons';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
@@ -60,6 +64,7 @@ import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { ChapterPickerSheet } from './parts/ChapterPickerSheet';
 import { PageScrubber } from './parts/PageScrubber';
 import { ReaderSettingsSheet } from './parts/ReaderSettingsSheet';
+import { useAutoScroll } from './parts/useAutoScroll';
 
 interface ChapterReaderScreenProps {
   slug: string;
@@ -98,6 +103,8 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
   const [showPicker, setShowPicker] = useState(false);
   const [viewport, setViewport] = useState({ width: screen.width, height: screen.height });
   const [currentPage, setCurrentPage] = useState(0);
+  const [zoomScale, setZoomScale] = useState(1);
+  const zoomed = zoomScale > 1.02;
 
   const listRef = useRef<FlatList<ReaderChapterPage>>(null);
   const scrollY = useRef(0);
@@ -234,27 +241,45 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
 
   const scrollByScreen = useCallback(
     (direction: 1 | -1) => {
-      const next = Math.max(0, scrollY.current + direction * viewport.height * TAP_SCROLL);
+      // While zoomed, one screen covers less of the list.
+      const distance = (viewport.height * TAP_SCROLL) / Math.max(1, zoomScale);
+      const next = Math.max(0, scrollY.current + direction * distance);
       listRef.current?.scrollToOffset({ offset: next, animated: true });
     },
-    [viewport.height],
+    [viewport.height, zoomScale],
   );
 
-  const handlePageTap = useCallback(
-    (event: GestureResponderEvent) => {
-      if (!settings.tapZones) {
+  const isPaged = settings.readMode === 'paged';
+
+  const { autoScrolling, pauseAutoScroll, toggleAutoScroll } = useAutoScroll({
+    listRef,
+    scrollY,
+    speed: settings.autoScrollSpeed,
+    maxOffset: Math.max(0, layout.total - viewport.height * 0.6),
+    available: !isPaged && pages.length > 0,
+  });
+
+  // Stop auto-scrolling when the chapter changes.
+  useEffect(() => {
+    pauseAutoScroll();
+  }, [chapterDetail?.id, pauseAutoScroll]);
+
+  const handleTap = useCallback(
+    (_x: number, y: number) => {
+      if (autoScrolling) {
+        pauseAutoScroll();
+        return;
+      }
+      if (isPaged || !settings.tapZones) {
         setShowControls((prev) => !prev);
         return;
       }
-      const y = event.nativeEvent.pageY;
       if (y < viewport.height * TAP_ZONE) scrollByScreen(-1);
       else if (y > viewport.height * (1 - TAP_ZONE)) scrollByScreen(1);
       else setShowControls((prev) => !prev);
     },
-    [scrollByScreen, settings.tapZones, viewport.height],
+    [autoScrolling, isPaged, pauseAutoScroll, scrollByScreen, settings.tapZones, viewport.height],
   );
-
-  const isPaged = settings.readMode === 'paged';
 
   const handleSeek = useCallback(
     (page: number) => {
@@ -270,6 +295,27 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
     },
     [isPaged, layout.offsets, viewport.width],
   );
+
+  const handleVolumeKey = useCallback(
+    (direction: 'up' | 'down') => {
+      const forward = direction === 'down';
+      pauseAutoScroll();
+      if (isPaged) {
+        const target = currentPage + (forward ? 1 : -1);
+        if (target >= pages.length) handleNavNext();
+        else if (target >= 0) {
+          listRef.current?.scrollToOffset({ offset: target * viewport.width, animated: true });
+        }
+        return;
+      }
+      const atEnd = scrollY.current + viewport.height >= layout.total - 40;
+      if (forward && atEnd) handleNavNext();
+      else scrollByScreen(forward ? 1 : -1);
+    },
+    [currentPage, handleNavNext, isPaged, layout.total, pages.length, pauseAutoScroll, scrollByScreen, viewport.height, viewport.width],
+  );
+
+  useVolumeKeys(settings.volumeKeys && !isPending && !isError, handleVolumeKey);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -303,8 +349,13 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
   // Horizontal swipes change chapter; vertical movement stays with the list.
   const swipeState = useRef({ enabled: settings.swipeChapters, next: handleNavNext, prev: handleNavPrevious });
   useEffect(() => {
-    swipeState.current = { enabled: settings.swipeChapters, next: handleNavNext, prev: handleNavPrevious };
-  }, [handleNavNext, handleNavPrevious, settings.swipeChapters]);
+    swipeState.current = {
+      // A zoomed page pans sideways instead of changing chapter.
+      enabled: settings.swipeChapters && !zoomed,
+      next: handleNavNext,
+      prev: handleNavPrevious,
+    };
+  }, [handleNavNext, handleNavPrevious, settings.swipeChapters, zoomed]);
 
   // eslint-disable-next-line react-hooks/refs
   const [swipeResponder] = useState(() =>
@@ -356,6 +407,22 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
       .catch(() => pushToast('Download failed. Check your connection and try again.', 'error'));
   }, [chapter, chapterDetail, isDownloaded, pushToast, queryClient, slug]);
 
+  const queueNext = useQueueNextChapters(slug, chapterDetail?.series.title || series?.title || slug);
+  const handleQueueNext = useCallback(() => {
+    void queueNext(chapterNumber, 5)
+      .then(({ found, added }) =>
+        pushToast(
+          found === 0
+            ? 'This is the latest chapter'
+            : added === 0
+              ? 'The next chapters are already downloaded or queued'
+              : `Downloading the next ${added} ${added === 1 ? 'chapter' : 'chapters'} in the background`,
+          added > 0 ? 'success' : 'info',
+        ),
+      )
+      .catch(() => pushToast('Could not load the chapter list. Check your connection.', 'error'));
+  }, [chapterNumber, pushToast, queueNext]);
+
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     if (width !== viewport.width || height !== viewport.height) setViewport({ width, height });
@@ -365,11 +432,12 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
     ({ item, index }: { item: ReaderChapterPage; index: number }) => {
       if (isPaged) {
         return (
-          <Pressable
-            accessibilityRole="button"
+          <View
+            accessible
             accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
-            accessibilityHint="Tap to show or hide controls"
-            onPress={() => setShowControls((prev) => !prev)}
+            accessibilityHint="Double tap to show or hide controls"
+            accessibilityActions={[{ name: 'activate' }]}
+            onAccessibilityAction={() => setShowControls((prev) => !prev)}
             style={{ width: viewport.width, height: viewport.height }}
             className="items-center justify-center bg-background"
           >
@@ -383,17 +451,18 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
               recyclingKey={item.url}
               accessibilityIgnoresInvertColors
             />
-          </Pressable>
+          </View>
         );
       }
 
       const height = (layout.heights[index] ?? readerWidth * 1.5) - gap;
       return (
-        <Pressable
-          accessibilityRole="button"
+        <View
+          accessible
           accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
-          accessibilityHint="Tap the middle to show or hide controls"
-          onPress={handlePageTap}
+          accessibilityHint="Double tap to show or hide controls"
+          accessibilityActions={[{ name: 'activate' }]}
+          onAccessibilityAction={() => setShowControls((prev) => !prev)}
           style={{ width: readerWidth, height, marginBottom: gap, alignSelf: 'center' }}
           className="bg-background"
         >
@@ -407,10 +476,10 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
             recyclingKey={item.url}
             accessibilityIgnoresInvertColors
           />
-        </Pressable>
+        </View>
       );
     },
-    [gap, handlePageTap, isPaged, layout.heights, pages.length, readerWidth, viewport.height, viewport.width],
+    [gap, isPaged, layout.heights, pages.length, readerWidth, viewport.height, viewport.width],
   );
 
   const renderFooter = useCallback(() => {
@@ -445,6 +514,15 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
             fullWidth
             onPress={toggleBookmark}
           />
+          {downloadsSupported && chapterDetail.next ? (
+            <Button
+              label="Download next 5 chapters"
+              variant="outline"
+              icon={Download}
+              fullWidth
+              onPress={handleQueueNext}
+            />
+          ) : null}
           <Button label="Back to chapter list" variant="outline" fullWidth onPress={goBack} />
           <Button
             label="Open on the reader site"
@@ -456,7 +534,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
         </View>
       </View>
     );
-  }, [chapterDetail, goBack, handleNavNext, handleOpenWeb, insets.bottom, isBookmarked, toggleBookmark]);
+  }, [chapterDetail, goBack, handleNavNext, handleOpenWeb, handleQueueNext, insets.bottom, isBookmarked, toggleBookmark]);
 
   const formatChanged = isError && isReaderFormatError(error);
   const pageCount = pages.length;
@@ -495,6 +573,14 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
           </View>
         </View>
       ) : (
+        <ZoomableReader
+          mode={isPaged ? 'paged' : 'webtoon'}
+          width={viewport.width}
+          height={viewport.height}
+          onSingleTap={handleTap}
+          onZoomChange={setZoomScale}
+          resetKey={`${chapterDetail?.id ?? chapter}`}
+        >
         <FlatList
           key={`${chapterDetail?.id ?? chapter}:${settings.readMode ?? 'webtoon'}`}
           ref={listRef}
@@ -515,6 +601,14 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
           }
           initialScrollIndex={initialPage > 0 && initialPage < pageCount ? initialPage : undefined}
           onScroll={handleScroll}
+          onScrollBeginDrag={pauseAutoScroll}
+          scrollEnabled={!(isPaged && zoomed)}
+          contentContainerStyle={
+            !isPaged && zoomed
+              ? // Zoom is anchored at the top, so add room to reach the end of the chapter.
+                { paddingBottom: Math.round(viewport.height * (1 - 1 / zoomScale)) }
+              : undefined
+          }
           scrollEventThrottle={100}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
@@ -523,6 +617,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
           windowSize={7}
           removeClippedSubviews={false}
         />
+        </ZoomableReader>
       )}
 
       {/* Dimming layer */}
@@ -608,6 +703,18 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
               {pageCount > 0 ? `${currentPage + 1} / ${pageCount}` : '0 pages'}
             </Text>
             <PageScrubber page={currentPage} total={pageCount} onSeek={handleSeek} />
+            {!isPaged ? (
+              <IconButton
+                icon={autoScrolling ? Pause : Play}
+                accessibilityLabel={autoScrolling ? 'Pause auto-scroll' : 'Start auto-scroll'}
+                onPress={() => {
+                  // Hide the controls so the pages fill the screen while scrolling.
+                  if (!autoScrolling) setShowControls(false);
+                  toggleAutoScroll();
+                }}
+                variant={autoScrolling ? 'primary-soft' : 'plain'}
+              />
+            ) : null}
           </View>
           <View className="flex-row items-center justify-between">
             <Button
