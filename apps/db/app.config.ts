@@ -39,6 +39,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-image',
     'expo-status-bar',
     'expo-background-task',
+    './plugins/withWorkManagerProguard',
     [
       'expo-notifications',
       {
