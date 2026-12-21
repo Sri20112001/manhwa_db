@@ -3,10 +3,15 @@ const path = require('path');
 const { withDangerousMod } = require('expo/config-plugins');
 
 const KEEP_RULE = `
-# WorkManager opens its Room database implementation (WorkDatabase_Impl) by reflection.
-# R8 full mode removes its no-arg constructor, crashing the app in InitializationProvider
-# before React Native starts. Keep the class and its constructor in release builds.
+# WorkManager opens its Room database implementation (WorkDatabase_Impl),
+# Workers, and Startup initializers by reflection. R8 full mode removes their
+# constructors, crashing the app before React Native starts.
 -keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.ListenableWorker { public <init>(...); }
+-keep class * extends androidx.startup.Initializer { public <init>(); }
+-keep class expo.modules.backgroundtask.** { *; }
+-keep class expo.modules.localzip.** { *; }
 `;
 
 module.exports = function withWorkManagerProguard(config) {
