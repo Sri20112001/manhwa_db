@@ -19,10 +19,17 @@ export function parseTitleAndChapter(rawName: string): { title: string; chapterN
     .replace(/[_]+/g, ' ')
     .trim();
 
-  const chMatch = base.match(/(?:^|\s)(?:ch(?:apter)?\.?|c\.?|#)\s*(\d+(?:\.\d+)?)\s*$/i);
+  const chMatch = base.match(/(?:^|\s)(?:ch(?:apter)?\.?|ep(?:isode)?\.?|c\.?|#)\s*(\d+(?:\.\d+)?)(?:\b.*)?$/i);
   if (chMatch && chMatch[1]) {
     const chapterNumber = Number(chMatch[1]);
     const title = base.slice(0, chMatch.index).replace(/[-–—:\s]+$/, '').trim() || base;
+    return { title, chapterNumber: Number.isFinite(chapterNumber) ? chapterNumber : 1 };
+  }
+
+  const numMatch = base.match(/(?:^|\s)(\d+(?:\.\d+)?)$/);
+  if (numMatch && numMatch[1] && numMatch.index !== undefined && numMatch.index > 0) {
+    const chapterNumber = Number(numMatch[1]);
+    const title = base.slice(0, numMatch.index).replace(/[-–—:\s]+$/, '').trim() || base;
     return { title, chapterNumber: Number.isFinite(chapterNumber) ? chapterNumber : 1 };
   }
 

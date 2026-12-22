@@ -156,20 +156,19 @@ interface IndexCbzOptions {
 function resolveSeriesTitleAndChapter(
   fileName: string,
   seriesTitleHint?: string,
+  fallbackIndex = 1,
 ): { title: string; chapterNumber: number } {
   const parsed = parseTitleAndChapter(fileName || 'Imported CBZ');
   if (!seriesTitleHint) return parsed;
   const base = fileName.replace(/\.(cbz|zip|cbr)$/i, '').replace(/[_]+/g, ' ').trim();
-  const isChapterOnlyName =
-    /^(?:ch(?:apter)?\.?|c\.?|vol(?:ume)?\.?|#)?\s*\d+(?:\.\d+)?$/i.test(base);
-  if (isChapterOnlyName) {
-    const numMatch = base.match(/(\d+(?:\.\d+)?)/);
-    return {
-      title: seriesTitleHint,
-      chapterNumber: numMatch ? Number(numMatch[1]) || parsed.chapterNumber : parsed.chapterNumber,
-    };
-  }
-  return parsed;
+  const explicitNum = base.match(/(?:ch(?:apter)?\.?|ep(?:isode)?\.?|c\.?|#)?\s*(\d+(?:\.\d+)?)/i);
+  const chapterNumber = explicitNum?.[1]
+    ? Number(explicitNum[1])
+    : parsed.chapterNumber || fallbackIndex;
+  return {
+    title: seriesTitleHint,
+    chapterNumber: Number.isFinite(chapterNumber) ? chapterNumber : fallbackIndex,
+  };
 }
 
 /**
@@ -650,4 +649,88 @@ export function deleteLocalEntry(id: string): void {
       lastChapter,
     };
   });
+}
+
+/**
+ * Scans the saved root directory for new .cbz / .zip archives that are not
+ * already indexed in useLocalLibraryStore, grouping each subfolder as its own series.
+ */
+export async function rescanWatchedFolder(): Promise<{ added: number; skipped: number }> {
+  const { watchedFolderUri, watchedFolderName, items } = useLocalLibraryStore.getState();
+  if (!watchedFolderUri) {
+    throw new Error('No root folder configured yet.');
+  }
+  if (Platform.OS === 'web') {
+    throw new Error('Auto-rescan is available on Android/iOS native builds.');
+  }
+
+  const rootDir = new Directory(watchedFolderUri);
+  const nativeZip = Platform.OS === 'android' ? getNativeLocalZip() : null;
+  if (nativeZip) {
+    await nativeZip.takePersistablePermission(watchedFolderUri).catch(() => {});
+  }
+
+  const existingUris = new Set(
+    Object.values(items)
+      .map((entry) => entry.archiveUri)
+      .filter((uri): uri is string => Boolean(uri)),
+  );
+
+  const candidates = collectFilesRecursively(rootDir, '', isArchiveName).sort((a, b) =>
+    naturalPathCompare(a.relativePath, b.relativePath),
+  );
+
+  const toImport = candidates.filter(({ file }) => !existingUris.has(file.uri));
+  const skipped = candidates.length - toImport.length;
+  if (toImport.length === 0) return { added: 0, skipped };
+
+  for (let i = 0; i < toImport.length; i += ARCHIVE_CONCURRENCY) {
+    const batch = toImport.slice(i, i + ARCHIVE_CONCURRENCY);
+    await Promise.all(
+      batch.map(({ file, relativePath }) => {
+        const parts = relativePath.split('/').filter(Boolean);
+        const seriesHint =
+          parts.length > 1 ? parts[0] : watchedFolderName || rootDir.name || undefined;
+        return indexCbzArchive({
+          name: file.name,
+          sourceUri: file.uri,
+          keepSourceUri: true,
+          archiveBytes: file.size ?? undefined,
+          seriesTitleHint: seriesHint,
+        });
+      }),
+    );
+  }
+
+  return { added: toImport.length, skipped };
+}
+
+/**
+ * Prompts the user to pick a root Comics/Manga folder, persists SAF read access,
+ * saves it as the watched root folder, and immediately scans it for new archives.
+ */
+export async function setAndScanWatchedFolder(): Promise<{
+  folderName: string;
+  added: number;
+  skipped: number;
+} | null> {
+  if (Platform.OS === 'web' || typeof Directory.pickDirectoryAsync !== 'function') {
+    throw new Error('Watched root folder is supported on Android/iOS.');
+  }
+  let pickedDir: Directory;
+  try {
+    pickedDir = await Directory.pickDirectoryAsync();
+  } catch {
+    return null;
+  }
+
+  const nativeZip = Platform.OS === 'android' ? getNativeLocalZip() : null;
+  if (nativeZip) {
+    await nativeZip.takePersistablePermission(pickedDir.uri).catch(() => {});
+  }
+
+  const folderName = pickedDir.name || 'Local Comics';
+  useLocalLibraryStore.getState().setWatchedFolder(pickedDir.uri, folderName);
+  const { added, skipped } = await rescanWatchedFolder();
+  return { folderName, added, skipped };
 }

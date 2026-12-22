@@ -91,11 +91,14 @@ export interface LocalEntry {
 
 interface LocalLibraryState {
   items: Record<string, LocalEntry>;
+  watchedFolderUri: string | null;
+  watchedFolderName: string | null;
   addItem: (entry: LocalEntry) => void;
   removeItem: (id: string) => void;
   mapToSeries: (id: string, series: MappedSeriesRef | null) => void;
   updateMetadata: (id: string, patch: { title?: string; chapterNumber?: number }) => void;
   updatePages: (id: string, pages: LocalPage[], bytes?: number) => void;
+  setWatchedFolder: (uri: string | null, name: string | null) => void;
   clearAll: () => void;
 }
 
@@ -105,6 +108,8 @@ export const useLocalLibraryStore = create<LocalLibraryState>()(
   persist(
     (set) => ({
       items: {},
+      watchedFolderUri: null,
+      watchedFolderName: null,
       addItem: (entry) =>
         set((state) => ({
           items: { ...state.items, [entry.id]: entry },
@@ -158,12 +163,18 @@ export const useLocalLibraryStore = create<LocalLibraryState>()(
             },
           };
         }),
+      setWatchedFolder: (watchedFolderUri, watchedFolderName) =>
+        set({ watchedFolderUri, watchedFolderName }),
       clearAll: () => set({ items: {} }),
     }),
     {
       name: LOCAL_LIBRARY_STORAGE_KEY,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ items: state.items }),
+      partialize: (state) => ({
+        items: state.items,
+        watchedFolderUri: state.watchedFolderUri,
+        watchedFolderName: state.watchedFolderName,
+      }),
       onRehydrateStorage: () => () => {
         // Runs on success and on failure; hasHydrated() only flips after this returns.
         storeHydrationSettled = true;
