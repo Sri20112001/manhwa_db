@@ -400,7 +400,7 @@ export function SettingsScreen() {
         {/* Profile & Status Card */}
         <View className="gap-md rounded-2xl border border-border bg-card p-lg">
           <View className="flex-row items-center gap-md">
-            <View className="rounded-full border-2 border-primary p-0.5">
+            <View className="rounded-full border-2 border-foreground p-0.5">
               <Avatar name={username ?? 'User'} size={56} />
             </View>
             <View className="flex-1 gap-1">

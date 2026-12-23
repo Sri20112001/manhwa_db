@@ -2,6 +2,7 @@ import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { ArrowRight, Star } from '@manhwa/ui/icons';
 
+import { useRootStore } from '@manhwa/logic/store';
 import { formatRating } from '@manhwa/shared/lib/format';
 import { remoteImage } from '@manhwa/shared/lib/images';
 import type { Series, SeriesReference } from '@manhwa/shared/types/models';
@@ -20,6 +21,16 @@ export function HomeSeriesCard({
   onPress,
 }: HomeSeriesCardProps) {
   const colors = useThemeColors();
+  const chapterAlerts = useRootStore((state) => state.chapterAlerts);
+  const seenChapterAlertIds = useRootStore((state) => state.seenChapterAlertIds);
+  const unseenAlert = chapterAlerts.find(
+    (alert) =>
+      !seenChapterAlertIds.includes(alert.id) &&
+      (alert.pornhwaId === series.id || alert.slug === series.slug),
+  );
+  const newChapterCount = unseenAlert
+    ? Math.max(1, unseenAlert.chapterCount - unseenAlert.previousCount)
+    : 0;
   const creator =
     ('authors' in series && series.authors?.[0]) ||
     ('artists' in series && series.artists?.[0]) ||
@@ -63,8 +74,11 @@ export function HomeSeriesCard({
               ) : (
                 <View />
               )}
-              <Text style={{ fontVariant: ['tabular-nums'] }} className="text-micro text-primary">
+              <Text style={{ fontVariant: ['tabular-nums'] }} className="text-micro text-muted">
                 {chapterCount} ch.
+                {newChapterCount > 0 ? (
+                  <Text className="text-primary"> · +{newChapterCount} new</Text>
+                ) : null}
               </Text>
             </View>
 
@@ -116,8 +130,11 @@ export function HomeSeriesCard({
         <Text numberOfLines={2} className="font-inter-medium text-callout text-foreground">
           {series.title}
         </Text>
-        <Text numberOfLines={1} className="text-caption text-primary" style={{ fontVariant: ['tabular-nums'] }}>
+        <Text numberOfLines={1} className="text-caption text-muted" style={{ fontVariant: ['tabular-nums'] }}>
           {chapterCount} ch.
+          {newChapterCount > 0 ? (
+            <Text className="text-primary"> · +{newChapterCount} new</Text>
+          ) : null}
         </Text>
         {averageRating != null ? (
           <Text numberOfLines={1} className="text-caption text-muted">

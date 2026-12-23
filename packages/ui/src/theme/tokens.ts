@@ -84,17 +84,17 @@ export const lightColors: ColorTokens = {
  */
 export const statusTokensByMode: Record<'dark' | 'amoled' | 'light', StatusTokens> = {
   dark: {
-    ongoing: { bg: 'rgba(226,123,161,0.14)', text: '#E27BA1' },
+    ongoing: { bg: 'rgba(242,242,243,0.12)', text: '#F2F2F3' },
     completed: { bg: 'rgba(110,139,116,0.16)', text: '#8FB096' },
     hiatus: { bg: 'rgba(212,155,84,0.16)', text: '#D49B54' },
   },
   amoled: {
-    ongoing: { bg: 'rgba(226,123,161,0.14)', text: '#E27BA1' },
+    ongoing: { bg: 'rgba(242,242,243,0.12)', text: '#F2F2F3' },
     completed: { bg: 'rgba(110,139,116,0.16)', text: '#8FB096' },
     hiatus: { bg: 'rgba(212,155,84,0.16)', text: '#D49B54' },
   },
   light: {
-    ongoing: { bg: 'rgba(226,123,161,0.18)', text: '#101012' },
+    ongoing: { bg: 'rgba(16,16,18,0.08)', text: '#101012' },
     completed: { bg: 'rgba(21,128,61,0.10)', text: '#15803D' },
     hiatus: { bg: 'rgba(180,83,9,0.10)', text: '#B45309' },
   },

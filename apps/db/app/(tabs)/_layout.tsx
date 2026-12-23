@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookMarked, Compass, FolderOpen, Home, Search, User } from '@manhwa/ui/icons';
 
-import { useLibraryCounts } from '@manhwa/logic/hooks/useLibrary';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { iconTokens } from '@manhwa/ui/theme/tokens';
 
@@ -25,7 +24,6 @@ function TabIcon({ focused, Icon }: TabIconProps) {
 export default function TabsLayout() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { total } = useLibraryCounts();
   const bottomPad = Math.max(insets.bottom, 8);
 
   return (
@@ -87,16 +85,6 @@ export default function TabsLayout() {
         options={{
           title: 'Library',
           tabBarAccessibilityLabel: 'Library tab',
-          tabBarBadge: total > 0 ? total : undefined,
-          tabBarBadgeStyle: {
-            backgroundColor: colors.primary,
-            color: colors.onPrimary,
-            fontSize: 10,
-            lineHeight: 14,
-            fontFamily: 'IBMPlexSansKR_700Bold',
-            borderWidth: 2,
-            borderColor: colors.background,
-          },
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={BookMarked} />,
         }}
       />

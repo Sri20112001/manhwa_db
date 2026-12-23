@@ -165,7 +165,7 @@ export function StatsScreen() {
                   </View>
                   <View className="h-2 overflow-hidden rounded-full bg-elevated">
                     <View
-                      className="h-full rounded-full bg-primary"
+                      className="h-full rounded-full bg-foreground"
                       style={{ width: `${Math.round((row.value / maxTagCount) * 100)}%` }}
                     />
                   </View>
