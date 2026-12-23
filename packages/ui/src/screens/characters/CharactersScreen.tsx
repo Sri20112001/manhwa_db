@@ -15,6 +15,7 @@ export function CharactersScreen() {
     items: characters,
     isPending,
     isError,
+    error,
     refetch,
     fetchNextPage,
     hasNextPage,
@@ -29,6 +30,7 @@ export function CharactersScreen() {
       {isError && characters.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load characters"
             description="Failed to retrieve character profiles."
             onRetry={refetch}

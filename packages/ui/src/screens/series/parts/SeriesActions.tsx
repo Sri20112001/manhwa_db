@@ -1,7 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
-  Heart,
   Image as ImageIcon,
   Pencil,
   PlusSquare,
@@ -12,6 +11,7 @@ import {
 import type { TrackingStatus } from '@manhwa/shared/constants/status';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
 import { hapticSelection } from '@manhwa/shared/lib/haptics';
+import { LiquidHeartButton } from '@manhwa/ui/components/motion/LiquidHeartButton';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
@@ -71,7 +71,6 @@ function ActionTile({
         <Icon
           size={17}
           color={active ? colors.onPrimary : colors.foreground}
-          fill={active && Icon === Heart ? colors.onPrimary : 'transparent'}
         />
       </View>
       <Text className="font-inter-medium text-micro text-muted">{label}</Text>
@@ -96,7 +95,7 @@ export function SeriesActionRow({
     <View className="mx-lg mt-md flex-row items-center rounded-2xl border border-border bg-card p-xs">
       <ActionTile
         icon={Pencil}
-        label={`Ch ${currentChapter ?? 0}`}
+        label={`Ch. ${currentChapter ?? 0}`}
         accessibilityLabel={`Chapters read: ${currentChapter ?? 0}. Set progress`}
         onPress={onEditProgress}
       />
@@ -106,13 +105,17 @@ export function SeriesActionRow({
         accessibilityLabel="Increment chapter read"
         onPress={onIncrementChapter}
       />
-      <ActionTile
-        icon={Heart}
-        label={isFavorited ? 'Favorited' : 'Favorite'}
-        active={isFavorited}
-        accessibilityLabel={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
-        onPress={onToggleFavorite}
-      />
+      <View className="flex-1 items-center gap-xs py-xs">
+        <LiquidHeartButton
+          active={isFavorited}
+          onPress={onToggleFavorite}
+          size={18}
+          accessibilityLabel={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+        />
+        <Text className="font-inter-medium text-micro text-muted">
+          {isFavorited ? 'Favorited' : 'Favorite'}
+        </Text>
+      </View>
       <ActionTile
         icon={Star}
         label="Review"

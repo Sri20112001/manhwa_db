@@ -1,17 +1,6 @@
-import Svg, {
-  Circle,
-  ClipPath,
-  Defs,
-  Ellipse,
-  G,
-  LinearGradient,
-  Path,
-  RadialGradient,
-  Rect,
-  Stop,
-} from 'react-native-svg';
+import Svg, { Circle, G, Rect } from 'react-native-svg';
 
-import { brand } from '@manhwa/ui/theme/tokens';
+import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 interface LogoMarkProps {
   size?: number;
@@ -19,6 +8,8 @@ interface LogoMarkProps {
 }
 
 export function LogoMark({ size = 28, accessibilityLabel = 'InkShelf' }: LogoMarkProps) {
+  const colors = useThemeColors();
+
   return (
     <Svg
       width={size}
@@ -27,56 +18,33 @@ export function LogoMark({ size = 28, accessibilityLabel = 'InkShelf' }: LogoMar
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
     >
-      <Defs>
-        <LinearGradient id="phdbRose" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={brand.roseLight} />
-          <Stop offset="0.55" stopColor={brand.rose} />
-          <Stop offset="1" stopColor={brand.roseDeep} />
-        </LinearGradient>
-        <RadialGradient id="phdbGlow" cx="0.5" cy="0.42" r="0.62">
-          <Stop offset="0" stopColor={brand.rose} stopOpacity="0.55" />
-          <Stop offset="1" stopColor={brand.rose} stopOpacity="0" />
-        </RadialGradient>
-        <ClipPath id="phdbSquircle">
-          <Rect x="64" y="64" width="896" height="896" rx="224" />
-        </ClipPath>
-      </Defs>
+      {/* Dark badge matching icon-db.png */}
+      <Circle cx="512" cy="512" r="448" fill={colors.surface} stroke={colors.border} strokeWidth="14" />
 
-      <Rect x="64" y="64" width="896" height="896" rx="224" fill={brand.ink} />
-      <G clipPath="url(#phdbSquircle)">
-        <Circle cx="512" cy="470" r="430" fill="url(#phdbGlow)" />
-      </G>
-      <Rect
-        x="64"
-        y="64"
-        width="896"
-        height="896"
-        rx="224"
-        fill="none"
-        stroke={brand.border}
-        strokeWidth="6"
-      />
+      {/* Three books standing on a shelf */}
+      <G fill={colors.primary}>
+        {/* Left book */}
+        <Rect x="292" y="382" width="144" height="276" rx="44" />
+        {/* Center tall book */}
+        <Rect x="424" y="294" width="156" height="364" rx="46" />
+        {/* Right short book */}
+        <Rect x="568" y="438" width="140" height="220" rx="42" />
 
-      <G
-        fill="none"
-        stroke="url(#phdbRose)"
-        strokeWidth="118"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <Path d="M362 286 V738" />
-        <Path d="M362 286 H548 A116 116 0 0 1 548 518 H362" />
+        {/* Shelf bar */}
+        <Rect x="260" y="652" width="484" height="60" rx="30" />
+
+        {/* Three shelf dots */}
+        <Circle cx="368" cy="756" r="22" />
+        <Circle cx="502" cy="756" r="22" />
+        <Circle cx="636" cy="756" r="22" />
       </G>
 
-      <G fill={brand.ink} opacity="0.62">
-        <Rect x="452" y="334" width="112" height="24" rx="12" />
-        <Rect x="452" y="386" width="112" height="24" rx="12" />
-        <Rect x="452" y="438" width="112" height="24" rx="12" />
+      {/* Book spine cutouts */}
+      <G fill={colors.surface}>
+        <Rect x="348" y="434" width="38" height="178" rx="10" />
+        <Rect x="480" y="350" width="40" height="262" rx="10" />
+        <Rect x="616" y="490" width="38" height="122" rx="10" />
       </G>
-
-      <Circle cx="700" cy="712" r="74" fill={brand.ink} />
-      <Circle cx="700" cy="712" r="56" fill="url(#phdbRose)" />
-      <Ellipse cx="700" cy="692" rx="30" ry="11" fill={brand.ink} opacity="0.35" />
     </Svg>
   );
 }

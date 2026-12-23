@@ -14,7 +14,7 @@ export function LogoLockup({ markSize = 32, compact }: LogoLockupProps) {
       {!compact ? (
         <View>
           <Text className="text-h3 font-inter-bold text-foreground">InkShelf</Text>
-          <Text className="text-[10px] font-inter-bold tracking-[3px] text-primary">
+          <Text className="text-[10px] font-inter-bold tracking-[3px] text-muted">
             CATALOGUE · READER
           </Text>
         </View>

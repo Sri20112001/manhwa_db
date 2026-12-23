@@ -22,9 +22,12 @@ export function CharacterCard({ character, width, onPress, className }: Characte
       onPress={onPress}
       disabled={!onPress}
       style={width ? { width } : undefined}
-      className={cn('gap-sm', className)}
+      className={cn(
+        'overflow-hidden rounded-lg border border-border/80 bg-card active:opacity-85',
+        className,
+      )}
     >
-      <View className="overflow-hidden rounded-md border border-border bg-card">
+      <View className="relative overflow-hidden bg-elevated">
         <Image
           {...remoteImage(character.image, 'portrait')}
           contentFit="cover"
@@ -33,23 +36,25 @@ export function CharacterCard({ character, width, onPress, className }: Characte
           accessibilityIgnoresInvertColors
         />
         {character.role ? (
-          <View className="absolute left-sm top-sm rounded-full bg-black/70 px-sm py-[2px]">
-            <Text className="font-inter-semibold text-micro text-foreground">
+          <View className="absolute left-sm top-sm rounded-full bg-black/75 px-sm py-[2px]">
+            <Text className="font-inter-semibold text-micro text-white">
               {character.role}
             </Text>
           </View>
         ) : null}
       </View>
 
-      <Text className="text-h3 leading-5 text-foreground" numberOfLines={2}>
-        {character.name}
-      </Text>
-
-      {seriesTitle ? (
-        <Text className="text-caption text-muted" numberOfLines={1}>
-          {seriesTitle}
+      <View className="gap-0.5 p-sm">
+        <Text className="font-inter-semibold text-callout leading-5 text-foreground" numberOfLines={2}>
+          {character.name}
         </Text>
-      ) : null}
+
+        {seriesTitle ? (
+          <Text className="text-caption text-muted" numberOfLines={1}>
+            {seriesTitle}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }

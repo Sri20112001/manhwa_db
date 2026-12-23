@@ -32,7 +32,7 @@ export function ListsBrowseScreen() {
   const [search, setSearch] = useState('');
   const [showSearch, setShowSearch] = useState(false);
 
-  const { lists, isPending, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } =
+  const { lists, isPending, isError, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useLists(filter, search);
 
   return (
@@ -89,6 +89,7 @@ export function ListsBrowseScreen() {
       ) : isError && lists.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load lists"
             description="Failed to fetch public lists."
             onRetry={refetch}

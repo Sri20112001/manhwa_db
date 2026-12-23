@@ -40,7 +40,7 @@ export const DISCOVER_FEEDS: Record<
 > = {
   'top-rated': { title: 'Top rated', fetchPage: getTopRated, offline: topRatedOfflineSeries },
   trending: { title: 'Trending now', fetchPage: getTrending, offline: trendingOfflineSeries },
-  new: { title: 'Fresh arrivals', fetchPage: getNewReleases, offline: newestOfflineSeries },
+  new: { title: 'New series', fetchPage: getNewReleases, offline: newestOfflineSeries },
   'recently-updated': {
     title: 'Recently updated',
     fetchPage: getRecentlyUpdated,
@@ -98,6 +98,7 @@ export function useDiscoverFeed(feed: DiscoverFeed) {
     series: query.data?.pages.flatMap((page) => page.items) ?? [],
     isPending: query.isPending,
     isError: query.isError,
+    error: query.error,
     isRefetching: query.isRefetching,
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,
@@ -180,7 +181,7 @@ export function useDiscover() {
     },
     {
       key: 'new',
-      title: 'Fresh arrivals',
+      title: 'New series',
       data: fresh.data ?? [],
       isPending: fresh.isPending,
       isError: fresh.isError,
@@ -200,18 +201,21 @@ export function useDiscover() {
     sections,
     random: random.data ?? [],
     isRandomPending: random.isPending,
-    shuffleRandom: () => void random.refetch(),
+    shuffleRandom: () => random.refetch(),
     stats: stats.data ?? null,
     isStatsPending: stats.isPending && !stats.data,
     isPending: sections.every((section) => section.isPending),
     isError: sections.every((section) => section.isError),
-    refetch: () => {
-      void topRated.refetch();
-      void trending.refetch();
-      void fresh.refetch();
-      void recent.refetch();
-      void random.refetch();
-      void stats.refetch();
+    error: topRated.error ?? trending.error ?? fresh.error ?? recent.error,
+    refetch: async () => {
+      await Promise.allSettled([
+        topRated.refetch(),
+        trending.refetch(),
+        fresh.refetch(),
+        recent.refetch(),
+        random.refetch(),
+        stats.refetch(),
+      ]);
     },
   };
 }

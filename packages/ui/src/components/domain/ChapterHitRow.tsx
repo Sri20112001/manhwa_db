@@ -26,7 +26,7 @@ export function ChapterHitRow({ hit, onPress }: ChapterHitRowProps) {
         <Text className="text-body font-inter-semibold text-foreground" numberOfLines={1}>
           {series.title}
         </Text>
-        <Text className="text-caption font-inter-medium text-primary">{label}</Text>
+        <Text className="text-caption font-inter-medium text-muted">{label}</Text>
         {chapter.description ? (
           <Text className="text-caption text-muted" numberOfLines={2}>
             {chapter.description}

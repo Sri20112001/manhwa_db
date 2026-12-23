@@ -111,8 +111,8 @@ function ProgressForm({
 
       <Text className="text-caption text-muted text-center">
         {totalChapters != null
-          ? `of ${totalChapters} chapters · currently Ch ${currentChapter ?? 0}`
-          : `currently Ch ${currentChapter ?? 0}`}
+          ? `of ${totalChapters} chapters · currently Ch. ${currentChapter ?? 0}`
+          : `currently Ch. ${currentChapter ?? 0}`}
       </Text>
 
       <View className="gap-sm flex-row flex-wrap justify-center">
@@ -143,7 +143,7 @@ function ProgressForm({
       ) : null}
 
       <Button
-        label={value != null ? `Save Ch ${formatChapter(value)}` : 'Save'}
+        label={value != null ? `Save Ch. ${formatChapter(value)}` : 'Save'}
         disabled={!changed}
         onPress={() => {
           if (value == null) return;

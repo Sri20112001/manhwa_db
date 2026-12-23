@@ -1,5 +1,16 @@
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Platform,
+  Pressable,
+  RefreshControl,
+  Text,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 
@@ -9,11 +20,14 @@ import {
   importCbzArchive,
   importCbzFolder,
   importImageFolder,
-  rescanWatchedFolder,
-  setAndScanWatchedFolder,
+  rescanWatchedFolders,
 } from '@manhwa/logic/localLibrary/importer';
-import { chapterCoverKey, pickAndSaveChapterCover } from '@manhwa/logic/localLibrary/customCover';
-import { compareLocalChapters, localSeriesKey } from '@manhwa/logic/localLibrary/series';
+import { chapterCoverKey } from '@manhwa/logic/localLibrary/customCover';
+import {
+  compareLocalChapters,
+  localIdFromHistorySlug,
+  localSeriesKey,
+} from '@manhwa/logic/localLibrary/series';
 import { useLocalLibraryStore, type LocalEntry } from '@manhwa/logic/localLibrary/store';
 import { useRootStore } from '@manhwa/logic/store';
 import { confirmAction } from '@manhwa/shared/lib/confirm';
@@ -22,30 +36,36 @@ import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
+import { HoldToConfirmButton } from '@manhwa/ui/components/motion/HoldToConfirmButton';
 import { Button } from '@manhwa/ui/components/primitives/Button';
-import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Input } from '@manhwa/ui/components/primitives/Input';
 import {
   ArrowLeft,
+  ArrowUpDown,
   BookOpen,
-  ChevronDown,
-  ChevronUp,
+  Check,
   Download,
   FolderOpen,
   Image as ImageIcon,
+  Layers,
+  LayoutGrid,
   Link2,
+  List as ListIcon,
+  MoreVertical,
   Pencil,
+  Play,
   Plus,
   RefreshCcw,
   Search,
+  Settings,
   Trash2,
+  X,
 } from '@manhwa/ui/icons';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 import { SeriesMapperModal } from './SeriesMapperModal';
 
-type LocalFilter = 'all' | 'mapped' | 'unmapped';
 type LocalSort = 'recent' | 'title' | 'chapters';
 
 const SORT_LABELS: Record<LocalSort, string> = {
@@ -71,54 +91,103 @@ interface SeriesGroup {
   totalBytes: number;
 }
 
-export function LocalLibraryScreen() {
+function findLatestLocalResume(
+  readingHistory: ReturnType<typeof useRootStore.getState>['readingHistory'],
+  itemsMap: Record<string, LocalEntry>,
+) {
+  for (const h of readingHistory) {
+    const localId = localIdFromHistorySlug(h.slug);
+    const entry = localId ? itemsMap[localId] : undefined;
+    if (entry) return { history: h, entry };
+  }
+  return null;
+}
+
+export interface LocalLibraryScreenProps {
+  isTab?: boolean;
+}
+
+export function LocalLibraryScreen({ isTab = false }: LocalLibraryScreenProps = {}) {
   const router = useRouter();
   const colors = useThemeColors();
   const { goBack } = useSafeBack('/(tabs)/library');
   const pushToast = useRootStore((state) => state.pushToast);
+  const readingHistory = useRootStore((state) => state.readingHistory);
+  const viewMode = useRootStore((state) => state.libraryViewMode);
+  const setLibraryViewMode = useRootStore((state) => state.setLibraryViewMode);
 
   const itemsMap = useLocalLibraryStore((state) => state.items);
   const mapToSeries = useLocalLibraryStore((state) => state.mapToSeries);
   const updateMetadata = useLocalLibraryStore((state) => state.updateMetadata);
-  const watchedFolderUri = useLocalLibraryStore((state) => state.watchedFolderUri);
-  const watchedFolderName = useLocalLibraryStore((state) => state.watchedFolderName);
+  const watchedFolders = useLocalLibraryStore((state) => state.watchedFolders);
+  const flatMode = useLocalLibraryStore((state) => state.flatMode);
+  const setFlatMode = useLocalLibraryStore((state) => state.setFlatMode);
   const customCovers = useRootStore((state) => state.customChapterCovers);
 
   const [importing, setImporting] = useState<'cbz' | 'cbzFolder' | 'folder' | 'rescan' | null>(null);
   const [extractingKey, setExtractingKey] = useState<string | null>(null);
   const [mappingGroup, setMappingGroup] = useState<SeriesGroup | null>(null);
+  const [optionsGroup, setOptionsGroup] = useState<SeriesGroup | null>(null);
   const [editingTarget, setEditingTarget] = useState<EditTarget | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editChapter, setEditChapter] = useState('');
-  const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
-  const [filter, setFilter] = useState<LocalFilter>('all');
   const [sortBy, setSortBy] = useState<LocalSort>('recent');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [showContinueFab, setShowContinueFab] = useState(true);
+  const lastScrollYRef = useRef(0);
+  const selectMode = selectedKeys.size > 0;
+
+  const handleListScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = event.nativeEvent.contentOffset.y;
+    if (y <= 12) {
+      if (!showContinueFab) setShowContinueFab(true);
+    } else if (y > lastScrollYRef.current + 8) {
+      if (showContinueFab) setShowContinueFab(false);
+    } else if (y < lastScrollYRef.current - 8) {
+      if (!showContinueFab) setShowContinueFab(true);
+    }
+    lastScrollYRef.current = y;
+  };
 
   const allEntries = useMemo(
     () => Object.values(itemsMap).sort((a, b) => b.importedAt - a.importedAt),
     [itemsMap],
   );
 
-  const totalBytes = useMemo(
-    () => allEntries.reduce((sum, item) => sum + (item.bytes || 0), 0),
-    [allEntries],
+  const latestLocalResume = useMemo(
+    () => findLatestLocalResume(readingHistory, itemsMap),
+    [itemsMap, readingHistory],
   );
-
-  const mappedCount = useMemo(
-    () => allEntries.filter((item) => Boolean(item.mappedSeries)).length,
-    [allEntries],
-  );
-
-  const entries = useMemo(() => {
-    if (filter === 'mapped') return allEntries.filter((item) => Boolean(item.mappedSeries));
-    if (filter === 'unmapped') return allEntries.filter((item) => !item.mappedSeries);
-    return allEntries;
-  }, [allEntries, filter]);
 
   const seriesGroups = useMemo<SeriesGroup[]>(() => {
+    if (flatMode) {
+      const flatGroups: SeriesGroup[] = allEntries.map((entry) => ({
+        key: entry.id,
+        title: entry.mappedSeries?.title ?? entry.title,
+        sourceType: entry.sourceType,
+        coverUri: entry.mappedSeries?.coverImage ?? entry.coverUri,
+        mappedSeries: entry.mappedSeries,
+        chapters: [entry],
+        totalPages: entry.pageCount,
+        totalBytes: entry.bytes || 0,
+      }));
+      return flatGroups.sort((a, b) => {
+        if (sortBy === 'title') {
+          return (
+            a.title.localeCompare(b.title) ||
+            a.chapters[0]!.chapterNumber - b.chapters[0]!.chapterNumber
+          );
+        }
+        return b.chapters[0]!.importedAt - a.chapters[0]!.importedAt;
+      });
+    }
+
     const map = new Map<string, LocalEntry[]>();
-    for (const entry of entries) {
+    for (const entry of allEntries) {
       const key = localSeriesKey(entry);
       const list = map.get(key);
       if (list) list.push(entry);
@@ -140,16 +209,7 @@ export function LocalLibraryScreen() {
         totalBytes: chapters.reduce((s, c) => s + (c.bytes || 0), 0),
       });
     }
-    const q = searchQuery.trim().toLowerCase();
-    const filtered = q
-      ? groups.filter(
-          (g) =>
-            g.title.toLowerCase().includes(q) ||
-            (g.mappedSeries?.title.toLowerCase().includes(q) ?? false),
-        )
-      : groups;
-
-    return filtered.sort((a, b) => {
+    const sorted = groups.sort((a, b) => {
       if (sortBy === 'title') return a.title.localeCompare(b.title);
       if (sortBy === 'chapters') return b.chapters.length - a.chapters.length;
       return (
@@ -157,46 +217,59 @@ export function LocalLibraryScreen() {
         Math.max(...a.chapters.map((c) => c.importedAt))
       );
     });
-  }, [entries, searchQuery, sortBy]);
+    const q = searchQuery.trim().toLowerCase();
+    return q
+      ? sorted.filter(
+          (g) =>
+            g.title.toLowerCase().includes(q) ||
+            (g.mappedSeries?.title.toLowerCase().includes(q) ?? false),
+        )
+      : sorted;
+  }, [allEntries, flatMode, searchQuery, sortBy]);
+
+  const toggleSelectKey = (key: string) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const handleDeleteSelected = () => {
+    const targets = seriesGroups.filter((g) => selectedKeys.has(g.key));
+    if (targets.length === 0) return;
+    const totalChapters = targets.reduce((sum, g) => sum + g.chapters.length, 0);
+    confirmAction(
+      {
+        title: `Remove ${targets.length} selected`,
+        message: `Delete ${totalChapters} ${totalChapters === 1 ? 'chapter' : 'chapters'} from InkShelf's local library? Your original files won't be touched.`,
+        confirmLabel: 'Remove',
+        destructive: true,
+      },
+      () => {
+        for (const group of targets) {
+          for (const ch of group.chapters) {
+            deleteLocalEntry(ch.id);
+          }
+        }
+        setSelectedKeys(new Set());
+        pushToast('Removed selected items', 'info');
+      },
+    );
+  };
 
   const handleRescan = async () => {
     if (importing) return;
     setImporting('rescan');
     try {
-      if (!watchedFolderUri) {
-        const res = await setAndScanWatchedFolder();
-        if (res) {
-          pushToast(
-            res.added > 0
-              ? `Watched "${res.folderName}": added ${res.added} new archives`
-              : `Watching "${res.folderName}" (up to date)`,
-            'success',
-          );
-        }
-      } else {
-        const res = await rescanWatchedFolder();
-        pushToast(
-          res.added > 0 ? `Added ${res.added} new archives` : 'Root folder is up to date',
-          res.added > 0 ? 'success' : 'info',
-        );
-      }
+      const res = await rescanWatchedFolders();
+      pushToast(
+        res.added > 0 ? `Added ${res.added} new archives` : 'Watched folders are up to date',
+        res.added > 0 ? 'success' : 'info',
+      );
     } catch (error) {
       pushToast(error instanceof Error ? error.message : 'Rescan failed', 'error');
-    } finally {
-      setImporting(null);
-    }
-  };
-
-  const handlePickWatchedFolder = async () => {
-    if (importing) return;
-    setImporting('rescan');
-    try {
-      const res = await setAndScanWatchedFolder();
-      if (res) {
-        pushToast(`Root folder "${res.folderName}" (${res.added} added)`, 'success');
-      }
-    } catch (error) {
-      pushToast(error instanceof Error ? error.message : 'Could not set root folder', 'error');
     } finally {
       setImporting(null);
     }
@@ -261,10 +334,6 @@ export function LocalLibraryScreen() {
     );
   };
 
-  const toggleGroupExpanded = (key: string) => {
-    setExpandedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   const handleImportCbz = async () => {
     if (importing) return;
     setImporting('cbz');
@@ -304,8 +373,10 @@ export function LocalLibraryScreen() {
     setImporting('folder');
     try {
       const created = await importImageFolder();
-      if (created) {
-        pushToast(`Imported ${created.title} (${created.pageCount} pages)`, 'success');
+      if (created.length === 1 && created[0]) {
+        pushToast(`Imported ${created[0].title} (${created[0].pageCount} pages)`, 'success');
+      } else if (created.length > 1 && created[0]) {
+        pushToast(`Imported ${created[0].title} (${created.length} chapters)`, 'success');
       }
     } catch (error) {
       pushToast(error instanceof Error ? error.message : 'Could not import folder', 'error');
@@ -335,173 +406,133 @@ export function LocalLibraryScreen() {
     );
   };
 
-  const handleDeleteSingle = (entry: LocalEntry) => {
-    confirmAction(
-      {
-        title: 'Remove chapter',
-        message: `Delete Ch. ${entry.chapterNumber} of "${entry.title}" from InkShelf's local library?`,
-        confirmLabel: 'Remove',
-        destructive: true,
-      },
-      () => {
-        deleteLocalEntry(entry.id);
-        pushToast('Chapter removed', 'info');
-      },
-    );
-  };
-
   return (
-    <Screen edges={['top', 'bottom']}>
+    <Screen edges={isTab ? ['top'] : ['top', 'bottom']}>
       <GlassHeader
-        left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />}
+        edge={false}
+        left={isTab ? null : <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />}
         title="Local Library"
         right={
-          importing ? (
-            <View className="px-sm">
-              <ActivityIndicator size="small" color={colors.primary} />
-            </View>
-          ) : totalBytes > 0 ? (
-            <Text className="pr-sm font-inter-medium text-caption text-muted">
-              {formatBytes(totalBytes)}
-            </Text>
-          ) : undefined
+          <View className="flex-row items-center gap-xs">
+            {importing ? (
+              <View className="px-xs">
+                <ActivityIndicator size="small" color={colors.primary} />
+              </View>
+            ) : null}
+            <IconButton
+              icon={Plus}
+              accessibilityLabel="Import local comics"
+              onPress={() => setImportDialogOpen(true)}
+            />
+            <IconButton
+              icon={Search}
+              accessibilityLabel="Search local library"
+              onPress={() => {
+                setSearchOpen((v) => {
+                  if (v) setSearchQuery('');
+                  return !v;
+                });
+              }}
+              variant={searchOpen ? 'primary-soft' : 'plain'}
+            />
+            <IconButton
+              icon={viewMode === 'list' ? LayoutGrid : ListIcon}
+              accessibilityLabel={viewMode === 'list' ? 'Switch to card view' : 'Switch to list view'}
+              onPress={() => setLibraryViewMode(viewMode === 'list' ? 'grid' : 'list')}
+            />
+            <IconButton
+              icon={MoreVertical}
+              accessibilityLabel="Local library options"
+              onPress={() => setMenuOpen(true)}
+            />
+          </View>
         }
       />
 
-      <View className="gap-sm border-b border-border/60 px-lg py-md">
-        <View className="flex-row gap-sm">
-          <View className="flex-1">
-            <Button
-              label={importing === 'cbz' ? 'Importing...' : 'CBZ Files'}
-              icon={Plus}
-              size="sm"
-              onPress={() => void handleImportCbz()}
-              disabled={importing !== null}
-              fullWidth
-            />
-          </View>
-          <View className="flex-1">
-            <Button
-              label={importing === 'cbzFolder' ? 'Importing...' : 'CBZ Folder'}
-              icon={FolderOpen}
-              variant="secondary"
-              size="sm"
-              onPress={() => void handleImportCbzFolder()}
-              disabled={importing !== null}
-              fullWidth
-            />
-          </View>
-          <View className="flex-1">
-            <Button
-              label={importing === 'folder' ? 'Importing...' : 'Images'}
-              icon={ImageIcon}
-              variant="secondary"
-              size="sm"
-              onPress={() => void handleImportFolder()}
-              disabled={importing !== null}
-              fullWidth
-            />
-          </View>
-        </View>
-
-        {Platform.OS !== 'web' ? (
-          <View className="flex-row items-center justify-between gap-sm rounded border border-border bg-card px-md py-xs">
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void handlePickWatchedFolder()}
-              className="flex-1 py-1 active:opacity-75"
-            >
-              <Text className="text-[10px] font-inter-semibold uppercase text-muted">
-                AUTO-SCAN ROOT FOLDER
-              </Text>
-              <Text className="font-inter-medium text-caption text-foreground" numberOfLines={1}>
-                {watchedFolderName ?? 'Tap to set a root Comics folder'}
-              </Text>
-            </Pressable>
-            <Button
-              label={importing === 'rescan' ? 'Scanning...' : watchedFolderUri ? 'Rescan' : 'Set folder'}
-              icon={RefreshCcw}
-              size="sm"
-              variant="outline"
-              onPress={() => void handleRescan()}
-              disabled={importing !== null}
-            />
-          </View>
-        ) : null}
-
-        <View className="flex-row items-center gap-xs">
-          <View className="flex-1">
-            <Input
-              placeholder="Search local series..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              leadingIcon={Search}
-              accessibilityLabel="Search local series"
-            />
-          </View>
-          <Button
-            label={SORT_LABELS[sortBy]}
-            size="sm"
-            variant="outline"
-            onPress={cycleSort}
+      {searchOpen ? (
+        <View className="border-b border-border/60 px-lg py-sm">
+          <Input
+            leadingIcon={Search}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Filter local series…"
+            accessibilityLabel="Filter local series"
+            autoFocus
+            trailing={
+              searchQuery ? (
+                <IconButton
+                  icon={X}
+                  size={16}
+                  accessibilityLabel="Clear filter"
+                  onPress={() => setSearchQuery('')}
+                />
+              ) : undefined
+            }
           />
         </View>
+      ) : null}
 
-        <View className="flex-row flex-wrap items-center justify-between gap-xs">
-          <View className="flex-row flex-wrap gap-xs">
-            <Chip
-              label={`All (${allEntries.length})`}
-              active={filter === 'all'}
-              onPress={() => setFilter('all')}
+      {selectMode ? (
+        <View className="flex-row items-center justify-between border-b border-border bg-primary-soft px-lg py-sm">
+          <Text className="font-inter-semibold text-body text-primary">
+            {selectedKeys.size} selected
+          </Text>
+          <View className="flex-row items-center gap-xs">
+            <Button
+              label="All"
+              size="sm"
+              variant="outline"
+              onPress={() => setSelectedKeys(new Set(seriesGroups.map((g) => g.key)))}
             />
-            <Chip
-              label={`Mapped (${mappedCount})`}
-              active={filter === 'mapped'}
-              onPress={() => setFilter('mapped')}
+            <HoldToConfirmButton
+              label="Hold to remove"
+              onConfirm={handleDeleteSelected}
             />
-            <Chip
-              label={`Unmapped (${allEntries.length - mappedCount})`}
-              active={filter === 'unmapped'}
-              onPress={() => setFilter('unmapped')}
+            <IconButton
+              icon={X}
+              size={18}
+              accessibilityLabel="Cancel selection"
+              onPress={() => setSelectedKeys(new Set())}
             />
           </View>
-          {allEntries.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear all local imports"
-              onPress={handleClearAll}
-              className="flex-row items-center gap-1 rounded border border-destructive/40 px-sm py-1 active:opacity-75"
-            >
-              <Trash2 size={12} color={colors.destructive} />
-              <Text className="font-inter-medium text-micro text-destructive">Clear all</Text>
-            </Pressable>
-          ) : null}
         </View>
-      </View>
+      ) : null}
 
       <FlatList
+        key={viewMode}
+        numColumns={viewMode === 'grid' ? 2 : 1}
+        columnWrapperStyle={viewMode === 'grid' ? { gap: 12 } : undefined}
         data={seriesGroups}
         keyExtractor={(item) => item.key}
-        contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
+        onScroll={handleListScroll}
+        scrollEventThrottle={16}
+        refreshControl={
+          Platform.OS !== 'web' && watchedFolders.length > 0 ? (
+            <RefreshControl
+              refreshing={importing === 'rescan'}
+              onRefresh={() => void handleRescan()}
+              tintColor={colors.primary}
+            />
+          ) : undefined
+        }
+        contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1, paddingBottom: isTab ? 96 : 84 }}
         ListEmptyComponent={
           <View className="flex-1 items-center justify-center py-2xl">
             <EmptyState
               icon={FolderOpen}
-              title={allEntries.length === 0 ? 'No local comics yet' : 'No matching items'}
+              title={searchQuery.trim() ? 'No matching local series' : 'No local comics yet'}
               description={
-                allEntries.length === 0
-                  ? 'Import a .cbz archive or a folder of images, then read offline or map it to a series.'
-                  : 'Try switching the filter above.'
+                searchQuery.trim()
+                  ? 'Try clearing your filter.'
+                  : 'Import a .cbz archive, a CBZ folder, or an image folder to read offline.'
               }
+              actionLabel={searchQuery.trim() ? undefined : 'Import Local'}
+              onAction={searchQuery.trim() ? undefined : () => setImportDialogOpen(true)}
             />
           </View>
         }
         renderItem={({ item: group }) => {
           const primaryChapter = group.chapters[0]!;
-          const isExpanded = Boolean(expandedKeys[group.key]);
-          const allExtracted = group.chapters.every((ch) =>
-            ch.pages.every((p) => Boolean(p.uri)),
-          );
           const customCover =
             customCovers[
               chapterCoverKey(
@@ -510,216 +541,166 @@ export function LocalLibraryScreen() {
               )
             ];
           const thumbUri = customCover || group.coverUri;
-          return (
-            <View className="overflow-hidden rounded border border-border bg-card p-md">
-              <View className="flex-row gap-md">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Change thumbnail for ${group.title}`}
-                  onPress={() => {
-                    void pickAndSaveChapterCover(
-                      group.mappedSeries?.slug ?? primaryChapter.id,
-                      primaryChapter.chapterNumber,
-                    ).then((uri) => {
-                      if (uri) pushToast('Cover thumbnail updated', 'success');
-                    });
-                  }}
-                  className="relative overflow-hidden rounded bg-elevated"
-                >
+          const isSelected = selectedKeys.has(group.key);
+          const openGroupScreen = () => {
+            if (selectMode) {
+              toggleSelectKey(group.key);
+              return;
+            }
+            if (flatMode) {
+              router.push(`/local-read/${primaryChapter.id}` as never);
+            } else {
+              router.push(`/local-series/${encodeURIComponent(group.key)}` as never);
+            }
+          };
+
+          if (viewMode === 'grid') {
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${group.title}`}
+                onPress={openGroupScreen}
+                onLongPress={() => toggleSelectKey(group.key)}
+                className={`flex-1 overflow-hidden rounded-lg border bg-card active:opacity-85 ${
+                  isSelected ? 'border-primary' : 'border-border/80'
+                }`}
+              >
+                <View className="relative aspect-[2/3] w-full bg-border/30">
                   {thumbUri ? (
                     <Image
                       source={{ uri: thumbUri }}
+                      style={{ width: '100%', height: '100%' }}
                       contentFit="cover"
                       contentPosition="top"
-                      style={{ width: 64, height: 92 }}
                     />
                   ) : (
-                    <View style={{ width: 64, height: 92 }} className="items-center justify-center">
-                      <BookOpen size={20} color={colors.muted} />
+                    <View className="flex-1 items-center justify-center">
+                      <BookOpen size={28} color={colors.muted} />
                     </View>
                   )}
-                  <View className="absolute bottom-1 right-1 h-5 w-5 items-center justify-center rounded-full bg-black/75">
-                    <ImageIcon size={11} color={colors.foreground} />
-                  </View>
-                </Pressable>
-
-                <View className="flex-1 justify-between">
-                  <View className="gap-xs">
-                    <View className="flex-row items-center gap-xs">
-                      <View className="rounded bg-primary-soft px-sm py-0.5">
-                        <Text className="font-inter-semibold text-[10px] uppercase text-primary">
-                          {group.sourceType}
-                        </Text>
-                      </View>
-                      {group.sourceType === 'cbz' ? (
-                        <View className="rounded border border-border px-xs py-0.5">
-                          <Text
-                            className={`font-inter-semibold text-[10px] uppercase ${
-                              allExtracted ? 'text-success' : 'text-muted'
-                            }`}
-                          >
-                            {allExtracted ? 'Ready' : 'Lazy'}
-                          </Text>
-                        </View>
-                      ) : null}
-                      <Text className="text-micro text-muted">
-                        {group.chapters.length > 1
-                          ? `${group.chapters.length} ch · ${group.totalPages} pages`
-                          : `Ch. ${primaryChapter.chapterNumber} · ${group.totalPages} pages`}
-                        {group.totalBytes > 0 ? ` · ${formatBytes(group.totalBytes)}` : ''}
-                      </Text>
-                    </View>
-
-                    <Text
-                      className="font-inter-semibold text-h3 text-foreground"
-                      numberOfLines={2}
-                    >
-                      {group.title}
+                  <View className="absolute right-1.5 top-1.5 rounded bg-background/85 px-1.5 py-0.5">
+                    <Text className="text-[10px] font-inter-semibold text-foreground">
+                      {flatMode ? `Ch. ${primaryChapter.chapterNumber}` : `${group.chapters.length} ch`}
                     </Text>
                   </View>
-
+                  {isSelected ? (
+                    <View className="absolute left-1.5 top-1.5 h-6 w-6 items-center justify-center rounded-full bg-primary">
+                      <Check size={14} color={colors.onPrimary} />
+                    </View>
+                  ) : null}
                   {group.mappedSeries ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => router.push(`/series/${group.mappedSeries!.slug}`)}
-                      className="mt-xs flex-row items-center gap-1 self-start rounded bg-elevated px-sm py-1 active:opacity-80"
-                    >
-                      <Link2 size={12} color={colors.primary} />
+                    <View className="absolute bottom-1.5 left-1.5 rounded bg-primary/90 px-1.5 py-0.5">
                       <Text
-                        className="font-inter-medium text-micro text-primary"
-                        numberOfLines={1}
+                        className="text-[10px] font-inter-semibold"
+                        style={{ color: colors.onPrimary }}
                       >
-                        Mapped: {group.mappedSeries.title}
+                        Linked
                       </Text>
-                    </Pressable>
+                    </View>
                   ) : null}
                 </View>
+                <View className="p-sm">
+                  <Text
+                    className="font-inter-semibold text-caption text-foreground"
+                    numberOfLines={2}
+                  >
+                    {group.title}
+                  </Text>
+                  <Text className="mt-0.5 font-inter text-micro text-muted" numberOfLines={1}>
+                    {group.totalPages} pages · {formatBytes(group.totalBytes)}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          }
+
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${group.title}`}
+              onPress={openGroupScreen}
+              onLongPress={() => toggleSelectKey(group.key)}
+              className={`flex-row items-center gap-md rounded border bg-card p-sm active:opacity-85 ${
+                isSelected ? 'border-primary bg-primary-soft/20' : 'border-border'
+              }`}
+            >
+              <View className="overflow-hidden rounded bg-elevated">
+                {thumbUri ? (
+                  <Image
+                    source={{ uri: thumbUri }}
+                    contentFit="cover"
+                    contentPosition="top"
+                    style={{ width: 54, height: 78 }}
+                  />
+                ) : (
+                  <View style={{ width: 54, height: 78 }} className="items-center justify-center">
+                    <BookOpen size={18} color={colors.muted} />
+                  </View>
+                )}
               </View>
 
-              <View className="mt-md flex-row flex-wrap items-center gap-xs border-t border-border/60 pt-sm">
-                <View className="min-w-[100px] flex-1">
-                  <Button
-                    label={
-                      group.chapters.length > 1
-                        ? `Read Ch. ${primaryChapter.chapterNumber}`
-                        : 'Read'
-                    }
-                    size="sm"
-                    icon={BookOpen}
-                    onPress={() => router.push(`/local-read/${primaryChapter.id}` as never)}
-                    fullWidth
-                  />
+              <View className="min-w-0 flex-1 gap-1">
+                <View className="flex-row items-center gap-xs">
+                  <View className="rounded bg-primary-soft px-1.5 py-0.5">
+                    <Text className="font-inter-semibold text-[10px] uppercase text-primary">
+                      {group.sourceType}
+                    </Text>
+                  </View>
+                  <Text className="font-inter text-micro text-muted" numberOfLines={1}>
+                    {flatMode
+                      ? `Ch. ${primaryChapter.chapterNumber} · ${group.totalPages}p`
+                      : `${group.chapters.length} ch · ${group.totalPages}p`}
+                    {group.totalBytes > 0 ? ` · ${formatBytes(group.totalBytes)}` : ''}
+                  </Text>
                 </View>
-                <View className="min-w-[90px] flex-1">
-                  <Button
-                    label={group.mappedSeries ? 'Remap' : 'Map'}
-                    size="sm"
-                    variant="secondary"
-                    icon={Link2}
-                    onPress={() => setMappingGroup(group)}
-                    fullWidth
-                  />
-                </View>
-                {group.sourceType === 'cbz' && !allExtracted ? (
-                  <Button
-                    label={extractingKey === group.key ? 'Extracting...' : 'Extract'}
-                    size="sm"
-                    variant="outline"
-                    icon={Download}
-                    disabled={extractingKey !== null}
-                    onPress={() => void handlePreExtractGroup(group)}
-                  />
+
+                <Text className="font-inter-semibold text-body text-foreground" numberOfLines={2}>
+                  {group.title}
+                </Text>
+
+                {group.mappedSeries ? (
+                  <View className="flex-row items-center gap-1">
+                    <Link2 size={11} color={colors.primary} />
+                    <Text className="font-inter-medium text-micro text-primary" numberOfLines={1}>
+                      {group.mappedSeries.title}
+                    </Text>
+                  </View>
                 ) : null}
-                <Button
-                  label="Edit"
-                  size="sm"
-                  variant="outline"
-                  icon={Pencil}
-                  onPress={() =>
-                    openEditModal({
-                      ids: group.chapters.map((c) => c.id),
-                      title: group.title,
-                    })
-                  }
-                />
-                {group.chapters.length > 1 ? (
-                  <Button
-                    label={`${group.chapters.length} ch`}
-                    size="sm"
-                    variant="outline"
-                    icon={isExpanded ? ChevronUp : ChevronDown}
-                    onPress={() => toggleGroupExpanded(group.key)}
-                  />
-                ) : null}
-                <Button
-                  label="Remove"
-                  size="sm"
-                  variant="outline"
-                  icon={Trash2}
-                  onPress={() => handleDeleteGroup(group)}
-                />
               </View>
 
-              {isExpanded && group.chapters.length > 1 ? (
-                <View className="mt-sm border-t border-border/60 pt-xs">
-                  {group.chapters.map((ch) => {
-                    const chReady = ch.pages.every((p) => Boolean(p.uri));
-                    return (
-                      <View
-                        key={ch.id}
-                        className="flex-row items-center justify-between border-b border-border/40 py-xs last:border-b-0"
-                      >
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => router.push(`/local-read/${ch.id}` as never)}
-                          className="flex-1 py-1 active:opacity-75"
-                        >
-                          <View className="flex-row items-center gap-xs">
-                            <Text className="font-inter-medium text-callout text-foreground">
-                              Ch. {ch.chapterNumber}
-                            </Text>
-                            {ch.sourceType === 'cbz' ? (
-                              <Text
-                                className={`font-inter-semibold text-[10px] uppercase ${
-                                  chReady ? 'text-success' : 'text-muted'
-                                }`}
-                              >
-                                · {chReady ? 'Ready' : 'Lazy'}
-                              </Text>
-                            ) : null}
-                          </View>
-                          <Text className="text-micro text-muted">
-                            {ch.pageCount} pages
-                            {ch.bytes > 0 ? ` · ${formatBytes(ch.bytes)}` : ''}
-                          </Text>
-                        </Pressable>
-                        <IconButton
-                          icon={Pencil}
-                          size={15}
-                          accessibilityLabel={`Edit chapter ${ch.chapterNumber}`}
-                          onPress={() =>
-                            openEditModal({
-                              ids: [ch.id],
-                              title: ch.title,
-                              chapterNumber: ch.chapterNumber,
-                            })
-                          }
-                        />
-                        <IconButton
-                          icon={Trash2}
-                          size={16}
-                          accessibilityLabel={`Delete chapter ${ch.chapterNumber}`}
-                          onPress={() => handleDeleteSingle(ch)}
-                        />
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </View>
+              <IconButton
+                icon={MoreVertical}
+                size={18}
+                accessibilityLabel={`Options for ${group.title}`}
+                onPress={() => setOptionsGroup(group)}
+              />
+            </Pressable>
           );
         }}
       />
+
+      {latestLocalResume && showContinueFab ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Continue ${latestLocalResume.entry.mappedSeries?.title ?? latestLocalResume.entry.title} chapter ${latestLocalResume.entry.chapterNumber}`}
+          onPress={() => router.push(`/local-read/${latestLocalResume.entry.id}` as never)}
+          style={{
+            position: 'absolute',
+            right: 16,
+            bottom: isTab ? 16 : 24,
+          }}
+          className="flex-row items-center gap-xs rounded-full bg-primary px-lg py-md shadow-lg active:opacity-85"
+        >
+          <Play size={16} color={colors.onPrimary} />
+          <Text
+            className="font-inter-semibold text-caption"
+            style={{ color: colors.onPrimary }}
+            numberOfLines={1}
+          >
+            Ch. {latestLocalResume.entry.chapterNumber} · p.{latestLocalResume.history.page + 1}
+          </Text>
+        </Pressable>
+      ) : null}
 
       <SeriesMapperModal
         visible={mappingGroup !== null}
@@ -786,6 +767,334 @@ export function LocalLibraryScreen() {
             </View>
           </View>
         </View>
+      </Modal>
+
+      <Modal
+        visible={menuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuOpen(false)}
+      >
+        <Pressable
+          className="flex-1 bg-black/50"
+          onPress={() => setMenuOpen(false)}
+        >
+          <View className="mt-16 self-end mr-md w-64 overflow-hidden rounded border border-border bg-card shadow-lg">
+            <Pressable
+              accessibilityRole="button"
+              disabled={importing !== null}
+              onPress={() => {
+                setMenuOpen(false);
+                setImportDialogOpen(true);
+              }}
+              className="flex-row items-center gap-md border-b border-border/50 px-lg py-md active:bg-surface"
+            >
+              <Plus size={16} color={colors.primary} />
+              <Text className="font-inter-medium text-body text-foreground">Import local manga</Text>
+            </Pressable>
+
+            {Platform.OS !== 'web' && watchedFolders.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={importing !== null}
+                onPress={() => {
+                  setMenuOpen(false);
+                  void handleRescan();
+                }}
+                className="flex-row items-center gap-md border-b border-border/50 px-lg py-md active:bg-surface"
+              >
+                <RefreshCcw size={16} color={colors.foreground} />
+                <Text className="font-inter-medium text-body text-foreground">
+                  {importing === 'rescan' ? 'Scanning…' : 'Rescan Auto-Scan Folders'}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {Platform.OS !== 'web' ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setMenuOpen(false);
+                  router.push('/settings' as never);
+                }}
+                className="flex-row items-center gap-md border-b border-border/50 px-lg py-md active:bg-surface"
+              >
+                <Settings size={16} color={colors.foreground} />
+                <Text className="font-inter-medium text-body text-foreground">
+                  Auto-Scan Folders
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setFlatMode(!flatMode)}
+              className="flex-row items-center justify-between border-b border-border/50 px-lg py-md active:bg-surface"
+            >
+              <View className="flex-row items-center gap-md">
+                <Layers size={16} color={colors.foreground} />
+                <Text className="font-inter-medium text-body text-foreground">Grouping</Text>
+              </View>
+              <Text className="font-inter-semibold text-caption text-primary">
+                {flatMode ? 'Flat' : 'By Folder'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                cycleSort();
+              }}
+              className="flex-row items-center justify-between border-b border-border/50 px-lg py-md active:bg-surface"
+            >
+              <View className="flex-row items-center gap-md">
+                <ArrowUpDown size={16} color={colors.foreground} />
+                <Text className="font-inter-medium text-body text-foreground">Sort by</Text>
+              </View>
+              <Text className="font-inter-semibold text-caption text-primary">
+                {SORT_LABELS[sortBy]}
+              </Text>
+            </Pressable>
+
+            {allEntries.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setMenuOpen(false);
+                  handleClearAll();
+                }}
+                className="flex-row items-center gap-md px-lg py-md active:bg-surface"
+              >
+                <Trash2 size={16} color={colors.destructive} />
+                <Text className="font-inter-medium text-body text-destructive">
+                  Clear All Local Imports
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={optionsGroup !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOptionsGroup(null)}
+      >
+        {optionsGroup ? (
+          <Pressable className="flex-1 justify-end bg-black/50" onPress={() => setOptionsGroup(null)}>
+            <View className="rounded-t-2xl border-t border-border bg-card pb-lg pt-sm">
+              <View className="border-b border-border/60 px-lg py-md">
+                <Text className="font-inter-bold text-body text-foreground" numberOfLines={1}>
+                  {optionsGroup.title}
+                </Text>
+                <Text className="font-inter text-micro text-muted">
+                  {optionsGroup.chapters.length}{' '}
+                  {optionsGroup.chapters.length === 1 ? 'chapter' : 'chapters'} ·{' '}
+                  {optionsGroup.totalPages} pages
+                </Text>
+              </View>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  const target = optionsGroup;
+                  setOptionsGroup(null);
+                  router.push(`/local-read/${target.chapters[0]!.id}` as never);
+                }}
+                className="flex-row items-center gap-md border-b border-border/40 px-lg py-md active:bg-surface"
+              >
+                <Play size={16} color={colors.primary} />
+                <Text className="font-inter-medium text-body text-foreground">
+                  Read Ch. {optionsGroup.chapters[0]!.chapterNumber}
+                </Text>
+              </Pressable>
+
+              {!flatMode ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const target = optionsGroup;
+                    setOptionsGroup(null);
+                    router.push(`/local-series/${encodeURIComponent(target.key)}` as never);
+                  }}
+                  className="flex-row items-center gap-md border-b border-border/40 px-lg py-md active:bg-surface"
+                >
+                  <FolderOpen size={16} color={colors.foreground} />
+                  <Text className="font-inter-medium text-body text-foreground">
+                    Open folder chapters
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  const target = optionsGroup;
+                  setOptionsGroup(null);
+                  setMappingGroup(target);
+                }}
+                className="flex-row items-center gap-md border-b border-border/40 px-lg py-md active:bg-surface"
+              >
+                <Link2 size={16} color={colors.foreground} />
+                <Text className="font-inter-medium text-body text-foreground">
+                  {optionsGroup.mappedSeries ? 'Remap series' : 'Map to series'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  const target = optionsGroup;
+                  setOptionsGroup(null);
+                  openEditModal({
+                    ids: target.chapters.map((c) => c.id),
+                    title: target.title,
+                  });
+                }}
+                className="flex-row items-center gap-md border-b border-border/40 px-lg py-md active:bg-surface"
+              >
+                <Pencil size={16} color={colors.foreground} />
+                <Text className="font-inter-medium text-body text-foreground">Rename</Text>
+              </Pressable>
+
+              {optionsGroup.sourceType === 'cbz' &&
+              !optionsGroup.chapters.every((ch) => ch.pages.every((p) => Boolean(p.uri))) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const target = optionsGroup;
+                    setOptionsGroup(null);
+                    void handlePreExtractGroup(target);
+                  }}
+                  className="flex-row items-center gap-md border-b border-border/40 px-lg py-md active:bg-surface"
+                >
+                  <Download size={16} color={colors.foreground} />
+                  <Text className="font-inter-medium text-body text-foreground">
+                    {extractingKey === optionsGroup.key ? 'Extracting…' : 'Extract all'}
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  const target = optionsGroup;
+                  setOptionsGroup(null);
+                  handleDeleteGroup(target);
+                }}
+                className="flex-row items-center gap-md px-lg py-md active:bg-surface"
+              >
+                <Trash2 size={16} color={colors.destructive} />
+                <Text className="font-inter-medium text-body text-destructive">Remove</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        ) : null}
+      </Modal>
+
+      <Modal
+        visible={importDialogOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setImportDialogOpen(false)}
+      >
+        <Pressable
+          className="flex-1 items-center justify-center bg-black/70 px-lg"
+          onPress={() => setImportDialogOpen(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            className="w-full max-w-sm overflow-hidden rounded-xl border border-border bg-card"
+          >
+            <View className="flex-row items-center justify-between border-b border-border px-lg py-md">
+              <Text className="font-inter-bold text-h3 text-foreground">Import Local Manga</Text>
+              <IconButton
+                icon={X}
+                size={18}
+                accessibilityLabel="Close import dialog"
+                onPress={() => setImportDialogOpen(false)}
+              />
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={importing !== null}
+              onPress={() => {
+                setImportDialogOpen(false);
+                void handleImportCbz();
+              }}
+              className="flex-row items-center gap-md border-b border-border/60 px-lg py-md active:bg-surface"
+            >
+              <Plus size={18} color={colors.primary} />
+              <View className="flex-1">
+                <Text className="font-inter-semibold text-body text-foreground">
+                  CBZ / ZIP Files
+                </Text>
+                <Text className="font-inter text-micro text-muted">
+                  Pick one or more chapter archives
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={importing !== null}
+              onPress={() => {
+                setImportDialogOpen(false);
+                void handleImportCbzFolder();
+              }}
+              className="flex-row items-center gap-md border-b border-border/60 px-lg py-md active:bg-surface"
+            >
+              <FolderOpen size={18} color={colors.primary} />
+              <View className="flex-1">
+                <Text className="font-inter-semibold text-body text-foreground">CBZ Folder</Text>
+                <Text className="font-inter text-micro text-muted">
+                  Group a folder or root directory of .cbz series
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={importing !== null}
+              onPress={() => {
+                setImportDialogOpen(false);
+                void handleImportFolder();
+              }}
+              className="flex-row items-center gap-md border-b border-border/60 px-lg py-md active:bg-surface"
+            >
+              <ImageIcon size={18} color={colors.primary} />
+              <View className="flex-1">
+                <Text className="font-inter-semibold text-body text-foreground">Image Folder</Text>
+                <Text className="font-inter text-micro text-muted">
+                  Import a folder of PNG/JPG/WebP chapter subfolders
+                </Text>
+              </View>
+            </Pressable>
+
+            {Platform.OS !== 'web' ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setImportDialogOpen(false);
+                  router.push('/settings' as never);
+                }}
+                className="flex-row items-center gap-md px-lg py-md active:bg-surface"
+              >
+                <Settings size={18} color={colors.muted} />
+                <View className="flex-1">
+                  <Text className="font-inter-semibold text-body text-foreground">
+                    Auto-Scan Folders
+                  </Text>
+                  <Text className="font-inter text-micro text-muted">
+                    Configure watched directories in Settings
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+          </Pressable>
+        </Pressable>
       </Modal>
     </Screen>
   );

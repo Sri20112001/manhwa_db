@@ -297,6 +297,7 @@ export function useUserFollows(uid: string, mode: 'followers' | 'following') {
     users: query.data?.pages.flatMap((page) => page.items) ?? [],
     isPending: query.isPending,
     isError: query.isError,
+    error: query.error,
     isRefetching: query.isRefetching,
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,

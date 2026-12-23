@@ -14,12 +14,12 @@ import { remoteImage } from '@manhwa/shared/lib/images';
 import type { Series } from '@manhwa/shared/types/models';
 import { Avatar } from '@manhwa/ui/components/primitives/Avatar';
 import { Button } from '@manhwa/ui/components/primitives/Button';
-import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Input } from '@manhwa/ui/components/primitives/Input';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
+import { SeriesCharacterSlider } from '@manhwa/ui/components/primitives/SeriesCharacterSlider';
 import { SkeletonSeriesRow } from '@manhwa/ui/components/feedback/Skeleton';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { Search as EmptySearch } from '@manhwa/ui/icons';
@@ -98,17 +98,8 @@ export function SearchScreen() {
         }
       />
 
-      <View className="flex-row gap-xs px-lg py-xs">
-        <Chip
-          label="Series"
-          active={segment === 'series'}
-          onPress={() => setSearchSegment('series')}
-        />
-        <Chip
-          label="Characters"
-          active={segment === 'characters'}
-          onPress={() => setSearchSegment('characters')}
-        />
+      <View className="px-lg pb-md pt-sm">
+        <SeriesCharacterSlider value={segment} onChange={setSearchSegment} />
       </View>
 
       {recentSearches.length > 0 && !query ? (
@@ -159,7 +150,7 @@ export function SearchScreen() {
             description="Type a manhwa title, creator, or character name to search."
           />
           <Button
-            label="Can't decide? Surprise Me"
+            label="Pick one for me"
             icon={Dices}
             variant="outline"
             onPress={() => surpriseMe()}

@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { ScrollView, Share, Text, View } from 'react-native';
-import { ArrowLeft, Bookmark, Image as ImageIcon, Play, Share2 } from '@manhwa/ui/icons';
+import { type ComponentRef, useRef, useState } from 'react';
+import { Pressable, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArrowLeft, ChevronUp, Image as ImageIcon, Pencil, Play, Share2 } from '@manhwa/ui/icons';
 
 import { useChapters } from '@manhwa/logic/hooks/useChapters';
 import { useSeries } from '@manhwa/logic/hooks/useSeries';
@@ -18,17 +19,18 @@ import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { SkeletonSeriesDetail } from '@manhwa/ui/components/feedback/Skeleton';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
-import { Button } from '@manhwa/ui/components/primitives/Button';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Sheet } from '@manhwa/ui/components/primitives/Sheet';
 import { ChapterProgressSheet } from '@manhwa/ui/components/domain/ChapterProgressSheet';
+import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 import { SeriesActionRow, statusLabel, TrackingStatusPicker } from './parts/SeriesActions';
 import { SeriesChaptersTab } from './parts/SeriesChaptersTab';
 import { SeriesCharactersTab } from './parts/SeriesCharactersTab';
 import { SeriesHero } from './parts/SeriesHero';
 import { SeriesInfoTab } from './parts/SeriesInfoTab';
+import { SeriesPagesTab } from './parts/SeriesPagesTab';
 import { SeriesReviewsTab } from './parts/SeriesReviewsTab';
 import { SeriesSimilarTab } from './parts/SeriesSimilarTab';
 
@@ -38,6 +40,7 @@ interface SeriesDetailScreenProps {
 
 const DETAIL_SECTIONS = [
   { id: 'chapters', label: 'Chapters' },
+  { id: 'pages', label: 'Pages' },
   { id: 'info', label: 'Info' },
   { id: 'characters', label: 'Characters' },
   { id: 'reviews', label: 'Reviews' },
@@ -49,11 +52,17 @@ type DetailSection = (typeof DETAIL_SECTIONS)[number]['id'];
 export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
   const { goBack } = useSafeBack();
   const { openChapter, openGallery } = useCrossAppNav();
+  const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
+  const { height: windowHeight } = useWindowDimensions();
+  const tabAreaHeight = Math.max(360, Math.round(windowHeight * 0.62));
+  const outerScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const tabScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [activeSection, setActiveSection] = useState<DetailSection>('chapters');
   const [showStatusSheet, setShowStatusSheet] = useState(false);
   const [showProgressSheet, setShowProgressSheet] = useState(false);
 
-  const { series, isPending, isError, refetch } = useSeries(slug);
+  const { series, isPending, isError, error, refetch } = useSeries(slug);
   const { entry } = useTrackingEntry(slug);
   const { isFavorited, setFavorited } = useFavorite(slug);
   const { setStatus, favorite, incrementChapter, setProgress } = useTrackingMutations();
@@ -70,10 +79,11 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
 
   if (isError && !series) {
     return (
-      <Screen edges={['top']} className="items-center justify-center p-xl">
+      <Screen edges={['top']} className="p-xl items-center justify-center">
         <ErrorState
+          error={error}
           title="Could not load series"
-          description="Failed to retrieve series details."
+          description="This series didn’t load. Try again."
           onRetry={refetch}
         />
       </Screen>
@@ -89,16 +99,20 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
     null,
   );
   const readChapter = resume?.chapter ?? firstChapter;
-  const readLabel = resume
-    ? resume.kind === 'next'
-      ? `Next: Ch. ${resume.chapter}`
-      : resume.kind === 'reread'
-        ? `Re-read Ch. ${resume.chapter}`
-        : `Continue Ch. ${resume.chapter}`
-    : 'Start reading';
+  const resumePage =
+    readChapter != null && resume?.kind === 'continue'
+      ? (readingHistory.find((h) => h.slug === slug && h.chapter === readChapter)?.page ?? 0) + 1
+      : null;
+  const fullReadLabel =
+    readChapter != null
+      ? resumePage != null
+        ? `Ch. ${readChapter} · p.${resumePage}`
+        : `Ch. ${readChapter}`
+      : 'Ch. 1';
+  const readLabel =
+    readChapter != null && fullReadLabel.length > 14 ? `Ch. ${readChapter}` : fullReadLabel;
 
-  const openSeriesGallery = () =>
-    openGallery({ pornhwaId: series.id, pornhwaTitle: series.title });
+  const openSeriesGallery = () => openGallery({ pornhwaId: series.id, pornhwaTitle: series.title });
 
   const handleShare = async () => {
     try {
@@ -123,9 +137,9 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
 
   return (
     <Screen edges={['top']}>
-      <View className="absolute left-0 right-0 top-0 z-20 flex-row items-center justify-between p-md">
+      <View className="p-md absolute left-0 right-0 top-0 z-20 flex-row items-center justify-between">
         <IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} variant="surface" />
-        <View className="flex-row items-center gap-xs">
+        <View className="gap-xs flex-row items-center">
           <IconButton
             icon={ImageIcon}
             accessibilityLabel="View series gallery"
@@ -138,16 +152,33 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
             onPress={handleShare}
             variant="surface"
           />
-          <IconButton
-            icon={Bookmark}
-            accessibilityLabel={currentStatus ? 'Tracked in library' : 'Bookmark series'}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              currentStatus ? `Edit status: ${statusLabel(currentStatus)}` : 'Edit reading status'
+            }
             onPress={() => setShowStatusSheet(true)}
-            variant={currentStatus ? 'primary-soft' : 'surface'}
-          />
+            className={`gap-xs h-9 flex-row items-center rounded-full border active:opacity-80 ${
+              currentStatus
+                ? 'border-primary/40 bg-primary-soft px-md'
+                : 'border-border bg-surface/90 w-9 justify-center'
+            }`}
+          >
+            <Pencil size={14} color={currentStatus ? colors.primary : colors.foreground} />
+            {currentStatus ? (
+              <Text className="font-inter-semibold text-caption text-primary" numberOfLines={1}>
+                {statusLabel(currentStatus)}
+              </Text>
+            ) : null}
+          </Pressable>
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="pb-3xl">
+      <ScrollView
+        ref={outerScrollRef}
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="pb-20"
+      >
         <SeriesHero series={series} />
 
         <SeriesActionRow
@@ -162,32 +193,54 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
         />
 
         {/* Pill Section Switcher */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-xs px-lg pt-lg"
-        >
-          {DETAIL_SECTIONS.map((section) => {
-            const label =
-              section.id === 'chapters' && chaptersQuery.chapters.length > 0
-                ? `${section.label} · ${chaptersQuery.chapters.length}`
-                : section.label;
-            return (
-              <Chip
-                key={section.id}
-                label={label}
-                active={activeSection === section.id}
-                onPress={() => {
-                  if (activeSection === section.id) return;
-                  hapticSelection();
-                  setActiveSection(section.id);
-                }}
-              />
-            );
-          })}
-        </ScrollView>
+        <View className="flex-row items-center gap-xs pr-lg pt-lg">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerClassName="gap-xs px-lg"
+            className="flex-1"
+          >
+            {DETAIL_SECTIONS.map((section) => {
+              const label =
+                section.id === 'chapters' && chaptersQuery.chapters.length > 0
+                  ? `${section.label} · ${chaptersQuery.chapters.length}`
+                  : section.label;
+              return (
+                <Chip
+                  key={section.id}
+                  label={label}
+                  active={activeSection === section.id}
+                  onPress={() => {
+                    if (activeSection === section.id) return;
+                    hapticSelection();
+                    setActiveSection(section.id);
+                    tabScrollRef.current?.scrollTo({ y: 0, animated: false });
+                  }}
+                />
+              );
+            })}
+          </ScrollView>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scroll to top"
+            onPress={() => {
+              hapticSelection();
+              tabScrollRef.current?.scrollTo({ y: 0, animated: true });
+              outerScrollRef.current?.scrollTo({ y: 0, animated: true });
+            }}
+            className="h-8 w-8 items-center justify-center rounded-full border border-border bg-card active:bg-elevated"
+          >
+            <ChevronUp size={14} color={colors.muted} />
+          </Pressable>
+        </View>
 
-        <View className="p-lg">
+        <ScrollView
+          ref={tabScrollRef}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
+          style={{ height: tabAreaHeight }}
+          contentContainerClassName="p-lg pb-24"
+        >
           {activeSection === 'info' && <SeriesInfoTab series={series} />}
           {activeSection === 'characters' && <SeriesCharactersTab slug={slug} />}
           {activeSection === 'chapters' && (
@@ -197,35 +250,36 @@ export function SeriesDetailScreen({ slug }: SeriesDetailScreenProps) {
               isPending={chaptersQuery.isPending}
             />
           )}
+          {activeSection === 'pages' && (
+            <SeriesPagesTab series={series} chapters={chaptersQuery.chapters} />
+          )}
           {activeSection === 'reviews' && <SeriesReviewsTab slug={slug} />}
           {activeSection === 'similar' && <SeriesSimilarTab slug={slug} />}
-        </View>
+        </ScrollView>
       </ScrollView>
 
-      <View className="flex-row gap-sm border-t border-border bg-card p-lg">
-        {readChapter != null ? (
-          <View className="flex-1">
-            <Button
-              label={readLabel}
-              icon={Play}
-              onPress={() => openChapter(slug, readChapter)}
-              fullWidth
-            />
-          </View>
-        ) : null}
-        <View className="flex-1">
-          <Button
-            label={currentStatus ? statusLabel(currentStatus) : 'Add to library'}
-            icon={Bookmark}
-            variant={readChapter != null ? 'secondary' : 'primary'}
-            onPress={() => {
-              if (!currentStatus) setStatus(slug, 'reading');
-              else setShowStatusSheet(true);
-            }}
-            fullWidth
-          />
-        </View>
-      </View>
+      {readChapter != null ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={readLabel}
+          onPress={() => openChapter(slug, readChapter)}
+          style={{
+            position: 'absolute',
+            right: 16,
+            bottom: Math.max(insets.bottom, 16),
+          }}
+          className="gap-xs bg-primary px-lg py-md flex-row items-center rounded-full shadow-lg active:opacity-85"
+        >
+          <Play size={16} color={colors.onPrimary} />
+          <Text
+            className="font-inter-semibold text-callout"
+            style={{ color: colors.onPrimary }}
+            numberOfLines={1}
+          >
+            {readLabel}
+          </Text>
+        </Pressable>
+      ) : null}
 
       <ChapterProgressSheet
         visible={showProgressSheet}

@@ -43,6 +43,7 @@ export function ChapterDetailScreen({ id }: { id: number }) {
       ) : query.isError || !detail ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={query.error}
             title="Could not load chapter"
             description="This chapter is unavailable right now."
             onRetry={() => void query.refetch()}

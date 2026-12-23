@@ -20,7 +20,7 @@ export function ProfileTrackingTab({ uid }: { uid: string }) {
         <EmptyState
           icon={BookMarked}
           title="No tracked series"
-          description="No tracking records found for this user."
+          description="No series in this library yet."
         />
       ) : (
         <>

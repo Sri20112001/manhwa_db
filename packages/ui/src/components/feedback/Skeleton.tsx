@@ -1,5 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Animated, View } from 'react-native';
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { cn } from '@manhwa/shared/lib/cn';
 
@@ -8,20 +16,26 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ className }: SkeletonProps) {
-  const [opacity] = useState(() => new Animated.Value(0.5));
+  const reducedMotion = useReducedMotion();
+  const opacity = useSharedValue(0.45);
 
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.5, duration: 800, useNativeDriver: true }),
-      ]),
+    if (reducedMotion) return;
+    opacity.value = withRepeat(
+      withSequence(
+        withTiming(0.95, { duration: 700 }),
+        withTiming(0.45, { duration: 700 }),
+      ),
+      -1,
+      false,
     );
-    loop.start();
-    return () => loop.stop();
-  }, [opacity]);
+  }, [opacity, reducedMotion]);
 
-  return <Animated.View style={{ opacity }} className={cn('rounded-md bg-elevated', className)} />;
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
+
+  return <Animated.View style={animatedStyle} className={cn('rounded-md bg-elevated', className)} />;
 }
 
 export function SkeletonCover({ className }: SkeletonProps) {

@@ -29,7 +29,7 @@ export function ActivityScreen() {
   const [selectedType, setSelectedType] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
-  const { items, isPending, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isRefetching } =
+  const { items, isPending, isError, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isRefetching } =
     useActivity(selectedType || undefined);
 
   return (
@@ -78,6 +78,7 @@ export function ActivityScreen() {
       ) : isError && items.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load activity"
             description="Failed to fetch global activity feed."
             onRetry={refetch}

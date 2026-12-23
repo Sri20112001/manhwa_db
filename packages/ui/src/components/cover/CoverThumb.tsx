@@ -14,7 +14,7 @@ interface CoverThumbProps {
 export function CoverThumb({ uri, width, height, className }: CoverThumbProps) {
   return (
     <View
-      className={cn('overflow-hidden rounded-sm border border-border bg-card', className)}
+      className={cn('overflow-hidden rounded-sm bg-elevated', className)}
       style={{ width, height }}
     >
       <Image

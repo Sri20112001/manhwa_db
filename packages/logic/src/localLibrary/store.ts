@@ -89,16 +89,40 @@ export interface LocalEntry {
   mappedSeries?: MappedSeriesRef | null;
 }
 
+export interface WatchedFolder {
+  uri: string;
+  name: string;
+}
+
+export const LOCAL_PAGES_COLUMNS_MIN = 2;
+export const LOCAL_PAGES_COLUMNS_MAX = 6;
+export const LOCAL_PAGES_COLUMNS_DEFAULT = 3;
+
+export function clampLocalPagesColumns(columns: number): number {
+  if (!Number.isFinite(columns)) return LOCAL_PAGES_COLUMNS_DEFAULT;
+  return Math.min(
+    LOCAL_PAGES_COLUMNS_MAX,
+    Math.max(LOCAL_PAGES_COLUMNS_MIN, Math.round(columns)),
+  );
+}
+
 interface LocalLibraryState {
   items: Record<string, LocalEntry>;
-  watchedFolderUri: string | null;
-  watchedFolderName: string | null;
+  watchedFolders: WatchedFolder[];
+  flatMode: boolean;
+  pagesColumns: number;
+  /** Legacy single-folder fields kept optional for migration from older persisted state. */
+  watchedFolderUri?: string | null;
+  watchedFolderName?: string | null;
   addItem: (entry: LocalEntry) => void;
   removeItem: (id: string) => void;
   mapToSeries: (id: string, series: MappedSeriesRef | null) => void;
   updateMetadata: (id: string, patch: { title?: string; chapterNumber?: number }) => void;
   updatePages: (id: string, pages: LocalPage[], bytes?: number) => void;
-  setWatchedFolder: (uri: string | null, name: string | null) => void;
+  addWatchedFolder: (folder: WatchedFolder) => void;
+  removeWatchedFolder: (uri: string) => void;
+  setFlatMode: (flatMode: boolean) => void;
+  setPagesColumns: (columns: number) => void;
   clearAll: () => void;
 }
 
@@ -108,8 +132,9 @@ export const useLocalLibraryStore = create<LocalLibraryState>()(
   persist(
     (set) => ({
       items: {},
-      watchedFolderUri: null,
-      watchedFolderName: null,
+      watchedFolders: [],
+      flatMode: false,
+      pagesColumns: LOCAL_PAGES_COLUMNS_DEFAULT,
       addItem: (entry) =>
         set((state) => ({
           items: { ...state.items, [entry.id]: entry },
@@ -163,8 +188,24 @@ export const useLocalLibraryStore = create<LocalLibraryState>()(
             },
           };
         }),
-      setWatchedFolder: (watchedFolderUri, watchedFolderName) =>
-        set({ watchedFolderUri, watchedFolderName }),
+      addWatchedFolder: (folder) =>
+        set((state) => {
+          const existing = state.watchedFolders.find((f) => f.uri === folder.uri);
+          if (existing) {
+            return {
+              watchedFolders: state.watchedFolders.map((f) =>
+                f.uri === folder.uri ? folder : f,
+              ),
+            };
+          }
+          return { watchedFolders: [...state.watchedFolders, folder] };
+        }),
+      removeWatchedFolder: (uri) =>
+        set((state) => ({
+          watchedFolders: state.watchedFolders.filter((f) => f.uri !== uri),
+        })),
+      setFlatMode: (flatMode) => set({ flatMode }),
+      setPagesColumns: (columns) => set({ pagesColumns: clampLocalPagesColumns(columns) }),
       clearAll: () => set({ items: {} }),
     }),
     {
@@ -172,10 +213,17 @@ export const useLocalLibraryStore = create<LocalLibraryState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({
         items: state.items,
-        watchedFolderUri: state.watchedFolderUri,
-        watchedFolderName: state.watchedFolderName,
+        watchedFolders: state.watchedFolders,
+        flatMode: state.flatMode,
+        pagesColumns: state.pagesColumns,
       }),
-      onRehydrateStorage: () => () => {
+      onRehydrateStorage: () => (state) => {
+        if (state && state.watchedFolders.length === 0 && state.watchedFolderUri) {
+          state.addWatchedFolder({
+            uri: state.watchedFolderUri,
+            name: state.watchedFolderName || 'Local Comics',
+          });
+        }
         // Runs on success and on failure; hasHydrated() only flips after this returns.
         storeHydrationSettled = true;
         queueMicrotask(reconcileManifest);

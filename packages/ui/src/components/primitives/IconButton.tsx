@@ -1,4 +1,13 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, Pressable } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { cn } from '@manhwa/shared/lib/cn';
@@ -19,6 +28,8 @@ interface IconButtonProps {
   className?: string;
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export function IconButton({
   icon: Icon,
   accessibilityLabel,
@@ -33,27 +44,51 @@ export function IconButton({
   className,
 }: IconButtonProps) {
   const colors = useThemeColors();
+  const reducedMotion = useReducedMotion();
+  const pressScale = useSharedValue(1);
+  const badgeScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (badge == null || reducedMotion) return;
+    badgeScale.value = withSequence(
+      withTiming(1.24, { duration: 110 }),
+      withSpring(1, { damping: 10, stiffness: 280 }),
+    );
+  }, [badge, badgeScale, reducedMotion]);
+
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScale.value }],
+  }));
+
+  const badgeStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: badgeScale.value }],
+  }));
 
   const iconColor =
-    variant === 'primary'
-      ? colors.onPrimary
-      : variant === 'primary-soft'
-        ? colors.primary
-        : colors.foreground;
+    variant === 'primary' ? colors.ctaText : colors.foreground;
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: Boolean(disabled || loading) }}
       disabled={disabled || loading}
       hitSlop={8}
+      onPressIn={() => {
+        if (reducedMotion || disabled || loading) return;
+        pressScale.set(withTiming(0.9, { duration: 80 }));
+      }}
+      onPressOut={() => {
+        if (reducedMotion) return;
+        pressScale.set(withSpring(1, { damping: 14, stiffness: 320 }));
+      }}
       onPress={onPress}
+      style={pressStyle}
       className={cn(
-        'relative h-11 w-11 items-center justify-center rounded-full active:opacity-70',
-        variant === 'surface' && 'bg-card border border-border',
-        variant === 'primary-soft' && 'bg-primary-soft',
-        variant === 'primary' && 'bg-primary',
+        'relative h-11 w-11 items-center justify-center rounded-full',
+        variant === 'surface' && 'border border-border bg-elevated',
+        variant === 'primary-soft' && 'bg-elevated',
+        variant === 'primary' && 'bg-cta-bg',
         (disabled || loading) && 'opacity-40',
         className,
       )}
@@ -69,12 +104,15 @@ export function IconButton({
         />
       )}
       {badge != null && (
-        <View className="absolute right-0.5 top-0.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-background bg-primary px-1">
-          <Text className="text-micro font-inter-bold text-on-primary">
+        <Animated.View
+          style={badgeStyle}
+          className="absolute right-0.5 top-0.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-background bg-primary px-1"
+        >
+          <Animated.Text className="font-inter-bold text-micro text-on-primary">
             {typeof badge === 'number' && badge > 99 ? '99+' : badge}
-          </Text>
-        </View>
+          </Animated.Text>
+        </Animated.View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }

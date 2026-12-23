@@ -36,6 +36,7 @@ export function CreatorsScreen() {
     creators,
     isPending,
     isError,
+    error,
     isRefetching,
     hasNextPage,
     isFetchingNextPage,
@@ -104,6 +105,7 @@ export function CreatorsScreen() {
       ) : isError && creators.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load creators"
             description="Check your connection and try again."
             onRetry={refetch}

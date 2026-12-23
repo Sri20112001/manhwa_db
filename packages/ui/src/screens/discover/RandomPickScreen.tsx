@@ -39,6 +39,7 @@ export function RandomPickScreen() {
   const [loading, setLoading] = useState(true);
   const [refetching, setRefetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorObj, setErrorObj] = useState<unknown>(null);
   const seenSlugsRef = useRef<Set<string>>(new Set());
 
   const loadBatch = useCallback(
@@ -49,12 +50,14 @@ export function RandomPickScreen() {
           orientation: filter === 'all' ? undefined : filter,
         });
         setError(null);
+        setErrorObj(null);
         const unseen = picks.filter((p) => !seenSlugsRef.current.has(p.slug));
         const pool = unseen.length > 0 ? unseen : picks;
 
         if (pool.length === 0) {
           if (replaceCurrent) setCurrent(null);
           setError('No random series matched this filter.');
+          setErrorObj(null);
           return;
         }
 
@@ -69,6 +72,7 @@ export function RandomPickScreen() {
       } catch (err) {
         if (replaceCurrent) {
           setError(err instanceof Error ? err.message : 'Failed to fetch a random series.');
+          setErrorObj(err);
         } else {
           pushToast('Could not load more random picks', 'error');
         }
@@ -194,6 +198,7 @@ export function RandomPickScreen() {
           <SkeletonRandomCard />
         ) : error && !current ? (
           <ErrorState
+            error={errorObj}
             title="Could not pick a series"
             message={error}
             onRetry={() => {

@@ -22,6 +22,7 @@ import { useVolumeKeys } from '@manhwa/logic/reading/volumeKeys';
 import { useRootStore } from '@manhwa/logic/store';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
+import { PageGridModal } from '@manhwa/ui/components/reader/PageGridModal';
 import { ZoomableReader } from '@manhwa/ui/components/reader/ZoomableReader';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
@@ -29,6 +30,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  LayoutGrid,
   Link2,
   Pause,
   Play,
@@ -41,6 +43,7 @@ import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 interface LocalReaderScreenProps {
   id: string;
+  initialPage?: number;
 }
 
 const TAP_ZONE = 0.25;
@@ -57,11 +60,11 @@ function pageIndexAt(offsets: number[], y: number): number {
   return Math.max(0, lo);
 }
 
-export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
+export function LocalReaderScreen({ id, initialPage: initialPageParam }: LocalReaderScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { goBack } = useSafeBack('/local');
+  const { goBack } = useSafeBack('/(tabs)/local');
 
   const itemsMap = useLocalLibraryStore((state) => state.items);
   const entry = itemsMap[id];
@@ -72,7 +75,11 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
 
   const historySlug = entry ? localHistorySlug(entry.id) : '';
   const savedPage = useMemo(() => {
-    if (!entry || !historySlug) return 0;
+    if (!entry) return 0;
+    if (initialPageParam !== undefined) {
+      return Math.max(0, Math.min(initialPageParam, Math.max(0, entry.pages.length - 1)));
+    }
+    if (!historySlug) return 0;
     // Older builds saved mapped chapters under the online series slug; still honour that.
     const legacySlug = entry.mappedSeries?.slug;
     const match =
@@ -81,10 +88,11 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
         ? readingHistory.find((h) => h.slug === legacySlug && h.chapter === entry.chapterNumber)
         : undefined);
     return match ? Math.max(0, Math.min(match.page, Math.max(0, entry.pages.length - 1))) : 0;
-  }, [entry, historySlug, readingHistory]);
+  }, [entry, historySlug, initialPageParam, readingHistory]);
 
   const [hudVisible, setHudVisible] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPages, setShowPages] = useState(false);
   const [currentPage, setCurrentPage] = useState(() => savedPage);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [pageSizes, setPageSizes] = useState<Record<number, { width: number; height: number }>>({});
@@ -435,6 +443,12 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
                 Ch. {entry.chapterNumber} · Local {entry.sourceType.toUpperCase()}
               </Text>
             </View>
+            <IconButton
+              icon={LayoutGrid}
+              accessibilityLabel="View chapter pages"
+              onPress={() => setShowPages(true)}
+              disabled={pageCount === 0}
+            />
             {entry.mappedSeries ? (
               <IconButton
                 icon={Link2}
@@ -496,6 +510,13 @@ export function LocalReaderScreen({ id }: LocalReaderScreenProps) {
       ) : null}
 
       <ReaderSettingsSheet visible={showSettings} onClose={() => setShowSettings(false)} />
+      <PageGridModal
+        visible={showPages}
+        pages={pages.map((p) => ({ uri: p.uri, ordinal: p.ordinal }))}
+        currentPage={currentPage}
+        onSelectPage={handleSeek}
+        onClose={() => setShowPages(false)}
+      />
     </View>
   );
 }

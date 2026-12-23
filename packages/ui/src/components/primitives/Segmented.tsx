@@ -23,7 +23,7 @@ export function Segmented<T extends string>({
   className,
 }: SegmentedProps<T>) {
   const content = (
-    <View className={cn('flex-row gap-xs rounded-md border border-border bg-card p-xs', className)}>
+    <View className={cn('flex-row gap-xs rounded-md border border-border bg-elevated p-xs', className)}>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -35,13 +35,13 @@ export function Segmented<T extends string>({
             onPress={() => onChange(option.value)}
             className={cn(
               'min-w-[68px] flex-1 items-center justify-center rounded-sm px-md py-sm',
-              active ? 'bg-primary' : 'bg-transparent',
+              active ? 'bg-cta-bg' : 'bg-transparent',
             )}
           >
             <Text
               className={cn(
-                'text-caption font-inter-semibold',
-                active ? 'text-on-primary' : 'text-muted',
+                'text-caption font-inter-medium',
+                active ? 'text-cta-text' : 'text-muted',
               )}
             >
               {option.label}

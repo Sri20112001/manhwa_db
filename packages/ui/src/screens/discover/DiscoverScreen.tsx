@@ -7,7 +7,6 @@ import {
   Bookmark,
   BookOpen,
   Dices,
-  FolderOpen,
   Image,
   Layers,
   ListOrdered,
@@ -51,6 +50,7 @@ export function DiscoverScreen() {
     stats,
     isStatsPending,
     isError,
+    error,
     refetch,
   } = useDiscover();
   const { surpriseMe, isPickingRandom } = useRandomSeries();
@@ -63,10 +63,11 @@ export function DiscoverScreen() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    refetch();
-    refetchLibrary();
-    shuffleRandom();
-    setRefreshing(false);
+    try {
+      await Promise.allSettled([refetch(), refetchLibrary()]);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
@@ -193,7 +194,7 @@ export function DiscoverScreen() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Recently added series"
+            accessibilityLabel="Reading updates"
             onPress={() => router.push('/(tabs)/library')}
             className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
           >
@@ -202,7 +203,7 @@ export function DiscoverScreen() {
             </View>
             <View className="flex-1">
               <Text className="font-inter-semibold text-caption text-foreground">
-                Recently Added
+                Reading updates
               </Text>
               <Text numberOfLines={1} className="text-micro text-muted">
                 {latestAdded
@@ -264,15 +265,6 @@ export function DiscoverScreen() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open local CBZ library"
-              onPress={() => router.push('/local')}
-              className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
-            >
-              <FolderOpen size={15} color={colors.primary} />
-              <Text className="font-inter-semibold text-caption text-foreground">Local CBZ</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
               accessibilityLabel="Open series gallery"
               onPress={() => openGallery()}
               className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
@@ -296,7 +288,7 @@ export function DiscoverScreen() {
               className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-sm active:bg-elevated"
             >
               <ListOrdered size={15} color={colors.primary} />
-              <Text className="font-inter-semibold text-caption text-foreground">Tier Lists</Text>
+              <Text className="font-inter-semibold text-caption text-foreground">Tier lists</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -330,6 +322,7 @@ export function DiscoverScreen() {
           {isError && sections.every((s) => s.data.length === 0) ? (
             <View className="px-lg py-xl">
               <ErrorState
+                error={error}
                 title="Unable to load discover"
                 description="Could not fetch catalogue feeds. Check your network connection."
                 onRetry={handleRefresh}

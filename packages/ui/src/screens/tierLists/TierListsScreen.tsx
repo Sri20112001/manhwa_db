@@ -77,6 +77,7 @@ export function TierListsScreen() {
     total,
     isPending,
     isError,
+    error,
     refetch,
     hasNextPage,
     fetchNextPage,
@@ -98,7 +99,7 @@ export function TierListsScreen() {
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
           />
         }
-        title="Tier Lists"
+        title="Tier lists"
         right={
           <IconButton
             icon={RefreshCcw}
@@ -118,6 +119,7 @@ export function TierListsScreen() {
       ) : failed ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load tier lists"
             description="Community tier lists could not be fetched. Check your connection and try again."
             onRetry={refetch}

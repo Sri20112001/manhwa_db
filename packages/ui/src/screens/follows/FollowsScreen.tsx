@@ -50,6 +50,7 @@ export function FollowsScreen({ uid, initialMode }: { uid: string; initialMode: 
       ) : follows.isError && follows.users.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={follows.error}
             title="Could not load people"
             description="Check your connection and try again."
             onRetry={follows.refetch}

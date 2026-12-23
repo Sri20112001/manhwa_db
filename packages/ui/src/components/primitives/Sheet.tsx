@@ -47,10 +47,14 @@ export function Sheet({ visible, onClose, children, className, accessibilityLabe
     });
 
   useEffect(() => {
-    if (visible) {
+    if (!visible) return;
+    if (reducedMotion) {
       translateY.set(0);
+      return;
     }
-  }, [visible, translateY]);
+    translateY.set(80);
+    translateY.set(withSpring(0, { damping: 16, stiffness: 240, mass: 0.9 }));
+  }, [reducedMotion, translateY, visible]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -77,7 +81,7 @@ export function Sheet({ visible, onClose, children, className, accessibilityLabe
             accessibilityViewIsModal
             accessibilityLabel={accessibilityLabel}
             className={cn(
-              'max-h-[88%] rounded-t-3xl border border-border bg-card pb-lg',
+              'max-h-[88%] rounded-t-lg border border-border bg-elevated pb-lg',
               className,
             )}
           >

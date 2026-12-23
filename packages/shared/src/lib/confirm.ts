@@ -1,26 +1,44 @@
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
-interface ConfirmOptions {
+export interface ConfirmOptions {
   title: string;
   message: string;
   confirmLabel: string;
+  cancelLabel?: string;
   destructive?: boolean;
 }
 
+export interface ConfirmRequest extends ConfirmOptions {
+  onConfirm: () => void;
+}
+
+type ConfirmHandler = (request: ConfirmRequest) => void;
+
+let activeHandler: ConfirmHandler | null = null;
+
+/** Registers the app-wide custom dialog host. Returns an unregister callback. */
+export function registerConfirmHandler(handler: ConfirmHandler): () => void {
+  activeHandler = handler;
+  return () => {
+    if (activeHandler === handler) {
+      activeHandler = null;
+    }
+  };
+}
+
 /**
- * Asks the user to confirm an action. Uses the native alert on iOS and
- * Android and the browser's confirm dialog on web, where Alert has no buttons.
+ * Asks the user to confirm an action using InkShelf's custom confirm dialog.
+ * Falls back to `window.confirm` only if no UI dialog host is mounted.
  */
 export function confirmAction(
-  { title, message, confirmLabel, destructive }: ConfirmOptions,
+  options: ConfirmOptions,
   onConfirm: () => void,
 ): void {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`)) onConfirm();
+  if (activeHandler) {
+    activeHandler({ ...options, onConfirm });
     return;
   }
-  Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: confirmLabel, style: destructive ? 'destructive' : 'default', onPress: onConfirm },
-  ]);
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    if (window.confirm(`${options.title}\n\n${options.message}`)) onConfirm();
+  }
 }

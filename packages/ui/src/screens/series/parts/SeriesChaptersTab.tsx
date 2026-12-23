@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { BookOpen, Check, ChevronRight, Download, Layers, X } from '@manhwa/ui/icons';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ArrowUpDown, BookOpen, Check, ChevronRight, Download, Layers, X } from '@manhwa/ui/icons';
 
 import { downloadId, downloadsSupported, useDownloadsStore } from '@manhwa/logic/downloads';
 import { enqueueChapters } from '@manhwa/logic/downloads/queue';
@@ -14,7 +14,10 @@ import type { Chapter, SeriesDetail } from '@manhwa/shared/types/models';
 import { ChapterRow } from '@manhwa/ui/components/domain/ChapterRow';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { Button } from '@manhwa/ui/components/primitives/Button';
+import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
+
+const RANGE_SIZE = 25;
 
 interface SeriesChaptersTabProps {
   series: SeriesDetail;
@@ -34,6 +37,37 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
 
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [newestFirst, setNewestFirst] = useState(false);
+  const [rangeIndex, setRangeIndex] = useState<number | null>(null);
+
+  const sortedChapters = useMemo(() => {
+    const copy = [...chapters];
+    copy.sort((a, b) =>
+      newestFirst ? b.chapterStart - a.chapterStart : a.chapterStart - b.chapterStart,
+    );
+    return copy;
+  }, [chapters, newestFirst]);
+
+  const ranges = useMemo(() => {
+    if (sortedChapters.length <= 20) return [];
+    const out: { index: number; label: string }[] = [];
+    for (let i = 0; i < sortedChapters.length; i += RANGE_SIZE) {
+      const slice = sortedChapters.slice(i, i + RANGE_SIZE);
+      const first = slice[0]!.chapterStart;
+      const last = slice[slice.length - 1]!.chapterStart;
+      out.push({
+        index: i / RANGE_SIZE,
+        label: first === last ? `${first}` : `${first}–${last}`,
+      });
+    }
+    return out;
+  }, [sortedChapters]);
+
+  const visibleChapters = useMemo(() => {
+    if (rangeIndex === null || ranges.length === 0) return sortedChapters;
+    const start = rangeIndex * RANGE_SIZE;
+    return sortedChapters.slice(start, start + RANGE_SIZE);
+  }, [rangeIndex, ranges.length, sortedChapters]);
 
   if (chapters.length === 0 && !isPending) {
     return (
@@ -218,9 +252,56 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
         </View>
       ) : null}
 
+      {/* Quick Chapter Order & Range Jump Bar */}
+      <View className="gap-xs">
+        <View className="flex-row items-center justify-between">
+          <Text className="font-inter-semibold text-caption text-muted">
+            {visibleChapters.length}{' '}
+            {visibleChapters.length === 1 ? 'chapter' : 'chapters'}
+            {rangeIndex !== null ? ` (of ${chapters.length})` : ''}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              hapticSelection();
+              setNewestFirst((v) => !v);
+              setRangeIndex(null);
+            }}
+            className="flex-row items-center gap-1 rounded-full border border-border bg-card px-sm py-1 active:bg-elevated"
+          >
+            <ArrowUpDown size={12} color={colors.primary} />
+            <Text className="font-inter-medium text-micro text-foreground">
+              {newestFirst ? 'Newest first' : 'Oldest first'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {ranges.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerClassName="gap-xs py-0.5"
+          >
+            <Chip
+              label="All"
+              active={rangeIndex === null}
+              onPress={() => setRangeIndex(null)}
+            />
+            {ranges.map((r) => (
+              <Chip
+                key={r.index}
+                label={r.label}
+                active={rangeIndex === r.index}
+                onPress={() => setRangeIndex(r.index)}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+
       {/* Grouped Hairline Container for Rows */}
       <View className="overflow-hidden rounded-2xl border border-border bg-card">
-        {chapters.map((ch, idx) => {
+        {visibleChapters.map((ch, idx) => {
           const isSelected = selectedIds.has(ch.id);
           if (selectMode) {
             return (
@@ -230,7 +311,7 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
                 accessibilityLabel={`Select Chapter ${ch.chapterStart}`}
                 onPress={() => toggleSelect(ch.id)}
                 className={`flex-row items-center gap-md px-lg py-md active:bg-elevated/60 ${
-                  idx === chapters.length - 1 ? '' : 'border-b border-border/60'
+                  idx === visibleChapters.length - 1 ? '' : 'border-b border-border/60'
                 }`}
               >
                 <View
@@ -258,7 +339,7 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
               slug={series.slug}
               seriesTitle={series.title}
               coverImage={series.coverImage}
-              isLast={idx === chapters.length - 1}
+              isLast={idx === visibleChapters.length - 1}
               onPress={() => openChapter(series.slug, ch.chapterStart)}
             />
           );

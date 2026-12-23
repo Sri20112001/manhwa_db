@@ -159,7 +159,7 @@ export function RankingsScreen() {
   const [tab, setTab] = useState<RankingTab>('pornhwa');
   const [period, setPeriod] = useState<RankingPeriod | undefined>(undefined);
 
-  const { data, isPending, isError, refetch, isRefetching } = useRankings(tab, period);
+  const { data, isPending, isError, error, refetch, isRefetching } = useRankings(tab, period);
 
   const periods = PERIOD_TABS[tab];
   const handleSelectTab = (next: RankingTab) => {
@@ -241,6 +241,7 @@ export function RankingsScreen() {
       ) : failed ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load rankings"
             description="Rankings could not be fetched. Check your connection and try again."
             onRetry={refetch}
