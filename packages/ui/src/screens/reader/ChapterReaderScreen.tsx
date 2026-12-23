@@ -43,6 +43,7 @@ import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { ErrorState } from '@manhwa/ui/components/feedback/ErrorState';
 import { Spinner } from '@manhwa/ui/components/feedback/Spinner';
+import { PageGridModal } from '@manhwa/ui/components/reader/PageGridModal';
 import { ZoomableReader } from '@manhwa/ui/components/reader/ZoomableReader';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
@@ -54,6 +55,7 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  LayoutGrid,
   ListOrdered,
   Pause,
   Play,
@@ -70,6 +72,7 @@ interface ChapterReaderScreenProps {
   slug: string;
   chapter: string;
   playlist?: 'bookmarks' | 'favorites';
+  initialPage?: number;
 }
 
 /** Share of the screen at the top and bottom that scrolls instead of toggling controls. */
@@ -89,7 +92,12 @@ function pageIndexAt(offsets: number[], y: number): number {
   return Math.max(0, lo);
 }
 
-export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderScreenProps) {
+export function ChapterReaderScreen({
+  slug,
+  chapter,
+  playlist,
+  initialPage: initialPageParam,
+}: ChapterReaderScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const colors = useThemeColors();
@@ -101,6 +109,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
   const [showControls, setShowControls] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
+  const [showPages, setShowPages] = useState(false);
   const [viewport, setViewport] = useState({ width: screen.width, height: screen.height });
   const [currentPage, setCurrentPage] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
@@ -108,6 +117,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
 
   const listRef = useRef<FlatList<ReaderChapterPage>>(null);
   const scrollY = useRef(0);
+  const didInitialScrollRef = useRef(false);
 
   const { series } = useSeries(slug);
   const { chapterDetail, isPending, isError, error, refetch } = useReaderChapter(slug, chapter);
@@ -125,6 +135,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
 
   const {
     isBookmarked,
+    bookmarkedPage,
     toggle: toggleBookmark,
     enabled: canBookmark,
   } = useChapterBookmark({
@@ -134,7 +145,13 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
     coverImage: chapterDetail?.series.cover || series?.coverImage || null,
     chapterStart: chapterNumber,
     chapterTitle: chapterDetail?.title ?? null,
+    page: currentPage,
   });
+
+  const targetInitialPage =
+    initialPageParam !== undefined
+      ? Math.max(0, Math.min(initialPageParam, Math.max(0, (chapterDetail?.pages.length ?? 1) - 1)))
+      : initialPage;
 
   const thisDownloadId = downloadId(slug, chapterNumber);
   const isDownloaded = useDownloadsStore((state) => Boolean(state.items[thisDownloadId]));
@@ -150,6 +167,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
   }, [settings.keepAwake]);
 
   const pages = useMemo(() => chapterDetail?.pages ?? [], [chapterDetail]);
+  const isPaged = settings.readMode === 'paged';
   const gap = settings.pageGap;
   const fitToScreen = settings.fitToScreen ?? true;
   const readerWidth = fitToScreen ? Math.min(viewport.width, 760) : viewport.width;
@@ -172,15 +190,28 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
     return { heights, offsets, total };
   }, [gap, pages, readerWidth]);
 
-  // A new chapter starts at its saved page.
+  // Reset initial scroll guard when chapter changes.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset once per chapter
-    setCurrentPage(initialPage);
-    scrollY.current = layout.offsets[initialPage] ?? 0;
-    if (initialPage > 0) pushToast(`Resumed at page ${initialPage + 1}`, 'info');
-    // Only when the chapter changes, not when the layout is recomputed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapterDetail?.id, initialPage]);
+    didInitialScrollRef.current = false;
+  }, [chapterDetail?.id]);
+
+  // A new chapter starts at its exact saved / bookmarked page.
+  useEffect(() => {
+    if (didInitialScrollRef.current || pages.length === 0 || viewport.width <= 0) return;
+    didInitialScrollRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync page indicator on initial open
+    setCurrentPage(targetInitialPage);
+    if (targetInitialPage <= 0) return;
+    const offset = isPaged
+      ? targetInitialPage * viewport.width
+      : (layout.offsets[targetInitialPage] ?? 0);
+    scrollY.current = offset;
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToOffset({ offset, animated: false });
+      pushToast(`Resumed at page ${targetInitialPage + 1}`, 'info');
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [chapterDetail?.id, isPaged, layout.offsets, pages.length, pushToast, targetInitialPage, viewport.width]);
 
   const goToChapter = useCallback(
     (number: number) => {
@@ -248,8 +279,6 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
     },
     [viewport.height, zoomScale],
   );
-
-  const isPaged = settings.readMode === 'paged';
 
   const { autoScrolling, pauseAutoScroll, toggleAutoScroll } = useAutoScroll({
     listRef,
@@ -503,7 +532,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
             />
           ) : (
             <Text className="text-center text-caption font-inter-medium text-muted">
-              You are caught up to the latest chapter!
+              That’s the latest chapter.
             </Text>
           )}
 
@@ -552,6 +581,7 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
       ) : isError ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title={formatChanged ? 'The reader site changed' : `Could not load Chapter ${chapter}`}
             description={
               formatChanged
@@ -657,6 +687,12 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
           </Pressable>
 
           <IconButton
+            icon={LayoutGrid}
+            accessibilityLabel="View chapter pages"
+            onPress={() => setShowPages(true)}
+            disabled={pageCount === 0}
+          />
+          <IconButton
             icon={ListOrdered}
             accessibilityLabel="Choose a chapter"
             onPress={() => setShowPicker(true)}
@@ -699,9 +735,15 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
           className="absolute inset-x-0 bottom-0 z-50 gap-xs border-t border-border/30 bg-background/90 px-lg pt-sm backdrop-blur-md"
         >
           <View className="flex-row items-center gap-md">
-            <Text className="w-16 text-caption font-inter-semibold text-foreground">
-              {pageCount > 0 ? `${currentPage + 1} / ${pageCount}` : '0 pages'}
-            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View chapter pages"
+              onPress={() => pageCount > 0 && setShowPages(true)}
+            >
+              <Text className="w-16 text-caption font-inter-semibold text-foreground">
+                {pageCount > 0 ? `${currentPage + 1} / ${pageCount}` : '0 pages'}
+              </Text>
+            </Pressable>
             <PageScrubber page={currentPage} total={pageCount} onSeek={handleSeek} />
             {!isPaged ? (
               <IconButton
@@ -753,6 +795,14 @@ export function ChapterReaderScreen({ slug, chapter, playlist }: ChapterReaderSc
       )}
 
       <ReaderSettingsSheet visible={showSettings} onClose={() => setShowSettings(false)} />
+      <PageGridModal
+        visible={showPages}
+        pages={pages.map((p, idx) => ({ uri: p.url, ordinal: idx + 1 }))}
+        currentPage={currentPage}
+        bookmarkedPage={bookmarkedPage}
+        onSelectPage={handleSeek}
+        onClose={() => setShowPages(false)}
+      />
       <ChapterPickerSheet
         visible={showPicker}
         onClose={() => setShowPicker(false)}

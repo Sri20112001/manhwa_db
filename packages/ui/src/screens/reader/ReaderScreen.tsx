@@ -85,7 +85,7 @@ function SceneCard({ chapter, slug, pornhwaId, seriesTitle, coverImage }: SceneC
       )}
 
       <View className="rounded-sm bg-primary-soft px-sm py-xs">
-        <Text className="font-inter-bold text-caption text-primary">Ch {chapter.chapterStart}</Text>
+        <Text className="font-inter-bold text-caption text-primary">Ch. {chapter.chapterStart}</Text>
       </View>
       <Text className="mt-xs text-center text-caption text-muted" numberOfLines={2}>
         {chapter.description ?? `Scene ${chapter.chapterStart}`}
@@ -127,6 +127,7 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
     total,
     isPending,
     isError,
+    error,
     refetch,
     hasNextPage,
     fetchAll,
@@ -168,6 +169,7 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
   return (
     <Screen edges={['top']}>
       <GlassHeader
+        edge={false}
         left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />}
         title={series?.title ?? 'Chapters'}
         right={
@@ -236,6 +238,7 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
         ) : isError ? (
           <View className="items-center justify-center p-xl">
             <ErrorState
+              error={error}
               title="Could not load chapters"
               description="Failed to load chapter list."
               onRetry={refetch}

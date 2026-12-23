@@ -18,6 +18,7 @@ export function DiscoverFeedScreen({ feed }: { feed: DiscoverFeed }) {
     series,
     isPending,
     isError,
+    error,
     isRefetching,
     hasNextPage,
     isFetchingNextPage,
@@ -35,6 +36,7 @@ export function DiscoverFeedScreen({ feed }: { feed: DiscoverFeed }) {
       {isError && series.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title={`Could not load ${title.toLowerCase()}`}
             description="Check your connection and try again."
             onRetry={refetch}

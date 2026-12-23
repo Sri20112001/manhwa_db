@@ -201,6 +201,7 @@ export function DownloadsScreen() {
   return (
     <Screen edges={['top']}>
       <GlassHeader
+        edge={false}
         left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />}
         title="Downloads"
         right={

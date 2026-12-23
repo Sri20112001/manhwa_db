@@ -40,9 +40,11 @@ export function useStats(period: StatsPeriod) {
     stats: stats.data ?? null,
     isStatsPending: stats.isPending,
     isStatsError: stats.isError,
+    statsError: stats.error,
     leaderboard: leaderboard.data?.pages.flatMap((page) => page.items) ?? [],
     isLeaderboardPending: leaderboard.isPending,
     isLeaderboardError: leaderboard.isError,
+    leaderboardError: leaderboard.error,
     refetch: () => {
       void stats.refetch();
       void leaderboard.refetch();

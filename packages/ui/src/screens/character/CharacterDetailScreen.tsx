@@ -35,7 +35,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
   const { goBack, router } = useSafeBack();
   const { openGallery } = useCrossAppNav();
   const colors = useThemeColors();
-  const { character, isPending, isError, refetch, averageRating, ratingCount, reviews } =
+  const { character, isPending, isError, error, refetch, averageRating, ratingCount, reviews } =
     useCharacter(id);
 
   if (isPending && !character) {
@@ -50,6 +50,7 @@ export function CharacterDetailScreen({ id }: CharacterDetailScreenProps) {
     return (
       <Screen edges={['top']} className="items-center justify-center p-xl">
         <ErrorState
+          error={error}
           title="Could not load character"
           description="Failed to retrieve character profile."
           onRetry={refetch}

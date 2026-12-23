@@ -36,7 +36,7 @@ export function HomeSeriesCard({
         accessibilityLabel={series.title}
         onPress={onPress}
         style={{ width: 276, height: 164 }}
-        className="flex-row overflow-hidden rounded border border-border bg-card"
+        className="flex-row overflow-hidden rounded-lg border border-border/80 bg-card"
       >
         <View className="relative h-full w-28 bg-elevated">
           <Image
@@ -108,7 +108,7 @@ export function HomeSeriesCard({
       accessibilityLabel={series.title}
       onPress={onPress}
       style={{ width: 156 }}
-      className="overflow-hidden rounded border border-border bg-card"
+      className="overflow-hidden rounded-lg border border-border/80 bg-card"
     >
       <View className="relative bg-elevated">
         <Image
@@ -125,15 +125,6 @@ export function HomeSeriesCard({
           </View>
         ) : null}
 
-        {averageRating != null ? (
-          <View className="absolute right-sm top-sm flex-row items-center gap-1 rounded-full bg-black/75 px-2 py-0.5">
-            <Star size={10} color={colors.warning} fill={colors.warning} />
-            <Text className="font-inter-bold text-overline text-white">
-              {formatRating(averageRating)}
-            </Text>
-          </View>
-        ) : null}
-
         <View className="absolute bottom-sm left-sm rounded-full bg-black/75 px-2 py-0.5">
           <Text className="font-inter-semibold text-overline text-white">
             {chapterCount} ch.
@@ -145,6 +136,11 @@ export function HomeSeriesCard({
         <Text numberOfLines={2} className="font-inter-semibold text-callout text-foreground">
           {series.title}
         </Text>
+        {averageRating != null ? (
+          <Text numberOfLines={1} className="text-caption text-muted">
+            ★ {formatRating(averageRating)}
+          </Text>
+        ) : null}
         <Text numberOfLines={1} className="text-caption text-muted">
           {creator || series.genreTags?.[0] || 'Series'}
         </Text>

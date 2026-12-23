@@ -22,7 +22,7 @@ export function NotificationsScreen() {
   const markNotificationRead = useRootStore((state) => state.markNotificationRead);
   const markAllNotificationsRead = useRootStore((state) => state.markAllNotificationsRead);
 
-  const { items, isPending, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isRefetching } =
+  const { items, isPending, isError, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isRefetching } =
     useActivity();
 
   const chapterAlerts = useRootStore((state) => state.chapterAlerts);
@@ -69,6 +69,7 @@ export function NotificationsScreen() {
       ) : isError && items.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load notifications"
             description="Failed to fetch updates."
             onRetry={refetch}
@@ -78,8 +79,7 @@ export function NotificationsScreen() {
         <View className="flex-1 items-center justify-center p-xl">
           <EmptyState
             icon={EmptyCheckCircle}
-            title="All caught up"
-            description="You have no unread updates or notifications."
+            title="No new chapters"
           />
         </View>
       ) : (

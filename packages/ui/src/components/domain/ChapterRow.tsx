@@ -114,7 +114,7 @@ export function ChapterRow({
                 style={{ fontVariant: ['tabular-nums'] }}
                 className="text-[11px] font-inter-bold tracking-wider text-primary"
               >
-                CH {paddedNumber}
+                Ch. {paddedNumber}
               </Text>
             </View>
             <Text className="text-body font-inter-semibold tracking-tight text-foreground">

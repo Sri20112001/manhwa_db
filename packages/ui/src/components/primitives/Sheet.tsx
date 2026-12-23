@@ -47,10 +47,14 @@ export function Sheet({ visible, onClose, children, className, accessibilityLabe
     });
 
   useEffect(() => {
-    if (visible) {
+    if (!visible) return;
+    if (reducedMotion) {
       translateY.set(0);
+      return;
     }
-  }, [visible, translateY]);
+    translateY.set(80);
+    translateY.set(withSpring(0, { damping: 16, stiffness: 240, mass: 0.9 }));
+  }, [reducedMotion, translateY, visible]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],

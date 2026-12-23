@@ -32,7 +32,7 @@ const FALLBACK_TAG_OPTIONS = [
 ];
 
 const STATUSES: { label: string; value: SeriesStatus }[] = [
-  { label: 'On Going', value: 'On Going' },
+  { label: 'Ongoing', value: 'On Going' },
   { label: 'Completed', value: 'Completed' },
   { label: 'Hiatus', value: 'Hiatus' },
 ];

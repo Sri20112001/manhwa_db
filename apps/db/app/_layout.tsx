@@ -29,6 +29,7 @@ import { authenticateWithBiometrics, isBiometricAvailable } from '@manhwa/shared
 import { hapticSuccess, hapticWarning } from '@manhwa/shared/lib/haptics';
 import { loadApiKey } from '@manhwa/shared/lib/secure';
 import { ConnectivityBanner } from '@manhwa/ui/components/feedback/ConnectivityBanner';
+import { ConfirmDialogHost } from '@manhwa/ui/components/feedback/ConfirmDialog';
 import { ToastHost } from '@manhwa/ui/components/feedback/Toast';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { ThemeProvider, useThemeColors, useThemeMode } from '@manhwa/ui/theme/ThemeProvider';
@@ -166,7 +167,12 @@ function RootNavigation() {
     // The gallery app is public: it needs no account or API key.
     if (IS_GALLERY_APP) return;
     const inAuthGroup = segments[0] === '(auth)';
-    if (!hasKey && !inAuthGroup) {
+    const isLocalRoute =
+      segments[0] === 'local' ||
+      segments[0] === 'local-read' ||
+      segments[0] === 'local-series' ||
+      (segments[0] === '(tabs)' && (segments as string[])[1] === 'local');
+    if (!hasKey && !inAuthGroup && !isLocalRoute) {
       router.replace('/(auth)/onboarding');
     } else if (hasKey && inAuthGroup) {
       router.replace('/(tabs)');
@@ -205,6 +211,7 @@ function RootNavigation() {
         <Stack.Screen name="downloads" options={{ headerShown: false }} />
         <Stack.Screen name="local" options={{ headerShown: false }} />
         <Stack.Screen name="local-read/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="local-series/[key]" options={{ headerShown: false }} />
         <Stack.Screen name="random" options={{ headerShown: false }} />
         <Stack.Screen name="review/[identifier]" options={{ headerShown: false }} />
         <Stack.Screen
@@ -216,6 +223,7 @@ function RootNavigation() {
           }}
         />
         <Stack.Screen name="u/[uid]" options={{ headerShown: false }} />
+        <Stack.Screen name="analytics" options={{ headerShown: false }} />
         <Stack.Screen name="discover/[feed]" options={{ headerShown: false }} />
         <Stack.Screen name="creators/index" options={{ headerShown: false }} />
         <Stack.Screen name="creators/[id]" options={{ headerShown: false }} />
@@ -228,6 +236,7 @@ function RootNavigation() {
       </Stack>
       <ConnectivityBanner hidden={segments[0] === 'read' || segments[0] === '(auth)'} />
       <ToastHost />
+      <ConfirmDialogHost />
       {showBiometricGate ? (
         <View className="absolute inset-0 z-50 items-center justify-center bg-background px-2xl">
           <View className="w-full max-w-xs items-center gap-lg rounded border border-border bg-card p-2xl">

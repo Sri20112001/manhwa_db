@@ -20,6 +20,8 @@ export interface ChapterBookmarkInput {
   chapterTitle?: string | null;
   description?: string | null;
   tags?: string[];
+  /** Zero-based page index when bookmarked inside the reader. */
+  page?: number;
 }
 
 /**
@@ -30,9 +32,10 @@ export interface ChapterBookmarkInput {
 export function useChapterBookmark(input: ChapterBookmarkInput) {
   const uid = useRootStore((state) => state.uid);
   const id = bookmarkKey(input.pornhwaId, input.chapterStart);
-  const isBookmarked = useRootStore((state) =>
-    state.bookmarks.some((item) => item.id === id && item.accountId === uid),
+  const existingBookmark = useRootStore((state) =>
+    state.bookmarks.find((item) => item.id === id && item.accountId === uid),
   );
+  const isBookmarked = Boolean(existingBookmark);
   const toggleChapterBookmark = useRootStore((state) => state.toggleChapterBookmark);
   const pushToast = useRootStore((state) => state.pushToast);
 
@@ -57,6 +60,7 @@ export function useChapterBookmark(input: ChapterBookmarkInput) {
       chapterTitle: input.chapterTitle ?? null,
       description: input.description ?? null,
       tags: input.tags ? [...input.tags] : [],
+      ...(input.page !== undefined ? { page: input.page } : {}),
       bookmarkedAt: Date.now(),
     };
 
@@ -75,11 +79,12 @@ export function useChapterBookmark(input: ChapterBookmarkInput) {
     input.chapterTitle,
     input.description,
     input.tags,
+    input.page,
     toggleChapterBookmark,
     pushToast,
   ]);
 
-  return { isBookmarked, toggle, enabled };
+  return { isBookmarked, bookmarkedPage: existingBookmark?.page, toggle, enabled };
 }
 
 export function useBookmarks() {

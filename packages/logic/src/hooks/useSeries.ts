@@ -93,6 +93,7 @@ export function useSeriesCharacters(slug: string, enabled: boolean) {
     items: query.data ?? [],
     isPending: query.isPending,
     isError: query.isError,
+    error: query.error,
     hasNextPage: false,
     fetchNextPage: () => {},
     isFetchingNextPage: false,

@@ -30,6 +30,7 @@ export function CreatorDetailScreen({ id }: { id: number }) {
         </View>
       ) : creator.isError || !data ? (
         <ErrorState
+          error={creator.error}
           title="Could not load creator"
           description="This creator is unavailable right now."
           onRetry={() => void creator.refetch()}
@@ -100,7 +101,7 @@ export function CreatorDetailScreen({ id }: { id: number }) {
         ListHeaderComponent={header}
         ListEmptyComponent={
           works.isPending ? null : works.isError ? (
-            <ErrorState title="Could not load series" description="Try again in a moment." />
+            <ErrorState error={works.error} title="Could not load series" description="Try again in a moment." />
           ) : (
             <EmptyState icon={BookOpen} title="No series" description="No series credit this creator yet." />
           )

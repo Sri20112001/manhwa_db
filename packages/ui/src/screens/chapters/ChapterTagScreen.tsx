@@ -33,6 +33,7 @@ export function ChapterTagScreen({ tag }: { tag: string }) {
       ) : result.isError && result.hits.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={result.error}
             title="Could not load chapters"
             description="Check your connection and try again."
             onRetry={result.refetch}

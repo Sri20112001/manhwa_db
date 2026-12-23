@@ -2,7 +2,16 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
-import { ArrowLeft, Bookmark, RotateCcw, Search, SlidersHorizontal, X } from '@manhwa/ui/icons';
+import {
+  ArrowLeft,
+  Bookmark,
+  Layers,
+  List as ListIcon,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from '@manhwa/ui/icons';
 
 import { useBookmarks } from '@manhwa/logic/hooks/useBookmarks';
 import { chapterCoverKey, pickAndSaveChapterCover } from '@manhwa/logic/localLibrary/customCover';
@@ -29,14 +38,6 @@ import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 import { iconTokens } from '@manhwa/ui/theme/tokens';
 
 const SORT_OPTIONS: BookmarkSort[] = ['recent', 'oldest', 'series', 'chapter_asc', 'chapter_desc'];
-
-const BOOKMARK_SORT_SHORT_LABEL: Record<BookmarkSort, string> = {
-  recent: 'Recent',
-  oldest: 'Oldest',
-  series: 'Series (A–Z)',
-  chapter_asc: 'Ch. Low→High',
-  chapter_desc: 'Ch. High→Low',
-};
 
 function toggleDraftValue(values: string[], value: string): string[] {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
@@ -134,77 +135,91 @@ export function BookmarksScreen() {
   };
 
   const openChapterFromRow = (b: ChapterBookmark) => {
+    const pageQuery = b.page !== undefined ? `page=${b.page}` : '';
     if (viewMode === 'flat') {
       const playlist = collection === 'favorites' ? 'favorites' : 'bookmarks';
-      router.push(`/read/${encodeURIComponent(b.slug)}/${b.chapterStart}?playlist=${playlist}` as never);
+      const qs = pageQuery ? `?playlist=${playlist}&${pageQuery}` : `?playlist=${playlist}`;
+      router.push(`/read/${encodeURIComponent(b.slug)}/${b.chapterStart}${qs}` as never);
     } else {
-      router.push(`/read/${encodeURIComponent(b.slug)}/${b.chapterStart}` as never);
+      const qs = pageQuery ? `?${pageQuery}` : '';
+      router.push(`/read/${encodeURIComponent(b.slug)}/${b.chapterStart}${qs}` as never);
     }
   };
 
   return (
     <Screen edges={['top']}>
       <GlassHeader
+        edge={false}
         left={<IconButton icon={ArrowLeft} accessibilityLabel="Back" onPress={goBack} />}
         title="Bookmarks"
         right={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Sort and filter bookmarks${
-              activeFilterCount > 0 ? `, ${activeFilterCount} active` : ''
-            }`}
-            onPress={openSheet}
-            className="flex-row items-center gap-xs rounded-full border border-border bg-card px-md py-xs active:bg-elevated"
-          >
-            <SlidersHorizontal
-              size={16}
-              strokeWidth={iconTokens.stroke}
-              color={activeFilterCount > 0 ? colors.primary : colors.foreground}
+          <View className="flex-row items-center gap-xs">
+            <IconButton
+              icon={viewMode === 'series' ? Layers : ListIcon}
+              accessibilityLabel={
+                viewMode === 'series' ? 'Switch to flat view' : 'Switch to series view'
+              }
+              onPress={() => setViewMode(viewMode === 'series' ? 'flat' : 'series')}
             />
-            <Text
-              className={`font-inter-semibold text-caption ${
-                activeFilterCount > 0 ? 'text-primary' : 'text-foreground'
+            <IconButton
+              icon={SlidersHorizontal}
+              accessibilityLabel={`Sort and filter bookmarks${
+                activeFilterCount > 0 ? `, ${activeFilterCount} active` : ''
               }`}
-            >
-              Sort & Filter
-              {activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-            </Text>
-          </Pressable>
+              badge={activeFilterCount > 0 ? activeFilterCount : undefined}
+              onPress={openSheet}
+            />
+          </View>
         }
       />
 
-      {/* Collection & Layout Chips */}
-      <View className="py-xs">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="flex-row items-center gap-xs px-lg"
-        >
-          <Chip
-            label={`All (${total})`}
-            active={collection === 'all'}
-            onPress={() => setCollection('all')}
-          />
-          <Chip
-            label={`Favorites (${favoritesCount})`}
-            active={collection === 'favorites'}
-            onPress={() => setCollection('favorites')}
-          />
-          <Chip
-            label="Flat (1 Series)"
-            active={viewMode === 'flat'}
-            onPress={() => setViewMode('flat')}
-          />
-          <Chip
-            label="By Series"
-            active={viewMode === 'series'}
-            onPress={() => setViewMode('series')}
-          />
-        </ScrollView>
-      </View>
+      {/* Segmented Collection Bar & Search */}
+      <View className="gap-sm border-b border-border/60 px-lg py-sm">
+        <View className="flex-row items-center gap-xs">
+          <View className="flex-1 flex-row rounded-lg border border-border bg-surface p-0.5">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setCollection('all')}
+              className={`flex-1 items-center rounded-md py-1.5 ${
+                collection === 'all' ? 'bg-card' : ''
+              }`}
+            >
+              <Text
+                className={`font-inter-semibold text-caption ${
+                  collection === 'all' ? 'text-foreground' : 'text-muted'
+                }`}
+              >
+                All ({total})
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setCollection('favorites')}
+              className={`flex-1 items-center rounded-md py-1.5 ${
+                collection === 'favorites' ? 'bg-card' : ''
+              }`}
+            >
+              <Text
+                className={`font-inter-semibold text-caption ${
+                  collection === 'favorites' ? 'text-foreground' : 'text-muted'
+                }`}
+              >
+                Favorites ({favoritesCount})
+              </Text>
+            </Pressable>
+          </View>
 
-      {/* Search Input Bar */}
-      <View className="border-b border-border px-lg py-sm">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setViewMode(viewMode === 'series' ? 'flat' : 'series')}
+            className="rounded-lg border border-border bg-card px-md py-2 active:bg-elevated"
+          >
+            <Text className="font-inter-semibold text-micro text-primary">
+              {viewMode === 'series' ? 'By Series' : 'Flat'}
+            </Text>
+          </Pressable>
+        </View>
+
         <Input
           leadingIcon={Search}
           value={filters.query}
@@ -226,25 +241,6 @@ export function BookmarksScreen() {
             ) : null
           }
         />
-      </View>
-
-      {/* Quick Sort Options Row */}
-      <View className="border-b border-border/40 py-xs">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="flex-row items-center gap-xs px-lg"
-        >
-          <Text className="mr-xs text-overline font-inter-semibold text-muted">SORT:</Text>
-          {SORT_OPTIONS.map((option) => (
-            <Chip
-              key={option}
-              label={BOOKMARK_SORT_SHORT_LABEL[option]}
-              active={sort === option}
-              onPress={() => setSort(option)}
-            />
-          ))}
-        </ScrollView>
       </View>
 
       {/* Active Filters Row (if any active filters) */}
@@ -313,19 +309,19 @@ export function BookmarksScreen() {
           contentContainerStyle={{ paddingBottom: 32 }}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item: group }) => (
-            <View className="mb-lg">
+            <View className="mx-lg mb-md overflow-hidden rounded-lg border border-border bg-card">
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push(`/series/${encodeURIComponent(group.slug)}` as never)}
-                className="mx-lg mb-sm flex-row items-center gap-sm py-xs active:opacity-80"
+                className="flex-row items-center gap-sm border-b border-border/60 bg-surface/60 px-md py-sm active:opacity-80"
               >
-                <CoverThumb uri={group.cover} width={32} height={46} />
-                <Text className="flex-1 font-inter-bold text-h3 text-foreground" numberOfLines={1}>
-                  {group.title}
-                </Text>
-                <View className="rounded-full bg-elevated px-sm py-0.5">
-                  <Text className="font-inter-semibold text-micro text-muted">
-                    {group.items.length}
+                <CoverThumb uri={group.cover} width={34} height={48} />
+                <View className="flex-1">
+                  <Text className="font-inter-bold text-body text-foreground" numberOfLines={1}>
+                    {group.title}
+                  </Text>
+                  <Text className="font-inter text-micro text-muted">
+                    {group.items.length} {group.items.length === 1 ? 'chapter' : 'chapters'}
                   </Text>
                 </View>
               </Pressable>

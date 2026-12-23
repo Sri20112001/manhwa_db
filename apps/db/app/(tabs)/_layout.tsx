@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookMarked, Compass, Home, Search, User } from '@manhwa/ui/icons';
+import { BookMarked, Compass, FolderOpen, Home, Search, User } from '@manhwa/ui/icons';
 
 import { useLibraryCounts } from '@manhwa/logic/hooks/useLibrary';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
@@ -98,6 +98,14 @@ export default function TabsLayout() {
             borderColor: colors.background,
           },
           tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={BookMarked} />,
+        }}
+      />
+      <Tabs.Screen
+        name="local"
+        options={{
+          title: 'Local',
+          tabBarAccessibilityLabel: 'Local library tab',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={FolderOpen} />,
         }}
       />
       <Tabs.Screen

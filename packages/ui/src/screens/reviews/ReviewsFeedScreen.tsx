@@ -76,6 +76,7 @@ export function ReviewsFeedScreen() {
       ) : feed.isError && feed.reviews.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={feed.error}
             title="Could not load reviews"
             description="Check your connection and try again."
             onRetry={feed.refetch}

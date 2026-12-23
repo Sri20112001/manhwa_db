@@ -27,7 +27,7 @@ interface ListDetailScreenProps {
 export function ListDetailScreen({ username, slug }: ListDetailScreenProps) {
   const router = useRouter();
   const colors = useThemeColors();
-  const { list: detail, isPending, isError, refetch, toggleLike, isLiking } =
+  const { list: detail, isPending, isError, error, refetch, toggleLike, isLiking } =
     useListDetail(username, slug);
   const [isLiked, setIsLiked] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
@@ -44,6 +44,7 @@ export function ListDetailScreen({ username, slug }: ListDetailScreenProps) {
     return (
       <Screen edges={['top']} className="items-center justify-center p-xl">
         <ErrorState
+          error={error}
           title="Could not load list"
           description="Failed to retrieve custom list details."
           onRetry={refetch}

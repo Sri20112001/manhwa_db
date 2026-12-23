@@ -144,6 +144,37 @@ async function writeExtractedPage(
   return { uri: URL.createObjectURL(blob), bytes: blob.size };
 }
 
+function coverFileRank(fileName: string): number {
+  if (!isSupportedImageName(fileName)) return 0;
+  const stem = fileName.replace(/\.[^.]+$/, '').trim().toLowerCase();
+  if (stem === 'cover') return 3;
+  if (stem === 'thumbnail') return 2;
+  if (stem === 'thumb') return 1;
+  return 0;
+}
+
+function buildFolderCoverMap(
+  items: { relativePath: string; name: string; uri: string }[],
+  stripFirstSegment: boolean,
+): Map<string, string> {
+  const best = new Map<string, { rank: number; uri: string }>();
+  for (const item of items) {
+    const rank = coverFileRank(item.name);
+    if (rank === 0) continue;
+    const parts = item.relativePath.split('/').filter(Boolean);
+    const relParts = stripFirstSegment ? parts.slice(1) : parts;
+    // Key by top-level series subfolder (or '' for the picked root folder itself).
+    const key = relParts.length > 1 ? (relParts[0] ?? '') : '';
+    const prev = best.get(key);
+    if (!prev || rank > prev.rank) {
+      best.set(key, { rank, uri: item.uri });
+    }
+  }
+  const out = new Map<string, string>();
+  for (const [k, v] of best.entries()) out.set(k, v.uri);
+  return out;
+}
+
 interface IndexCbzOptions {
   name: string;
   buffer?: ArrayBuffer | Uint8Array;
@@ -151,6 +182,27 @@ interface IndexCbzOptions {
   keepSourceUri?: boolean;
   archiveBytes?: number;
   seriesTitleHint?: string;
+  coverUriOverride?: string;
+}
+
+function cleanFolderName(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    // keep raw if malformed percent-encoding
+  }
+  const colonIdx = decoded.lastIndexOf(':');
+  if (colonIdx !== -1 && colonIdx < decoded.length - 1) {
+    decoded = decoded.slice(colonIdx + 1);
+  }
+  const slashIdx = decoded.lastIndexOf('/');
+  if (slashIdx !== -1 && slashIdx < decoded.length - 1) {
+    decoded = decoded.slice(slashIdx + 1);
+  }
+  const trimmed = decoded.trim();
+  return trimmed || undefined;
 }
 
 function resolveSeriesTitleAndChapter(
@@ -160,14 +212,9 @@ function resolveSeriesTitleAndChapter(
 ): { title: string; chapterNumber: number } {
   const parsed = parseTitleAndChapter(fileName || 'Imported CBZ');
   if (!seriesTitleHint) return parsed;
-  const base = fileName.replace(/\.(cbz|zip|cbr)$/i, '').replace(/[_]+/g, ' ').trim();
-  const explicitNum = base.match(/(?:ch(?:apter)?\.?|ep(?:isode)?\.?|c\.?|#)?\s*(\d+(?:\.\d+)?)/i);
-  const chapterNumber = explicitNum?.[1]
-    ? Number(explicitNum[1])
-    : parsed.chapterNumber || fallbackIndex;
   return {
     title: seriesTitleHint,
-    chapterNumber: Number.isFinite(chapterNumber) ? chapterNumber : fallbackIndex,
+    chapterNumber: Number.isFinite(parsed.chapterNumber) ? parsed.chapterNumber : fallbackIndex,
   };
 }
 
@@ -184,6 +231,7 @@ async function indexCbzArchive({
   keepSourceUri = false,
   archiveBytes,
   seriesTitleHint,
+  coverUriOverride,
 }: IndexCbzOptions): Promise<LocalEntry> {
   const id = createId();
   const dir = entryDir(id);
@@ -205,7 +253,7 @@ async function indexCbzArchive({
       throw new Error(`No images found inside "${name}".`);
     }
 
-    const coverUri = indexed.coverExtracted ? coverOut.uri : null;
+    const coverUri = coverUriOverride ?? (indexed.coverExtracted ? coverOut.uri : null);
     const pages: LocalPage[] = indexed.entries.map((zipPath, i) => ({
       ordinal: i + 1,
       uri: i === 0 && coverUri ? coverUri : '',
@@ -294,7 +342,7 @@ async function indexCbzArchive({
     pageCount: pages.length,
     bytes: archiveBytes ?? resolvedBuffer.byteLength,
     importedAt: Date.now(),
-    coverUri: firstPage.uri,
+    coverUri: coverUriOverride ?? firstPage.uri,
     archiveUri: persistedArchiveUri,
     pages,
     mappedSeries: null,
@@ -426,28 +474,45 @@ export async function importCbzFolder(): Promise<LocalEntry[]> {
       await nativeZip.takePersistablePermission(pickedDir.uri).catch(() => {});
     }
 
-    const candidates = collectFilesRecursively(pickedDir, '', isArchiveName).sort((a, b) =>
-      naturalPathCompare(a.relativePath, b.relativePath),
+    const scanned = collectFilesRecursively(
+      pickedDir,
+      '',
+      (name) => isArchiveName(name) || coverFileRank(name) > 0,
     );
+    const candidates = scanned
+      .filter(({ file }) => isArchiveName(file.name))
+      .sort((a, b) => naturalPathCompare(a.relativePath, b.relativePath));
 
     if (candidates.length === 0) {
       throw new Error('No .cbz or .zip files found in the selected folder.');
     }
 
-    const rootTitle = pickedDir.name || undefined;
+    const coverMap = buildFolderCoverMap(
+      scanned
+        .filter(({ file }) => coverFileRank(file.name) > 0)
+        .map(({ file, relativePath }) => ({ relativePath, name: file.name, uri: file.uri })),
+      false,
+    );
+
+    const rootTitle = cleanFolderName(pickedDir.name) ?? cleanFolderName(pickedDir.uri);
     const created: LocalEntry[] = [];
     for (let i = 0; i < candidates.length; i += ARCHIVE_CONCURRENCY) {
       const batch = candidates.slice(i, i + ARCHIVE_CONCURRENCY);
       const entries = await Promise.all(
-        batch.map(({ file }) =>
-          indexCbzArchive({
+        batch.map(({ file, relativePath }) => {
+          const parts = relativePath.split('/').filter(Boolean);
+          const seriesHint =
+            parts.length > 1 ? cleanFolderName(parts[0]) : rootTitle;
+          const coverKey = parts.length > 1 ? (parts[0] ?? '') : '';
+          return indexCbzArchive({
             name: file.name,
             sourceUri: file.uri,
             keepSourceUri: true,
             archiveBytes: file.size ?? undefined,
-            seriesTitleHint: rootTitle,
-          }),
-        ),
+            seriesTitleHint: seriesHint,
+            coverUriOverride: coverMap.get(coverKey) ?? coverMap.get(''),
+          });
+        }),
       );
       created.push(...entries);
     }
@@ -465,20 +530,38 @@ export async function importCbzFolder(): Promise<LocalEntry[]> {
       throw new Error('No .cbz or .zip files found in the selected folder.');
     }
 
-    const rootTitle = archives[0]?.relativePath.split('/')[0] || undefined;
+    const coverMap = buildFolderCoverMap(
+      picked
+        .filter((item) => !item.relativePath.split('/').some(isHiddenSegment) && coverFileRank(item.file.name) > 0)
+        .map((item) => ({
+          relativePath: item.relativePath,
+          name: item.file.name,
+          uri: URL.createObjectURL(item.file),
+        })),
+      true,
+    );
+
     const created: LocalEntry[] = [];
     for (let i = 0; i < archives.length; i += ARCHIVE_CONCURRENCY) {
       const batch = archives.slice(i, i + ARCHIVE_CONCURRENCY);
       const entries = await Promise.all(
-        batch.map(({ file }) =>
-          indexCbzArchive({
+        batch.map(({ file, relativePath }) => {
+          const parts = relativePath.split('/').filter(Boolean);
+          // Web webkitRelativePath always starts with the picked root folder name.
+          const seriesHint =
+            parts.length > 2
+              ? cleanFolderName(parts[1])
+              : cleanFolderName(parts[0]);
+          const coverKey = parts.length > 2 ? (parts[1] ?? '') : '';
+          return indexCbzArchive({
             name: file.name,
             sourceUri: URL.createObjectURL(file),
             keepSourceUri: true,
             archiveBytes: file.size,
-            seriesTitleHint: rootTitle,
-          }),
-        ),
+            seriesTitleHint: seriesHint,
+            coverUriOverride: coverMap.get(coverKey) ?? coverMap.get(''),
+          });
+        }),
       );
       created.push(...entries);
     }
@@ -488,19 +571,34 @@ export async function importCbzFolder(): Promise<LocalEntry[]> {
   return importCbzArchive();
 }
 
-/**
- * Imports a folder as a single series by recursively flattening all nested images
- * in natural path order and indexing their URIs in-place without copying files.
- */
-export async function importImageFolder(): Promise<LocalEntry | null> {
-  const id = createId();
+function parseChapterNumberFromLabel(label: string, fallback: number): number {
+  const clean = label.replace(/[_]+/g, ' ').trim();
+  const explicit = clean.match(/(?:ch(?:apter)?\.?|ep(?:isode)?\.?|c\.?|#)\s*(\d+(?:\.\d+)?)/i);
+  if (explicit?.[1]) {
+    const n = Number(explicit[1]);
+    if (Number.isFinite(n)) return n;
+  }
+  const anyNum = clean.match(/(\d+(?:\.\d+)?)/);
+  if (anyNum?.[1]) {
+    const n = Number(anyNum[1]);
+    if (Number.isFinite(n)) return n;
+  }
+  return fallback;
+}
 
+/**
+ * Imports a folder as a Series following the Kotatsu-Redo layout:
+ * - Nested chapter subfolders of images -> one chapter entry per subfolder under the series.
+ * - Direct images at the folder root -> single-chapter series entry.
+ * - Nested .cbz / .zip archives -> one chapter entry per archive under the series.
+ */
+export async function importImageFolder(): Promise<LocalEntry[]> {
   if (Platform.OS !== 'web' && typeof Directory.pickDirectoryAsync === 'function') {
     let pickedDir: Directory;
     try {
       pickedDir = await Directory.pickDirectoryAsync();
     } catch {
-      return null;
+      return [];
     }
 
     const nativeZip = Platform.OS === 'android' ? getNativeLocalZip() : null;
@@ -508,46 +606,111 @@ export async function importImageFolder(): Promise<LocalEntry | null> {
       await nativeZip.takePersistablePermission(pickedDir.uri).catch(() => {});
     }
 
-    const imageFiles = collectFilesRecursively(pickedDir, '', isSupportedImageName).sort((a, b) =>
+    const seriesTitle =
+      cleanFolderName(pickedDir.name) || cleanFolderName(pickedDir.uri) || 'Imported Series';
+    const allArchives = collectFilesRecursively(pickedDir, '', isArchiveName).sort((a, b) =>
+      naturalPathCompare(a.relativePath, b.relativePath),
+    );
+    const allImages = collectFilesRecursively(pickedDir, '', isSupportedImageName).sort((a, b) =>
       naturalPathCompare(a.relativePath, b.relativePath),
     );
 
-    if (imageFiles.length === 0) {
-      throw new Error('No image files found in the selected folder.');
+    if (allArchives.length === 0 && allImages.length === 0) {
+      throw new Error('No image files or .cbz archives found in the selected folder.');
     }
 
-    let totalBytes = 0;
-    const pages: LocalPage[] = imageFiles.map(({ file }, index) => {
-      totalBytes += file.size ?? 0;
-      return {
-        ordinal: index + 1,
-        uri: file.uri,
-        width: 800,
-        height: 1200,
-      };
-    });
+    const rootCoverItem = allImages
+      .filter((item) => !item.relativePath.includes('/') && coverFileRank(item.file.name) > 0)
+      .sort((a, b) => coverFileRank(b.file.name) - coverFileRank(a.file.name))[0];
+    const anyCoverItem =
+      rootCoverItem ??
+      allImages
+        .filter((item) => coverFileRank(item.file.name) > 0)
+        .sort((a, b) => coverFileRank(b.file.name) - coverFileRank(a.file.name))[0];
+    const seriesCoverUri = anyCoverItem?.file.uri ?? undefined;
 
-    const parsed = parseTitleAndChapter(pickedDir.name || 'Imported Series');
-    const entry: LocalEntry = {
-      id,
-      title: parsed.title,
-      sourceType: 'folder',
-      chapterNumber: parsed.chapterNumber,
-      pageCount: pages.length,
-      bytes: totalBytes,
-      importedAt: Date.now(),
-      coverUri: pages[0]?.uri ?? null,
-      pages,
-      mappedSeries: null,
-    };
+    const contentImages =
+      rootCoverItem && allImages.length > 1
+        ? allImages.filter((item) => item.file.uri !== rootCoverItem.file.uri)
+        : allImages;
 
-    useLocalLibraryStore.getState().addItem(entry);
-    return entry;
+    const created: LocalEntry[] = [];
+
+    if (allArchives.length > 0) {
+      for (let i = 0; i < allArchives.length; i += ARCHIVE_CONCURRENCY) {
+        const batch = allArchives.slice(i, i + ARCHIVE_CONCURRENCY);
+        const entries = await Promise.all(
+          batch.map(({ file }) =>
+            indexCbzArchive({
+              name: file.name,
+              sourceUri: file.uri,
+              keepSourceUri: true,
+              archiveBytes: file.size ?? undefined,
+              seriesTitleHint: seriesTitle,
+              coverUriOverride: seriesCoverUri,
+            }),
+          ),
+        );
+        created.push(...entries);
+      }
+    }
+
+    if (contentImages.length > 0) {
+      const byChapterFolder = new Map<string, FlattenedNativeFile[]>();
+      for (const item of contentImages) {
+        const lastSlash = item.relativePath.lastIndexOf('/');
+        const folderKey = lastSlash === -1 ? '' : item.relativePath.slice(0, lastSlash);
+        const list = byChapterFolder.get(folderKey);
+        if (list) list.push(item);
+        else byChapterFolder.set(folderKey, [item]);
+      }
+
+      const sortedGroups = [...byChapterFolder.entries()].sort(([a], [b]) =>
+        naturalPathCompare(a, b),
+      );
+
+      sortedGroups.forEach(([folderKey, files], idx) => {
+        let totalBytes = 0;
+        const pages: LocalPage[] = files.map(({ file }, pageIdx) => {
+          totalBytes += file.size ?? 0;
+          return {
+            ordinal: pageIdx + 1,
+            uri: file.uri,
+            width: 800,
+            height: 1200,
+          };
+        });
+        const chapterLabel = folderKey.split('/').filter(Boolean).pop() || '';
+        const chapterNumber = folderKey
+          ? parseChapterNumberFromLabel(chapterLabel, idx + 1)
+          : idx + 1;
+        const entry: LocalEntry = {
+          id: createId(),
+          title: seriesTitle,
+          sourceType: 'folder',
+          chapterNumber,
+          pageCount: pages.length,
+          bytes: totalBytes,
+          importedAt: Date.now() + idx,
+          coverUri: seriesCoverUri ?? pages[0]?.uri ?? null,
+          pages,
+          mappedSeries: null,
+        };
+        useLocalLibraryStore.getState().addItem(entry);
+        created.push(entry);
+      });
+    }
+
+    return created;
   }
 
   if (Platform.OS === 'web') {
     const picked = await pickWebDirectoryFiles();
-    if (!picked) return null;
+    if (!picked) return [];
+
+    const archives = picked
+      .filter((item) => !item.relativePath.split('/').some(isHiddenSegment) && isArchiveName(item.file.name))
+      .sort((a, b) => naturalPathCompare(a.relativePath, b.relativePath));
     const images = picked
       .filter(
         (item) =>
@@ -556,38 +719,95 @@ export async function importImageFolder(): Promise<LocalEntry | null> {
       )
       .sort((a, b) => naturalPathCompare(a.relativePath, b.relativePath));
 
-    if (images.length === 0) {
-      throw new Error('No image files found in the selected folder.');
+    if (archives.length === 0 && images.length === 0) {
+      throw new Error('No image files or .cbz archives found in the selected folder.');
     }
 
-    let totalBytes = 0;
-    const pages: LocalPage[] = images.map(({ file }, index) => {
-      totalBytes += file.size;
-      return {
-        ordinal: index + 1,
-        uri: URL.createObjectURL(file),
-        width: 800,
-        height: 1200,
-      };
-    });
+    const firstRel = archives[0]?.relativePath ?? images[0]?.relativePath ?? '';
+    const seriesTitle = firstRel.split('/')[0]?.trim() || 'Imported Series';
+    const rootCoverWeb = images
+      .filter((item) => item.relativePath.split('/').filter(Boolean).length === 2 && coverFileRank(item.file.name) > 0)
+      .sort((a, b) => coverFileRank(b.file.name) - coverFileRank(a.file.name))[0];
+    const anyCoverWeb =
+      rootCoverWeb ??
+      images
+        .filter((item) => coverFileRank(item.file.name) > 0)
+        .sort((a, b) => coverFileRank(b.file.name) - coverFileRank(a.file.name))[0];
+    const seriesCoverUri = anyCoverWeb ? URL.createObjectURL(anyCoverWeb.file) : undefined;
+    const contentImages =
+      rootCoverWeb && images.length > 1
+        ? images.filter((item) => item !== rootCoverWeb)
+        : images;
 
-    const rootFolderName = images[0]?.relativePath.split('/')[0] || 'Imported Series';
-    const parsed = parseTitleAndChapter(rootFolderName);
-    const entry: LocalEntry = {
-      id,
-      title: parsed.title,
-      sourceType: 'folder',
-      chapterNumber: parsed.chapterNumber,
-      pageCount: pages.length,
-      bytes: totalBytes,
-      importedAt: Date.now(),
-      coverUri: pages[0]?.uri ?? null,
-      pages,
-      mappedSeries: null,
-    };
+    const created: LocalEntry[] = [];
 
-    useLocalLibraryStore.getState().addItem(entry);
-    return entry;
+    if (archives.length > 0) {
+      for (let i = 0; i < archives.length; i += ARCHIVE_CONCURRENCY) {
+        const batch = archives.slice(i, i + ARCHIVE_CONCURRENCY);
+        const entries = await Promise.all(
+          batch.map(({ file }) =>
+            indexCbzArchive({
+              name: file.name,
+              sourceUri: URL.createObjectURL(file),
+              keepSourceUri: true,
+              archiveBytes: file.size,
+              seriesTitleHint: seriesTitle,
+              coverUriOverride: seriesCoverUri,
+            }),
+          ),
+        );
+        created.push(...entries);
+      }
+    }
+
+    if (contentImages.length > 0) {
+      const byChapterFolder = new Map<string, WebPickedFile[]>();
+      for (const item of contentImages) {
+        const parts = item.relativePath.split('/').filter(Boolean);
+        // Strip the root series folder segment and the filename segment.
+        const chapterKey = parts.length > 2 ? parts.slice(1, -1).join('/') : '';
+        const list = byChapterFolder.get(chapterKey);
+        if (list) list.push(item);
+        else byChapterFolder.set(chapterKey, [item]);
+      }
+
+      const sortedGroups = [...byChapterFolder.entries()].sort(([a], [b]) =>
+        naturalPathCompare(a, b),
+      );
+
+      sortedGroups.forEach(([chapterKey, files], idx) => {
+        let totalBytes = 0;
+        const pages: LocalPage[] = files.map(({ file }, pageIdx) => {
+          totalBytes += file.size;
+          return {
+            ordinal: pageIdx + 1,
+            uri: URL.createObjectURL(file),
+            width: 800,
+            height: 1200,
+          };
+        });
+        const chapterLabel = chapterKey.split('/').filter(Boolean).pop() || '';
+        const chapterNumber = chapterKey
+          ? parseChapterNumberFromLabel(chapterLabel, idx + 1)
+          : idx + 1;
+        const entry: LocalEntry = {
+          id: createId(),
+          title: seriesTitle,
+          sourceType: 'folder',
+          chapterNumber,
+          pageCount: pages.length,
+          bytes: totalBytes,
+          importedAt: Date.now() + idx,
+          coverUri: seriesCoverUri ?? pages[0]?.uri ?? null,
+          pages,
+          mappedSeries: null,
+        };
+        useLocalLibraryStore.getState().addItem(entry);
+        created.push(entry);
+      });
+    }
+
+    return created;
   }
 
   // Fallback: multi-select images
@@ -597,7 +817,7 @@ export async function importImageFolder(): Promise<LocalEntry | null> {
     copyToCacheDirectory: false,
   });
 
-  if (picked.canceled || picked.assets.length === 0) return null;
+  if (picked.canceled || picked.assets.length === 0) return [];
 
   const sortedAssets = [...picked.assets].sort((a, b) => naturalPathCompare(a.name, b.name));
 
@@ -614,7 +834,7 @@ export async function importImageFolder(): Promise<LocalEntry | null> {
 
   const parsed = parseTitleAndChapter(sortedAssets[0]?.name ?? 'Imported Series');
   const entry: LocalEntry = {
-    id,
+    id: createId(),
     title: parsed.title,
     sourceType: 'folder',
     chapterNumber: parsed.chapterNumber,
@@ -627,7 +847,7 @@ export async function importImageFolder(): Promise<LocalEntry | null> {
   };
 
   useLocalLibraryStore.getState().addItem(entry);
-  return entry;
+  return [entry];
 }
 
 export function deleteLocalEntry(id: string): void {
@@ -655,29 +875,29 @@ export function deleteLocalEntry(id: string): void {
  * Scans the saved root directory for new .cbz / .zip archives that are not
  * already indexed in useLocalLibraryStore, grouping each subfolder as its own series.
  */
-export async function rescanWatchedFolder(): Promise<{ added: number; skipped: number }> {
-  const { watchedFolderUri, watchedFolderName, items } = useLocalLibraryStore.getState();
-  if (!watchedFolderUri) {
-    throw new Error('No root folder configured yet.');
-  }
-  if (Platform.OS === 'web') {
-    throw new Error('Auto-rescan is available on Android/iOS native builds.');
-  }
-
-  const rootDir = new Directory(watchedFolderUri);
+async function scanSingleWatchedFolder(
+  folder: { uri: string; name: string },
+  existingUris: Set<string>,
+): Promise<{ added: number; skipped: number }> {
+  const rootDir = new Directory(folder.uri);
   const nativeZip = Platform.OS === 'android' ? getNativeLocalZip() : null;
   if (nativeZip) {
-    await nativeZip.takePersistablePermission(watchedFolderUri).catch(() => {});
+    await nativeZip.takePersistablePermission(folder.uri).catch(() => {});
   }
 
-  const existingUris = new Set(
-    Object.values(items)
-      .map((entry) => entry.archiveUri)
-      .filter((uri): uri is string => Boolean(uri)),
+  const scanned = collectFilesRecursively(
+    rootDir,
+    '',
+    (name) => isArchiveName(name) || coverFileRank(name) > 0,
   );
-
-  const candidates = collectFilesRecursively(rootDir, '', isArchiveName).sort((a, b) =>
-    naturalPathCompare(a.relativePath, b.relativePath),
+  const candidates = scanned
+    .filter(({ file }) => isArchiveName(file.name))
+    .sort((a, b) => naturalPathCompare(a.relativePath, b.relativePath));
+  const coverMap = buildFolderCoverMap(
+    scanned
+      .filter(({ file }) => coverFileRank(file.name) > 0)
+      .map(({ file, relativePath }) => ({ relativePath, name: file.name, uri: file.uri })),
+    false,
   );
 
   const toImport = candidates.filter(({ file }) => !existingUris.has(file.uri));
@@ -688,15 +908,20 @@ export async function rescanWatchedFolder(): Promise<{ added: number; skipped: n
     const batch = toImport.slice(i, i + ARCHIVE_CONCURRENCY);
     await Promise.all(
       batch.map(({ file, relativePath }) => {
+        existingUris.add(file.uri);
         const parts = relativePath.split('/').filter(Boolean);
         const seriesHint =
-          parts.length > 1 ? parts[0] : watchedFolderName || rootDir.name || undefined;
+          parts.length > 1
+            ? cleanFolderName(parts[0])
+            : cleanFolderName(folder.name) || cleanFolderName(rootDir.name) || undefined;
+        const coverKey = parts.length > 1 ? (parts[0] ?? '') : '';
         return indexCbzArchive({
           name: file.name,
           sourceUri: file.uri,
           keepSourceUri: true,
           archiveBytes: file.size ?? undefined,
           seriesTitleHint: seriesHint,
+          coverUriOverride: coverMap.get(coverKey) ?? coverMap.get(''),
         });
       }),
     );
@@ -706,16 +931,51 @@ export async function rescanWatchedFolder(): Promise<{ added: number; skipped: n
 }
 
 /**
- * Prompts the user to pick a root Comics/Manga folder, persists SAF read access,
- * saves it as the watched root folder, and immediately scans it for new archives.
+ * Scans all saved auto-scan folders (or a specific folder URI) for new .cbz / .zip
+ * archives that are not already indexed in useLocalLibraryStore.
  */
-export async function setAndScanWatchedFolder(): Promise<{
+export async function rescanWatchedFolders(
+  targetUri?: string,
+): Promise<{ added: number; skipped: number }> {
+  const { watchedFolders, items } = useLocalLibraryStore.getState();
+  const targets = targetUri
+    ? watchedFolders.filter((f) => f.uri === targetUri)
+    : watchedFolders;
+  if (targets.length === 0) {
+    throw new Error('No auto-scan folders configured yet.');
+  }
+  if (Platform.OS === 'web') {
+    throw new Error('Auto-rescan is available on Android/iOS native builds.');
+  }
+
+  const existingUris = new Set(
+    Object.values(items)
+      .map((entry) => entry.archiveUri)
+      .filter((uri): uri is string => Boolean(uri)),
+  );
+
+  let totalAdded = 0;
+  let totalSkipped = 0;
+  for (const folder of targets) {
+    const { added, skipped } = await scanSingleWatchedFolder(folder, existingUris);
+    totalAdded += added;
+    totalSkipped += skipped;
+  }
+
+  return { added: totalAdded, skipped: totalSkipped };
+}
+
+/**
+ * Prompts the user to pick a Comics/Manga folder, persists SAF read access,
+ * adds it to the watched folders list, and immediately scans it for new archives.
+ */
+export async function addAndScanWatchedFolder(): Promise<{
   folderName: string;
   added: number;
   skipped: number;
 } | null> {
   if (Platform.OS === 'web' || typeof Directory.pickDirectoryAsync !== 'function') {
-    throw new Error('Watched root folder is supported on Android/iOS.');
+    throw new Error('Auto-scan folders are supported on Android/iOS.');
   }
   let pickedDir: Directory;
   try {
@@ -729,8 +989,9 @@ export async function setAndScanWatchedFolder(): Promise<{
     await nativeZip.takePersistablePermission(pickedDir.uri).catch(() => {});
   }
 
-  const folderName = pickedDir.name || 'Local Comics';
-  useLocalLibraryStore.getState().setWatchedFolder(pickedDir.uri, folderName);
-  const { added, skipped } = await rescanWatchedFolder();
+  const folderName =
+    cleanFolderName(pickedDir.name) || cleanFolderName(pickedDir.uri) || 'Local Comics';
+  useLocalLibraryStore.getState().addWatchedFolder({ uri: pickedDir.uri, name: folderName });
+  const { added, skipped } = await rescanWatchedFolders(pickedDir.uri);
   return { folderName, added, skipped };
 }

@@ -114,6 +114,7 @@ interface HitPages {
   data?: { pages: { items: ChapterHit[]; pagination: { total: number } }[] };
   isPending: boolean;
   isError: boolean;
+  error: Error | null;
   isRefetching: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
@@ -128,6 +129,7 @@ function hitResult(query: HitPages) {
     total: pages.at(-1)?.pagination.total ?? null,
     isPending: query.isPending,
     isError: query.isError,
+    error: query.error,
     isRefetching: query.isRefetching,
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,

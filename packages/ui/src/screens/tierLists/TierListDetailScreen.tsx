@@ -90,7 +90,7 @@ interface TierListDetailScreenProps {
 export function TierListDetailScreen({ username, slug }: TierListDetailScreenProps) {
   const router = useRouter();
   const colors = useThemeColors();
-  const { list, isPending, isError, refetch, isRefetching } = useTierListDetail(username, slug);
+  const { list, isPending, isError, error, refetch, isRefetching } = useTierListDetail(username, slug);
 
   const grouped = useMemo(() => {
     const map = new Map<string, TierListItem[]>();
@@ -153,6 +153,7 @@ export function TierListDetailScreen({ username, slug }: TierListDetailScreenPro
       ) : failed ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load tier list"
             description="This tier list could not be fetched. Check your connection and try again."
             onRetry={refetch}

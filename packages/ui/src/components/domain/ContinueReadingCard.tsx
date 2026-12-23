@@ -40,10 +40,10 @@ export function ContinueReadingCard({ entry, width = 120 }: ContinueReadingCardP
       accessibilityLabel={`Continue ${entry.seriesTitle}, ${label}`}
       onPress={() => openChapter(entry.slug, chapter)}
       style={{ width }}
-      className="gap-sm active:opacity-80"
+      className="overflow-hidden rounded-lg border border-border/80 bg-card active:opacity-85"
     >
       <View
-        className="overflow-hidden rounded-md border border-border bg-elevated"
+        className="relative overflow-hidden bg-elevated"
         style={{ width, height }}
       >
         <Image
@@ -67,7 +67,7 @@ export function ContinueReadingCard({ entry, width = 120 }: ContinueReadingCardP
           <View className="h-full bg-primary" style={{ width: `${Math.round(ratio * 100)}%` }} />
         </View>
       </View>
-      <View className="gap-0.5">
+      <View className="gap-0.5 p-sm">
         <Text className="text-caption font-inter-semibold text-foreground" numberOfLines={1}>
           {entry.seriesTitle}
         </Text>

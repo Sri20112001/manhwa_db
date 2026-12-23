@@ -41,9 +41,11 @@ export function StatsScreen() {
     stats,
     isStatsPending,
     isStatsError,
+    statsError,
     leaderboard,
     isLeaderboardPending,
     isLeaderboardError,
+    leaderboardError,
     refetch,
     hasNextPage,
     fetchNextPage,
@@ -95,6 +97,7 @@ export function StatsScreen() {
       >
         {isStatsError && !stats ? (
           <ErrorState
+            error={statsError}
             title="Could not load statistics"
             description="The catalogue statistics are unavailable right now."
             onRetry={refetch}
@@ -149,10 +152,7 @@ export function StatsScreen() {
         {stats ? (
           <View className="gap-md rounded-md border border-border bg-card p-lg">
             <View className="gap-xs">
-              <Text className="text-h3 font-inter-bold text-foreground">Tag Coverage</Text>
-              <Text className="text-caption text-muted">
-                Tagged entities indexed across the catalogue.
-              </Text>
+              <Text className="text-h3 font-inter-bold text-foreground">Tag coverage</Text>
             </View>
             <View className="gap-md">
               {tagRows.map((row) => (
@@ -185,6 +185,7 @@ export function StatsScreen() {
             </View>
           ) : isLeaderboardError && leaderboard.length === 0 ? (
             <ErrorState
+              error={leaderboardError}
               title="Could not load leaderboard"
               description="The contributor leaderboard is unavailable right now."
               onRetry={refetch}
