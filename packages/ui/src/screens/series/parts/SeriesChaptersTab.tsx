@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { ArrowUpDown, BookOpen, Check, ChevronRight, Download, Layers, X } from '@manhwa/ui/icons';
+import { ArrowUpDown, BookOpen, Check, ChevronRight, Download, iconTokens } from '@manhwa/ui/icons';
 
 import { downloadId, downloadsSupported, useDownloadsStore } from '@manhwa/logic/downloads';
 import { enqueueChapters } from '@manhwa/logic/downloads/queue';
@@ -11,7 +11,7 @@ import { useRouter } from 'expo-router';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
 import { hapticSelection, hapticSuccess } from '@manhwa/shared/lib/haptics';
 import type { Chapter, SeriesDetail } from '@manhwa/shared/types/models';
-import { ChapterRow } from '@manhwa/ui/components/domain/ChapterRow';
+import { ChapterRow, type ChapterProgress } from '@manhwa/ui/components/domain/ChapterRow';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
@@ -23,21 +23,32 @@ interface SeriesChaptersTabProps {
   series: SeriesDetail;
   chapters: Chapter[];
   isPending: boolean;
+  /** Last chapter marked read in the library, if tracked. */
+  readUpTo: number | null;
+  selectMode: boolean;
+  onSelectModeChange: (selecting: boolean) => void;
 }
 
-export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChaptersTabProps) {
+export function SeriesChaptersTab({
+  series,
+  chapters,
+  isPending,
+  readUpTo,
+  selectMode,
+  onSelectModeChange,
+}: SeriesChaptersTabProps) {
   const { openChapter, openChapterList } = useCrossAppNav();
   const colors = useThemeColors();
   const pushToast = useRootStore((state) => state.pushToast);
   const downloadedItems = useDownloadsStore((state) => state.items);
+  const readingHistory = useRootStore((state) => state.readingHistory);
   const lastRead = useRootStore((state) => state.lastChapter[series.slug] ?? null);
   const queueNext = useQueueNextChapters(series.slug, series.title);
   const router = useRouter();
   const [queueingNext, setQueueingNext] = useState(false);
 
-  const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [newestFirst, setNewestFirst] = useState(false);
+  const [newestFirst, setNewestFirst] = useState(true);
   const [rangeIndex, setRangeIndex] = useState<number | null>(null);
 
   const sortedChapters = useMemo(() => {
@@ -69,12 +80,30 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
     return sortedChapters.slice(start, start + RANGE_SIZE);
   }, [rangeIndex, ranges.length, sortedChapters]);
 
+  const historyByChapter = useMemo(
+    () =>
+      new Map(
+        readingHistory.filter((h) => h.slug === series.slug).map((h) => [h.chapter, h] as const),
+      ),
+    [readingHistory, series.slug],
+  );
+
+  const progressFor = (chapter: Chapter): ChapterProgress | undefined => {
+    const opened = historyByChapter.get(chapter.chapterStart);
+    if (opened && !opened.finished) {
+      return { kind: 'reading', page: opened.page + 1, pageCount: Math.max(1, opened.pageCount) };
+    }
+    if (opened?.finished || (readUpTo != null && chapter.chapterStart <= readUpTo)) {
+      return { kind: 'read' };
+    }
+    return undefined;
+  };
+
   if (chapters.length === 0 && !isPending) {
     return (
       <EmptyState
         icon={BookOpen}
-        title="No chapters"
-        description="No chapters found for this series."
+        title="No chapters yet"
       />
     );
   }
@@ -101,7 +130,7 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
       series.title,
       pending.map((ch) => ch.chapterStart),
     );
-    setSelectMode(false);
+    onSelectModeChange(false);
     setSelectedIds(new Set());
     hapticSuccess();
     pushToast(
@@ -136,69 +165,45 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
   const selectedChapters = chapters.filter((ch) => selectedIds.has(ch.id));
 
   return (
-    <View className="gap-md">
-      {/* Editorial Section Toolbar */}
-      <View className="flex-row items-center justify-between px-xs">
-        <View className="flex-row items-center gap-sm">
-          <View className="flex-row items-center gap-1.5">
-            <Layers size={14} color={colors.muted} />
-            <Text className="font-inter-semibold text-caption text-muted">
-              Chapters
-            </Text>
-          </View>
-          <View className="rounded-full border border-border bg-elevated px-2.5 py-0.5">
-            <Text
-              style={{ fontVariant: ['tabular-nums'] }}
-              className="font-inter-semibold text-[11px] text-foreground"
-            >
-              {chapters.length}
-            </Text>
-          </View>
-        </View>
-
-        <View className="flex-row items-center gap-xs">
-          {downloadsSupported ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={selectMode ? 'Cancel selection' : 'Select chapters to download'}
-              onPress={() => {
-                hapticSelection();
-                setSelectMode((prev) => !prev);
-                setSelectedIds(new Set());
-              }}
-              className={`flex-row items-center gap-1 rounded-full border px-3 py-1.5 active:opacity-80 ${
-                selectMode ? 'border-primary bg-primary-soft' : 'border-border bg-card'
-              }`}
-            >
-              {selectMode ? <X size={13} color={colors.primary} /> : <Download size={13} color={colors.primary} />}
-              <Text className="font-inter-semibold text-caption text-foreground">
-                {selectMode ? 'Cancel' : 'Download'}
-              </Text>
-            </Pressable>
-          ) : null}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="View chapters and scenes list"
-            onPress={() => openChapterList(series.slug)}
-            className="flex-row items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 active:scale-[0.98] active:bg-elevated"
-          >
-            <Text className="font-inter-semibold text-caption text-foreground">
-              All &amp; Scenes
-            </Text>
-            <ChevronRight size={13} color={colors.primary} />
-          </Pressable>
-        </View>
+    <View className="pt-sm">
+      <View className="flex-row items-center justify-between px-lg">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sorted ${newestFirst ? 'newest' : 'oldest'} first. Change order`}
+          hitSlop={4}
+          onPress={() => {
+            hapticSelection();
+            setNewestFirst((v) => !v);
+            setRangeIndex(null);
+          }}
+          className="h-11 flex-row items-center gap-xs active:opacity-70"
+        >
+          <ArrowUpDown size={iconTokens.size.inline} strokeWidth={iconTokens.stroke} color={colors.muted} />
+          <Text className="text-callout text-muted">
+            {newestFirst ? 'Newest first' : 'Oldest first'}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View chapters and scenes list"
+          hitSlop={4}
+          onPress={() => openChapterList(series.slug)}
+          className="h-11 flex-row items-center gap-0.5 active:opacity-70"
+        >
+          <Text className="text-callout text-muted">Chapters and scenes</Text>
+          <ChevronRight size={iconTokens.size.inline} strokeWidth={iconTokens.stroke} color={colors.muted} />
+        </Pressable>
       </View>
 
       {selectMode && downloadsSupported ? (
-        <View className="gap-sm rounded-2xl border border-border bg-card p-md">
+        <View className="gap-sm mb-md border-b border-border px-lg pb-lg pt-xs">
           <View className="flex-row items-center justify-between">
-            <Text className="font-inter-semibold text-caption text-foreground">
-              {`${selectedIds.size} selected`}
+            <Text className="font-inter-medium text-callout text-foreground">
+              {selectedIds.size === 0 ? 'Choose chapters to download' : `${selectedIds.size} selected`}
             </Text>
             <Pressable
               accessibilityRole="button"
+              hitSlop={8}
               onPress={() => {
                 hapticSelection();
                 if (selectedIds.size === chapters.length) {
@@ -208,7 +213,7 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
                 }
               }}
             >
-              <Text className="font-inter-semibold text-caption text-primary">
+              <Text className="font-inter-medium text-callout text-foreground">
                 {selectedIds.size === chapters.length ? 'Clear all' : 'Select all'}
               </Text>
             </Pressable>
@@ -217,18 +222,27 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
             <Button
               label={
                 selectedIds.size > 0
-                  ? `Download (${selectedIds.size})`
-                  : 'Download All'
+                  ? `Download ${selectedIds.size}`
+                  : 'Download all'
               }
               icon={Download}
               size="sm"
               onPress={() => queueDownloads(selectedIds.size > 0 ? selectedChapters : chapters)}
               className="flex-1"
             />
+            <Button
+              label="Cancel"
+              size="sm"
+              variant="outline"
+              onPress={() => {
+                onSelectModeChange(false);
+                setSelectedIds(new Set());
+              }}
+            />
           </View>
           <Text className="text-caption text-muted">
             {lastRead !== null
-              ? `Or queue the chapters after Ch. ${lastRead}, the last one you read:`
+              ? `Or queue the chapters after chapter ${lastRead}, the last one you read:`
               : 'Or queue the first chapters:'}
           </Text>
           <View className="flex-row gap-sm">
@@ -245,63 +259,37 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
             ))}
           </View>
           <Pressable accessibilityRole="link" onPress={() => router.push('/downloads')}>
-            <Text className="font-inter-semibold text-caption text-primary">
+            <Text className="font-inter-medium text-callout text-foreground">
               See the download queue
             </Text>
           </Pressable>
         </View>
       ) : null}
 
-      {/* Quick Chapter Order & Range Jump Bar */}
-      <View className="gap-xs">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-inter-semibold text-caption text-muted">
-            {visibleChapters.length}{' '}
-            {visibleChapters.length === 1 ? 'chapter' : 'chapters'}
-            {rangeIndex !== null ? ` (of ${chapters.length})` : ''}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              hapticSelection();
-              setNewestFirst((v) => !v);
-              setRangeIndex(null);
-            }}
-            className="flex-row items-center gap-1 rounded-full border border-border bg-card px-sm py-1 active:bg-elevated"
-          >
-            <ArrowUpDown size={12} color={colors.primary} />
-            <Text className="font-inter-medium text-micro text-foreground">
-              {newestFirst ? 'Newest first' : 'Oldest first'}
-            </Text>
-          </Pressable>
-        </View>
-
-        {ranges.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-xs py-0.5"
-          >
+      {ranges.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="gap-xs px-lg pb-sm"
+        >
+          <Chip
+            label="All"
+            active={rangeIndex === null}
+            onPress={() => setRangeIndex(null)}
+          />
+          {ranges.map((r) => (
             <Chip
-              label="All"
-              active={rangeIndex === null}
-              onPress={() => setRangeIndex(null)}
+              key={r.index}
+              label={r.label}
+              active={rangeIndex === r.index}
+              onPress={() => setRangeIndex(r.index)}
             />
-            {ranges.map((r) => (
-              <Chip
-                key={r.index}
-                label={r.label}
-                active={rangeIndex === r.index}
-                onPress={() => setRangeIndex(r.index)}
-              />
-            ))}
-          </ScrollView>
-        ) : null}
-      </View>
+          ))}
+        </ScrollView>
+      ) : null}
 
-      {/* Grouped Hairline Container for Rows */}
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
-        {visibleChapters.map((ch, idx) => {
+      <View>
+        {visibleChapters.map((ch) => {
           const isSelected = selectedIds.has(ch.id);
           if (selectMode) {
             return (
@@ -310,21 +298,19 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
                 accessibilityRole="button"
                 accessibilityLabel={`Select Chapter ${ch.chapterStart}`}
                 onPress={() => toggleSelect(ch.id)}
-                className={`flex-row items-center gap-md px-lg py-md active:bg-elevated/60 ${
-                  idx === visibleChapters.length - 1 ? '' : 'border-b border-border/60'
-                }`}
+                className="flex-row items-center gap-md px-lg py-md active:bg-elevated"
               >
                 <View
                   className={`h-6 w-6 items-center justify-center rounded-full border ${
-                    isSelected ? 'border-primary bg-primary' : 'border-border bg-elevated'
+                    isSelected ? 'border-foreground bg-cta-bg' : 'border-muted'
                   }`}
                 >
-                  {isSelected ? <Check size={13} color={colors.onPrimary} strokeWidth={2.5} /> : null}
+                  {isSelected ? <Check size={13} color={colors.ctaText} strokeWidth={2.5} /> : null}
                 </View>
                 <View className="flex-1">
                   <Text className="font-inter-semibold text-body text-foreground" numberOfLines={1}>
                     Chapter {ch.chapterStart}
-                    {ch.description ? ` · ${ch.description}` : ''}
+                    {ch.description ? `, ${ch.description}` : ''}
                   </Text>
                 </View>
               </Pressable>
@@ -339,7 +325,7 @@ export function SeriesChaptersTab({ series, chapters, isPending }: SeriesChapter
               slug={series.slug}
               seriesTitle={series.title}
               coverImage={series.coverImage}
-              isLast={idx === visibleChapters.length - 1}
+              progress={progressFor(ch)}
               onPress={() => openChapter(series.slug, ch.chapterStart)}
             />
           );

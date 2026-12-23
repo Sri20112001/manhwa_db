@@ -308,10 +308,10 @@ export function ReaderScreen({ slug }: ReaderScreenProps) {
             accessibilityRole="button"
             accessibilityLabel={continueLabel}
             onPress={() => openChapter(slug, continueChapter)}
-            className="flex-row items-center gap-sm rounded-full bg-primary px-lg py-md shadow-lg active:opacity-80"
+            className="flex-row items-center gap-sm rounded-md bg-cta-bg px-lg py-md active:opacity-80"
           >
-            <Play size={18} color={colors.onPrimary} fill={colors.onPrimary} />
-            <Text className="font-inter-semibold text-body text-on-primary">{continueLabel}</Text>
+            <Play size={18} color={colors.ctaText} fill={colors.ctaText} />
+            <Text className="font-inter-semibold text-body text-cta-text">{continueLabel}</Text>
           </Pressable>
         </View>
       ) : null}

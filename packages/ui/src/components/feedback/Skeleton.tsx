@@ -71,37 +71,16 @@ export const SkeletonSeriesRow = SkeletonRow;
 
 export function SkeletonSeriesDetail() {
   return (
-    <View className="gap-lg p-lg">
-      <Skeleton className="h-56 w-full" />
-      <View className="flex-row items-end gap-md">
-        <Skeleton className="h-36 w-24" />
-        <View className="flex-1 gap-sm">
-          <Skeleton className="h-6 w-3/4" />
+    <View className="gap-lg">
+      <Skeleton className="h-72 w-full rounded-none" />
+      <View className="gap-lg px-lg">
+        <View className="gap-sm">
+          <Skeleton className="h-7 w-3/4" />
           <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-4 w-1/3" />
         </View>
-      </View>
-      <Skeleton className="h-10 w-full" />
-      <Skeleton className="h-24 w-full" />
-    </View>
-  );
-}
-
-export function SkeletonFeaturedCard({ className }: SkeletonProps) {
-  return (
-    <View
-      style={{ width: 276, height: 164 }}
-      className={cn('flex-row overflow-hidden rounded-2xl border border-border bg-card', className)}
-    >
-      <Skeleton className="h-full w-28 rounded-none" />
-      <View className="flex-1 justify-between p-md">
-        <View className="gap-xs">
-          <Skeleton className="h-4 w-16 rounded-full" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-3 w-1/2" />
-        </View>
-        <Skeleton className="h-5 w-16 rounded-full" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-10 w-full" />
       </View>
     </View>
   );

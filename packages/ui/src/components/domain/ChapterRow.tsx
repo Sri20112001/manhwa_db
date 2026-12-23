@@ -9,9 +9,15 @@ import { useRootStore } from '@manhwa/logic/store';
 import { useCrossAppNav } from '@manhwa/shared/lib/crossApp';
 import { chapterRange } from '@manhwa/shared/lib/format';
 import type { Chapter } from '@manhwa/shared/types/models';
+import { ProgressBar } from '@manhwa/ui/components/domain/ProgressBar';
 import { Avatar } from '@manhwa/ui/components/primitives/Avatar';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
-import { iconTokens } from '@manhwa/ui/theme/tokens';
+import { iconTokens, radius } from '@manhwa/ui/theme/tokens';
+
+/** How far the person got in a chapter. Absent when it hasn't been opened. */
+export type ChapterProgress =
+  | { kind: 'read' }
+  | { kind: 'reading'; page: number; pageCount: number };
 
 interface ChapterRowProps {
   chapter: Chapter;
@@ -22,7 +28,7 @@ interface ChapterRowProps {
   onPress?: () => void;
   showCharacters?: boolean;
   variant?: 'row' | 'card';
-  isLast?: boolean;
+  progress?: ChapterProgress;
 }
 
 export function ChapterRow({
@@ -34,7 +40,7 @@ export function ChapterRow({
   onPress,
   showCharacters = true,
   variant = 'row',
-  isLast = false,
+  progress,
 }: ChapterRowProps) {
   const { openChapter } = useCrossAppNav();
   const router = useRouter();
@@ -216,110 +222,90 @@ export function ChapterRow({
     );
   }
 
+  const isRead = progress?.kind === 'read';
+  const details = [
+    chapter.description,
+    chapter.tags.slice(0, 2).join(', '),
+    visibleCharacters.length > 0
+      ? `With ${visibleCharacters.map((character) => character.name).join(', ')}${
+          extraCharactersCount > 0 ? ` and ${extraCharactersCount} more` : ''
+        }`
+      : null,
+  ].filter((line): line is string => Boolean(line));
+
+  const changeThumbnail = () => {
+    if (!slug) return;
+    void pickAndSaveChapterCover(slug, chapter.chapterStart).then((uri) => {
+      if (uri) pushToast('Chapter thumbnail updated', 'success');
+    });
+  };
+
   return (
-    <View
-      className={`flex-row items-center px-lg py-lg ${
-        isLast ? '' : 'border-b border-border/60'
-      }`}
-    >
-      {/* Recessed Tabular Index Tile or Custom Cover */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Set custom thumbnail for ${label}`}
-        onPress={(event) => {
-          if (!slug) return;
-          event.stopPropagation();
-          void pickAndSaveChapterCover(slug, chapter.chapterStart).then((uri) => {
-            if (uri) pushToast('Chapter thumbnail updated', 'success');
-          });
-        }}
-        className="mr-md h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-border/80 bg-elevated/60"
-      >
-        {customCoverUri ? (
-          <Image source={{ uri: customCoverUri }} contentFit="cover" contentPosition="top" style={{ width: 44, height: 44 }} />
-        ) : (
-          <Text
-            numberOfLines={1}
-            style={{ fontVariant: ['tabular-nums'] }}
-            className="text-body font-inter-bold tracking-tight text-foreground"
-          >
-            {paddedNumber}
-          </Text>
-        )}
-      </Pressable>
-
-      {/* Main Content Column */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={handlePress}
-        disabled={!handlePress}
-        className="flex-1 justify-center gap-1 pr-md active:opacity-75"
-      >
-        <Text
-          numberOfLines={1}
-          className="text-body font-inter-semibold tracking-tight text-foreground"
-        >
-          {label}
-        </Text>
-
-        {chapter.description ? (
-          <Text className="text-caption leading-snug text-muted" numberOfLines={1}>
-            {chapter.description}
-          </Text>
-        ) : null}
-
-        {/* Metadata Pills Row */}
-        {chapter.tags.length > 0 || visibleCharacters.length > 0 ? (
-          <View className="mt-1 flex-row flex-wrap items-center gap-xs">
-            {chapter.tags.slice(0, 2).map((tag) => (
-              <View
-                key={tag}
-                className="rounded-md border border-border/80 bg-elevated/50 px-2 py-0.5"
-              >
-                <Text className="text-overline font-inter-medium text-muted">{tag}</Text>
-              </View>
-            ))}
-
-            {visibleCharacters.map((character) => (
-              <View
-                key={character.id}
-                className="flex-row items-center gap-1 rounded-full border border-primary/20 bg-primary-soft/50 pl-1 pr-2 py-0.5"
-              >
-                <Avatar uri={character.image} name={character.name} size={15} />
-                <Text className="text-overline font-inter-medium text-primary">
-                  {character.name}
-                </Text>
-              </View>
-            ))}
-
-            {extraCharactersCount > 0 ? (
-              <View className="rounded-full border border-border/80 bg-elevated px-1.5 py-0.5">
-                <Text
-                  style={{ fontVariant: ['tabular-nums'] }}
-                  className="text-overline font-inter-semibold text-muted"
-                >
-                  +{extraCharactersCount}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-      </Pressable>
-
-      {/* Tactile Trailing Actions */}
-      <View className="flex-row items-center gap-sm">
-        {bookmarkButton}
+    <View className="px-lg">
+      <View className="min-h-[52px] flex-row items-center gap-md">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Open ${label}`}
+          accessibilityLabel={
+            progress?.kind === 'reading'
+              ? `${label}, page ${progress.page} of ${progress.pageCount}`
+              : isRead
+                ? `${label}, read`
+                : label
+          }
+          accessibilityHint={slug ? 'Long press to set a thumbnail' : undefined}
           onPress={handlePress}
+          onLongPress={slug ? changeThumbnail : undefined}
           disabled={!handlePress}
-          className="p-xs active:opacity-75"
+          className="flex-1 flex-row items-center gap-md py-sm active:opacity-70"
         >
-          <ChevronRight size={16} strokeWidth={iconTokens.stroke} color={colors.muted} />
+          {customCoverUri ? (
+            <Image
+              source={{ uri: customCoverUri }}
+              contentFit="cover"
+              contentPosition="top"
+              style={{ width: 44, height: 44, borderRadius: radius.sm }}
+            />
+          ) : null}
+          <View className="flex-1 gap-0.5">
+            <Text
+              numberOfLines={1}
+              className={isRead ? 'text-body text-muted' : 'font-inter-medium text-body text-foreground'}
+            >
+              {label}
+            </Text>
+            {details.map((line) => (
+              <Text key={line} className="text-callout text-muted" numberOfLines={1}>
+                {line}
+              </Text>
+            ))}
+          </View>
+          {progress ? (
+            <Text className="text-callout text-muted">
+              {progress.kind === 'read' ? 'Read' : `Page ${progress.page} of ${progress.pageCount}`}
+            </Text>
+          ) : null}
         </Pressable>
+        {canBookmark ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isBookmarked ? `Remove bookmark for ${label}` : `Bookmark ${label}`}
+            accessibilityState={{ selected: isBookmarked }}
+            hitSlop={10}
+            onPress={toggleBookmark}
+            className="h-9 w-7 items-end justify-center active:opacity-70"
+          >
+            <Bookmark
+              size={iconTokens.size.inline}
+              strokeWidth={iconTokens.stroke}
+              color={isBookmarked ? colors.foreground : colors.muted}
+              fill={isBookmarked ? colors.foreground : 'transparent'}
+            />
+          </Pressable>
+        ) : null}
       </View>
+      {progress?.kind === 'reading' ? (
+        <ProgressBar ratio={progress.page / progress.pageCount} className="mb-xs" />
+      ) : null}
     </View>
   );
 }
