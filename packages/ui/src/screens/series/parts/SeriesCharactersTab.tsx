@@ -21,7 +21,7 @@ interface SeriesCharactersTabProps {
 export function SeriesCharactersTab({ slug }: SeriesCharactersTabProps) {
   const router = useRouter();
   const colors = useThemeColors();
-  const { items, isPending, isError } = useSeriesCharacters(slug, true);
+  const { items, isPending, isError, error } = useSeriesCharacters(slug, true);
   const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
 
   if (isPending) {
@@ -36,6 +36,7 @@ export function SeriesCharactersTab({ slug }: SeriesCharactersTabProps) {
   if (isError) {
     return (
       <ErrorState
+        error={error}
         title="Could not load characters"
         description="Failed to retrieve character profiles."
       />

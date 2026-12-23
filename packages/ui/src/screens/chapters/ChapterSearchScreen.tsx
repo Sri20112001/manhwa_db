@@ -110,6 +110,7 @@ export function ChapterSearchScreen() {
       ) : search.isError && search.hits.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={search.error}
             title="Could not search chapters"
             description="Check your connection and try again."
             onRetry={search.refetch}

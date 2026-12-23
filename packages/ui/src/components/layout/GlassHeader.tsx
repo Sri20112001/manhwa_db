@@ -10,6 +10,8 @@ interface GlassHeaderProps {
   className?: string;
   transparent?: boolean;
   edge?: boolean;
+  /** Hairline under the header. Off when cover art sits right below it. */
+  divider?: boolean;
 }
 
 export function GlassHeader({
@@ -19,13 +21,14 @@ export function GlassHeader({
   className,
   transparent,
   edge = true,
+  divider = true,
 }: GlassHeaderProps) {
   const insets = useSafeAreaInsets();
 
   return (
     <View
       className={cn(
-        'border-b border-border',
+        divider && 'border-b border-border',
         !transparent && 'bg-background/95',
         className,
       )}

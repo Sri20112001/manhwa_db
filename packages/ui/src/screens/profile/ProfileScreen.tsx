@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, Share, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Bookmark, Settings, Share2 } from '@manhwa/ui/icons';
+import { ArrowLeft, BarChart3, Bookmark, Settings, Share2 } from '@manhwa/ui/icons';
 
 import { useBookmarks } from '@manhwa/logic/hooks/useBookmarks';
 import { useMe, usePublicProfile } from '@manhwa/logic/hooks/useProfile';
@@ -29,7 +29,7 @@ interface ProfileScreenProps {
 
 const PROFILE_TABS = [
   { id: 'tracking', label: 'Tracking', meOnly: false },
-  { id: 'favorites', label: 'Favourites', meOnly: true },
+  { id: 'favorites', label: 'Favorites', meOnly: true },
   { id: 'reviews', label: 'Reviews', meOnly: false },
   { id: 'ratings', label: 'Ratings', meOnly: false },
   { id: 'characters', label: 'Characters', meOnly: false },
@@ -105,6 +105,13 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
           <>
             {isMe ? (
               <IconButton
+                icon={BarChart3}
+                accessibilityLabel="Reading analytics"
+                onPress={() => router.push('/analytics' as never)}
+              />
+            ) : null}
+            {isMe ? (
+              <IconButton
                 icon={Bookmark}
                 accessibilityLabel={`Bookmarked chapters${bookmarkTotal > 0 ? ` (${bookmarkTotal})` : ''}`}
                 badge={bookmarkTotal > 0 ? bookmarkTotal : undefined}
@@ -133,6 +140,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
           </View>
         ) : publicProfile.isError && !profile ? (
           <ErrorState
+            error={publicProfile.error}
             title="Could not load profile"
             description="This profile is unavailable right now."
             onRetry={publicProfile.refetch}

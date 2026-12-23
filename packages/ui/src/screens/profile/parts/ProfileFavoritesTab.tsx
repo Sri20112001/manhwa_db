@@ -18,7 +18,7 @@ export function ProfileFavoritesTab() {
     return (
       <EmptyState
         icon={Heart}
-        title="No favourites"
+        title="No favorites"
         description="Tap the heart on a series to add it here."
       />
     );

@@ -59,7 +59,7 @@ export function StatusChip({ status, variant = 'soft', className }: StatusChipPr
   }
 
   return (
-    <View className={cn('rounded-pill px-sm py-[3px]', CHIP[canonical], className)}>
+    <View className={cn('self-start rounded-pill px-sm py-[3px]', CHIP[canonical], className)}>
       <Text className={cn('text-micro font-inter-semibold', TEXT[canonical])}>
         {PUBLICATION_STATUS_LABEL[canonical]}
       </Text>

@@ -1,3 +1,4 @@
+import { cssInterop } from 'nativewind';
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -7,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+cssInterop(AnimatedPressable, { className: 'style' });
 
 interface ScalePressableProps extends Omit<PressableProps, 'style'> {
   scaleTo?: number;

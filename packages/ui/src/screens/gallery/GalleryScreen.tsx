@@ -345,6 +345,7 @@ export function GalleryScreen({
       {!showSavedOnly && isError && panels.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
+            error={error}
             title="Could not load gallery"
             description={error?.message ?? 'Pull down or tap retry.'}
             onRetry={refetch}

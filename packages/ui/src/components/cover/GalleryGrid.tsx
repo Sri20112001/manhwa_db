@@ -106,7 +106,7 @@ export function GalleryGrid({
       ListFooterComponent={
         isFetchingNextPage ? (
           <View className="items-center py-lg">
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.foreground} />
           </View>
         ) : null
       }

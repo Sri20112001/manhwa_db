@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronDown, Dices, Search as EmptySearch, SlidersHorizontal, Users as EmptyUsers } from '@manhwa/ui/icons';
+import {
+  ChevronDown,
+  Dices,
+  Search as EmptySearch,
+  SlidersHorizontal,
+  Users as EmptyUsers,
+} from '@manhwa/ui/icons';
 
 import { useBrowse } from '@manhwa/logic/hooks/useBrowse';
 import { useBrowseCharacters } from '@manhwa/logic/hooks/useBrowseCharacters';
@@ -18,10 +24,13 @@ import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { ScrollRow } from '@manhwa/ui/components/layout/ScrollRow';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
+import { SeriesCharacterSlider } from '@manhwa/ui/components/primitives/SeriesCharacterSlider';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
+import { BrowseHeader } from './parts/BrowseHeader';
+
 const STATUS_FILTERS: { label: string; value: SeriesStatus }[] = [
-  { label: 'On Going', value: 'On Going' },
+  { label: 'Ongoing', value: 'On Going' },
   { label: 'Completed', value: 'Completed' },
   { label: 'Hiatus', value: 'Hiatus' },
 ];
@@ -58,6 +67,7 @@ export function BrowseScreen() {
     items,
     isPending,
     isError,
+    error,
     refetch,
     fetchNextPage,
     hasNextPage,
@@ -69,6 +79,7 @@ export function BrowseScreen() {
     items: characters,
     isPending: isCharactersPending,
     isError: isCharactersError,
+    error: charactersError,
     refetch: refetchCharacters,
     fetchNextPage: fetchNextCharactersPage,
     hasNextPage: hasNextCharactersPage,
@@ -123,30 +134,13 @@ export function BrowseScreen() {
         }
       />
 
-      <View className="gap-xs pb-xs">
-        <View className="flex-row items-center gap-xs px-lg pt-xs">
-          <Chip
-            label="Series"
-            active={segment === 'series'}
-            onPress={() => {
-              if (segment === 'series') return;
-              hapticSelection();
-              setSegment('series');
-            }}
-          />
-          <Chip
-            label="Characters"
-            active={segment === 'characters'}
-            onPress={() => {
-              if (segment === 'characters') return;
-              hapticSelection();
-              setSegment('characters');
-            }}
-          />
+      <View className="gap-md pb-md pt-sm">
+        <View className="px-lg">
+          <SeriesCharacterSlider value={segment} onChange={setSegment} />
         </View>
 
         {segment === 'series' ? (
-          <ScrollRow className="px-lg">
+          <ScrollRow>
             {STATUS_FILTERS.map((s) => {
               const active = filters.status.includes(s.value);
               return (
@@ -199,8 +193,8 @@ export function BrowseScreen() {
         isError && items.length === 0 ? (
           <View className="flex-1 items-center justify-center p-xl">
             <ErrorState
-              title="Could not load catalogue"
-              description="Failed to retrieve catalogue series."
+              error={error}
+              title="Series didn't load"
               onRetry={refetch}
             />
           </View>
@@ -213,6 +207,7 @@ export function BrowseScreen() {
                 fetchNextPage();
               }
             }}
+            ListHeaderComponent={activeCount === 0 ? <BrowseHeader /> : null}
             showSkeletons={isPending || isFetchingNextPage}
             refreshing={isRefetching}
             onRefresh={refetch}
@@ -232,8 +227,8 @@ export function BrowseScreen() {
       ) : isCharactersError && characters.length === 0 ? (
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
-            title="Could not load characters"
-            description="Failed to retrieve character profiles."
+            error={charactersError}
+            title="Characters didn't load"
             onRetry={refetchCharacters}
           />
         </View>
@@ -255,7 +250,7 @@ export function BrowseScreen() {
                 <EmptyState
                   icon={EmptyUsers}
                   title="No characters found"
-                  description="Character profiles will appear here once they are documented."
+                  description="None have been added yet."
                 />
               </View>
             ) : null

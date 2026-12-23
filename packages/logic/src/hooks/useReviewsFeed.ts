@@ -23,6 +23,7 @@ export function useReviewsFeed() {
     reviews: query.data?.pages.flatMap((page) => page.items) ?? [],
     isPending: query.isPending,
     isError: query.isError,
+    error: query.error,
     isRefetching: query.isRefetching,
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,

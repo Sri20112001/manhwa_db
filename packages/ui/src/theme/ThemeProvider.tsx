@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
 
 import { useRootStore } from '@manhwa/logic/store';
+import '@manhwa/ui/theme/interop';
 import { colorModes, getColorsWithAccent } from '@manhwa/ui/theme/tokens';
 import { buildThemeVars } from '@manhwa/ui/theme/vars';
 

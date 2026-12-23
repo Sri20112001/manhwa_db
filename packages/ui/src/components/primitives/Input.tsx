@@ -31,8 +31,8 @@ export function Input({
   return (
     <View
       className={cn(
-        'flex-row items-center gap-sm rounded-md border bg-card px-md',
-        focused ? 'border-primary' : 'border-border',
+        'flex-row items-center gap-sm rounded-md border bg-elevated px-md',
+        focused ? 'border-foreground' : 'border-border',
         containerClassName,
       )}
     >
@@ -40,12 +40,12 @@ export function Input({
         <LeadingIcon
           size={iconTokens.size.inline}
           strokeWidth={iconTokens.stroke}
-          color={focused ? colors.primary : colors.muted}
+          color={focused ? colors.foreground : colors.muted}
         />
       ) : null}
       <TextInput
         placeholderTextColor={colors.muted}
-        selectionColor={colors.primary}
+        selectionColor={colors.foreground}
         {...props}
         onFocus={(event) => {
           setFocused(true);

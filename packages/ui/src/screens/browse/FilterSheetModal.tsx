@@ -32,7 +32,7 @@ const FALLBACK_TAG_OPTIONS = [
 ];
 
 const STATUSES: { label: string; value: SeriesStatus }[] = [
-  { label: 'On Going', value: 'On Going' },
+  { label: 'Ongoing', value: 'On Going' },
   { label: 'Completed', value: 'Completed' },
   { label: 'Hiatus', value: 'Hiatus' },
 ];
@@ -89,7 +89,7 @@ export function FilterSheetModal() {
 
   return (
     <View className="flex-1 justify-end bg-black/60">
-      <View className="max-h-[85%] rounded-t-xl border-t border-border bg-card">
+      <View className="max-h-[85%] rounded-t-lg border-t border-border bg-elevated">
         <View className="items-center pt-sm">
           <View className="h-1.5 w-12 rounded-full bg-border" />
         </View>

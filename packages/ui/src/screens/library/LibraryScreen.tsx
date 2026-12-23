@@ -6,8 +6,6 @@ import {
   ArrowUpDown,
   Bookmark,
   BookMarked as EmptyBookMarked,
-  ChevronRight,
-  FolderOpen,
   LayoutGrid,
   List as ListIcon,
   Search,
@@ -16,7 +14,6 @@ import {
 import { useBookmarks } from '@manhwa/logic/hooks/useBookmarks';
 import { useLibrary, useLibraryCounts } from '@manhwa/logic/hooks/useLibrary';
 import { useTrackingMutations } from '@manhwa/logic/hooks/useTrackingMutations';
-import { useLocalLibraryStore } from '@manhwa/logic/localLibrary/store';
 import { useRootStore } from '@manhwa/logic/store';
 import { hapticSelection } from '@manhwa/shared/lib/haptics';
 import type { LibrarySort, LibraryStatusTab } from '@manhwa/shared/types/filters';
@@ -71,6 +68,7 @@ export function LibraryScreen() {
     entries,
     isPending,
     isError,
+    error,
     refetch,
     hasNextPage,
     fetchNextPage,
@@ -80,7 +78,6 @@ export function LibraryScreen() {
 
   const { counts, total: libraryTotal } = useLibraryCounts();
   const { total: bookmarkTotal } = useBookmarks();
-  const localCount = useLocalLibraryStore((state) => Object.keys(state.items).length);
   const { incrementChapter, setProgress } = useTrackingMutations();
   const [progressEntry, setProgressEntry] = useState<TrackingEntry | null>(null);
 
@@ -104,49 +101,6 @@ export function LibraryScreen() {
 
   const headerSection = (
     <View className="gap-md pb-md pt-sm">
-      {/* Quick Access Strip: Bookmarks & Local CBZ */}
-      <View className="flex-row gap-sm px-lg">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Bookmarked chapters (${bookmarkTotal})`}
-          onPress={() => router.push('/bookmarks')}
-          className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
-        >
-          <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
-            <Bookmark size={18} color={colors.primary} />
-          </View>
-          <View className="flex-1">
-            <Text numberOfLines={1} className="font-inter-semibold text-caption text-foreground">
-              Bookmarks
-            </Text>
-            <Text numberOfLines={1} className="text-micro text-muted">
-              {bookmarkTotal} {bookmarkTotal === 1 ? 'chapter' : 'chapters'}
-            </Text>
-          </View>
-          <ChevronRight size={15} color={colors.muted} />
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Local CBZ library (${localCount})`}
-          onPress={() => router.push('/local')}
-          className="flex-1 flex-row items-center gap-sm rounded-2xl border border-border bg-card p-md active:bg-elevated"
-        >
-          <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
-            <FolderOpen size={18} color={colors.primary} />
-          </View>
-          <View className="flex-1">
-            <Text numberOfLines={1} className="font-inter-semibold text-caption text-foreground">
-              Local CBZ
-            </Text>
-            <Text numberOfLines={1} className="text-micro text-muted">
-              {localCount} {localCount === 1 ? 'import' : 'imports'}
-            </Text>
-          </View>
-          <ChevronRight size={15} color={colors.muted} />
-        </Pressable>
-      </View>
-
       {/* Pill Status Filter Chips */}
       <ScrollView
         horizontal
@@ -179,7 +133,7 @@ export function LibraryScreen() {
           onPress={handleCycleSort}
           className="flex-row items-center gap-1 rounded-full border border-border bg-card px-sm py-1 active:bg-elevated"
         >
-          <ArrowUpDown size={12} color={colors.primary} />
+          <ArrowUpDown size={12} color={colors.muted} />
           <Text className="font-inter-medium text-micro text-foreground">
             {SORTS[sortIndex]?.label}
           </Text>
@@ -195,6 +149,12 @@ export function LibraryScreen() {
         title="Library"
         right={
           <>
+            <IconButton
+              icon={Bookmark}
+              accessibilityLabel={`Bookmarks${bookmarkTotal > 0 ? ` (${bookmarkTotal})` : ''}`}
+              badge={bookmarkTotal > 0 ? bookmarkTotal : undefined}
+              onPress={() => router.push('/bookmarks')}
+            />
             <IconButton
               icon={Search}
               accessibilityLabel="Search library"
@@ -223,6 +183,7 @@ export function LibraryScreen() {
           {headerSection}
           <View className="flex-1 items-center justify-center p-xl">
             <ErrorState
+              error={error}
               title="Could not load library"
               description="Failed to fetch your reading tracking."
               onRetry={refetch}
@@ -235,8 +196,8 @@ export function LibraryScreen() {
           <View className="flex-1 items-center justify-center p-xl">
             <EmptyState
               icon={EmptyBookMarked}
-              title="No tracked manhwa"
-              description="Manhwa you track will appear here under this status."
+              title="Nothing here yet"
+              description="Add a series from its page."
               actionLabel="Browse catalogue"
               onAction={() => router.push('/(tabs)/browse')}
             />

@@ -18,7 +18,7 @@ export function chapterRange(start: number, end: number | null | undefined): str
 
 export function progressLabel(current: number | null, total: number | null): string {
   const totalLabel = total == null ? '?' : String(total);
-  return `Ch ${current ?? 0} / ${totalLabel}`;
+  return `Ch. ${current ?? 0} / ${totalLabel}`;
 }
 
 export function progressRatio(current: number | null, total: number | null): number {

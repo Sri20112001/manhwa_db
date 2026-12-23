@@ -107,6 +107,8 @@ export interface ChapterBookmark {
   chapterTitle: string | null;
   description: string | null;
   tags: string[];
+  /** Zero-based page index where the user placed the bookmark. */
+  page?: number;
   bookmarkedAt: number;
 }
 

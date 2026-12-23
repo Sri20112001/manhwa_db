@@ -7,6 +7,7 @@ import {
   collectWatchedSeries,
   describeAlerts,
   diffChapterCounts,
+  groupUnseenAlerts,
   mergeChapterAlerts,
   MAX_CHAPTER_ALERTS,
   type ChapterAlert,
@@ -112,4 +113,23 @@ test('notification text covers one or many series', () => {
   );
   assert.equal(many.title, 'New chapters in 4 series');
   assert.equal(many.body, 'A, B, C and 1 more');
+});
+
+test('Home shows one row per series and skips alerts already seen', () => {
+  const base = { slug: 'a', title: 'A', coverImage: null };
+  const alerts: ChapterAlert[] = [
+    { ...base, id: 'a1', pornhwaId: 1, previousCount: 10, chapterCount: 11, foundAt: 100 },
+    { ...base, id: 'a2', pornhwaId: 1, previousCount: 11, chapterCount: 13, foundAt: 300 },
+    { ...base, id: 'b1', pornhwaId: 2, previousCount: 4, chapterCount: 5, foundAt: 400 },
+    { ...base, id: 'c1', pornhwaId: 3, previousCount: 1, chapterCount: 2, foundAt: 500 },
+  ];
+  const rows = groupUnseenAlerts(alerts, ['c1']);
+  assert.deepEqual(
+    rows.map((row) => [row.pornhwaId, row.added, row.foundAt]),
+    [
+      [2, 1, 400],
+      [1, 3, 300],
+    ],
+  );
+  assert.deepEqual([...rows[1]!.alertIds].sort(), ['a1', 'a2']);
 });

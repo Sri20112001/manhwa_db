@@ -42,8 +42,8 @@ export function GalleryCard({
   return (
     <View className="gap-1.5">
       <View
-        className={`relative overflow-hidden rounded-2xl border bg-card ${
-          selected ? 'border-2 border-primary' : 'border-border/70'
+        className={`relative overflow-hidden rounded-sm bg-elevated ${
+          selected ? 'border-2 border-foreground' : ''
         }`}
       >
         <Pressable
@@ -78,10 +78,10 @@ export function GalleryCard({
         {selectionMode ? (
           <View
             className={`pointer-events-none absolute right-2 top-2 h-6 w-6 items-center justify-center rounded-full border ${
-              selected ? 'border-primary bg-primary' : 'border-white/80 bg-black/50'
+              selected ? 'border-cta-bg bg-cta-bg' : 'border-white/80 bg-black/50'
             }`}
           >
-            {selected ? <Check size={14} color={colors.onPrimary} strokeWidth={2.5} /> : null}
+            {selected ? <Check size={14} color={colors.ctaText} strokeWidth={2.5} /> : null}
           </View>
         ) : (
           <>
