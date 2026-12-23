@@ -3,14 +3,15 @@ import { Tabs } from 'expo-router';
 import { useRootStore } from '@manhwa/logic/store';
 import { FloatingTabBar } from '@manhwa/ui/components/layout/FloatingTabBar';
 import { TabBarVisibilityProvider } from '@manhwa/ui/components/layout/TabBarVisibility';
+import type { TabIconName } from '@manhwa/ui/components/layout/TabIcon';
 
-const TABS = [
-  { name: 'index', title: 'Home' },
-  { name: 'browse', title: 'Explore' },
-  { name: 'search', title: 'Search' },
-  { name: 'library', title: 'Library' },
-  { name: 'local', title: 'Local' },
-  { name: 'profile', title: 'Profile' },
+const TABS: { name: string; title: string; icon: TabIconName }[] = [
+  { name: 'index', title: 'Home', icon: 'home' },
+  { name: 'browse', title: 'Explore', icon: 'explore' },
+  { name: 'search', title: 'Search', icon: 'search' },
+  { name: 'library', title: 'Library', icon: 'library' },
+  { name: 'local', title: 'Local', icon: 'local' },
+  { name: 'profile', title: 'Profile', icon: 'profile' },
 ];
 
 export default function TabsLayout() {

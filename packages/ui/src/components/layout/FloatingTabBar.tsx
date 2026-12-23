@@ -1,5 +1,5 @@
 import { type ComponentProps, useEffect, useState } from 'react';
-import { Keyboard, Pressable, Text, View } from 'react-native';
+import { Keyboard, Pressable, View } from 'react-native';
 import type { Tabs } from 'expo-router';
 import Animated, {
   useAnimatedStyle,
@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { hapticSelection } from '@manhwa/shared/lib/haptics';
+import { TabIcon, type TabIconName } from '@manhwa/ui/components/layout/TabIcon';
 import {
   TAB_BAR_HEIGHT,
   useSetTabBarVisible,
@@ -19,8 +20,8 @@ import {
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 interface FloatingTabBarProps extends TabBarProps {
-  /** Route names to show, in order. Other routes stay reachable but get no label. */
-  tabs: { name: string; title: string; dot?: boolean }[];
+  /** Route names to show, in order. Other routes stay reachable but get no icon. */
+  tabs: { name: string; title: string; icon: TabIconName; dot?: boolean }[];
 }
 
 function useKeyboardOpen() {
@@ -36,7 +37,7 @@ function useKeyboardOpen() {
   return open;
 }
 
-/** Text-only tab bar that floats over the page and slides away while scrolling down. */
+/** Icon-only tab bar that floats over the page and slides away while scrolling down. */
 export function FloatingTabBar({ state, emitter, navigateToTab, tabs }: FloatingTabBarProps) {
   const offset = useTabBarOffset();
   const scrolledIn = useTabBarVisible();
@@ -72,10 +73,10 @@ export function FloatingTabBar({ state, emitter, navigateToTab, tabs }: Floating
       style={[{ bottom: offset }, animatedStyle]}
     >
       <View
-        className="w-full max-w-[480px] flex-row items-center rounded-pill border border-border bg-elevated px-xs"
+        className="max-w-full flex-row items-center gap-xs rounded-pill border border-border bg-elevated px-1.5"
         style={{ height: TAB_BAR_HEIGHT }}
       >
-        {tabs.map(({ name, title, dot }) => {
+        {tabs.map(({ name, title, icon, dot }) => {
           const index = state.routes.findIndex((route) => route.name === name);
           const route = state.routes[index];
           if (!route) return null;
@@ -100,19 +101,13 @@ export function FloatingTabBar({ state, emitter, navigateToTab, tabs }: Floating
                 }
               }}
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-              className={`h-10 flex-grow items-center justify-center rounded-pill px-1.5 ${
-                focused ? 'bg-cta-bg' : 'active:opacity-60'
+              className={`h-10 w-[52px] flex-shrink items-center justify-center rounded-pill ${
+                focused ? 'bg-border' : 'active:opacity-60'
               }`}
             >
-              <Text
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.1}
-                className={`font-inter-medium text-callout ${focused ? 'text-cta-text' : 'text-muted'}`}
-              >
-                {title}
-              </Text>
+              <TabIcon name={icon} focused={focused} />
               {dot && !focused ? (
-                <View className="absolute right-0.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
+                <View className="absolute right-3 top-2 h-2 w-2 rounded-full bg-primary" />
               ) : null}
             </Pressable>
           );
