@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import {
@@ -59,7 +59,7 @@ import { formatDistanceToNowStrict } from 'date-fns';
 import { confirmAction } from '@manhwa/shared/lib/confirm';
 import { useSafeBack } from '@manhwa/shared/lib/navigation';
 import { loadApiKey, maskApiKey, peekApiKey } from '@manhwa/shared/lib/secure';
-import type { AccentColor, TextSize, ThemeMode } from '@manhwa/shared/types/filters';
+import type { TextSize, ThemeMode } from '@manhwa/shared/types/filters';
 import { Avatar } from '@manhwa/ui/components/primitives/Avatar';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { ListAction, ListItem, ListSection } from '@manhwa/ui/components/layout/ListGroup';
@@ -67,8 +67,6 @@ import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
 import { Switch } from '@manhwa/ui/components/primitives/Switch';
-import { ACCENT_PALETTES } from '@manhwa/ui/theme/tokens';
-import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 function Field({ label, value, children }: { label: string; value?: string; children: React.ReactNode }) {
   return (
@@ -85,18 +83,15 @@ function Field({ label, value, children }: { label: string; value?: string; chil
 export function SettingsScreen() {
   const { goBack, router } = useSafeBack();
   const queryClient = useQueryClient();
-  const themeColors = useThemeColors();
 
   const uid = useRootStore((state) => state.uid);
   const username = useRootStore((state) => state.username);
   const themeMode = useRootStore((state) => state.themeMode);
   const textSize = useRootStore((state) => state.textSize);
-  const accentColor = useRootStore((state) => state.accentColor);
   const biometricLockEnabled = useRootStore((state) => state.biometricLockEnabled);
   const libraryViewMode = useRootStore((state) => state.libraryViewMode);
   const setThemeMode = useRootStore((state) => state.setThemeMode);
   const setTextSize = useRootStore((state) => state.setTextSize);
-  const setAccentColor = useRootStore((state) => state.setAccentColor);
   const setLibraryViewMode = useRootStore((state) => state.setLibraryViewMode);
   const setBiometricLockEnabled = useRootStore((state) => state.setBiometricLockEnabled);
   const chapterAlertsEnabled = useRootStore((state) => state.chapterAlertsEnabled);
@@ -478,46 +473,6 @@ export function SettingsScreen() {
                   }}
                 />
               ))}
-            </View>
-          </Field>
-          <Field label="Accent colour" value={ACCENT_PALETTES[accentColor]?.label ?? accentColor}>
-            <View className="flex-row flex-wrap justify-between gap-y-md">
-              {(Object.keys(ACCENT_PALETTES) as AccentColor[]).map((key) => {
-                const palette = ACCENT_PALETTES[key];
-                const isSelected = accentColor === key;
-                return (
-                  <Pressable
-                    key={key}
-                    onPress={() => {
-                      hapticSelection();
-                      setAccentColor(key);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Accent colour ${palette.label}`}
-                    accessibilityState={{ selected: isSelected }}
-                    hitSlop={4}
-                    className="items-center gap-xs active:opacity-75"
-                  >
-                    <View
-                      className={`h-11 w-11 items-center justify-center rounded-full border-2 ${
-                        isSelected ? 'border-foreground' : 'border-transparent'
-                      }`}
-                    >
-                      <View
-                        className="h-8 w-8 items-center justify-center rounded-full"
-                        style={{ backgroundColor: palette.primary }}
-                      >
-                        {isSelected ? <Check size={16} color={themeColors.onPrimary} strokeWidth={3} /> : null}
-                      </View>
-                    </View>
-                    <Text
-                      className={`text-micro ${isSelected ? 'font-inter-semibold text-foreground' : 'text-muted'}`}
-                    >
-                      {palette.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
             </View>
           </Field>
           <Field label="Text size">

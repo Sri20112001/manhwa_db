@@ -94,7 +94,7 @@ export function OnboardingScreen() {
                       </Text>
                       <Text className="font-mono text-micro text-muted">{acc.maskedKey}</Text>
                     </View>
-                    <ArrowRight size={16} color={colors.primary} />
+                    <ArrowRight size={16} color={colors.foreground} />
                   </Pressable>
                   <IconButton
                     icon={X}
@@ -120,10 +120,10 @@ export function OnboardingScreen() {
               onPress={openKeyPortal}
               className="flex-row items-center gap-1 py-0.5 active:opacity-75"
             >
-              <Text className="font-inter-semibold text-caption text-primary">
+              <Text className="font-inter-medium text-caption text-foreground underline">
                 Get key on pornhwadb.com
               </Text>
-              <ExternalLink size={12} color={colors.primary} />
+              <ExternalLink size={12} color={colors.foreground} />
             </Pressable>
           </View>
 

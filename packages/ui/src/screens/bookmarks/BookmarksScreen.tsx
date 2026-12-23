@@ -286,7 +286,7 @@ export function BookmarksScreen() {
               onPress={resetFilters}
               className="ml-xs rounded-full px-2 py-1 active:opacity-70"
             >
-              <Text className="text-caption font-inter-medium text-primary">Clear all</Text>
+              <Text className="text-caption font-inter-medium text-foreground underline">Clear all</Text>
             </Pressable>
           </ScrollView>
         </View>

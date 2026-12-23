@@ -79,7 +79,7 @@ export function BookmarkRow({
         >
           <Text
             numberOfLines={1}
-            className="font-inter-semibold text-body text-foreground active:text-primary"
+            className="font-inter-medium text-body text-foreground"
           >
             {bookmark.seriesTitle}
           </Text>
@@ -93,8 +93,8 @@ export function BookmarkRow({
         >
 
         <View className="flex-row items-center gap-xs">
-          <View className="rounded-sm bg-primary-soft px-xs py-[1px]">
-            <Text className="font-inter-bold text-overline text-primary">{label}</Text>
+          <View className="rounded-sm bg-elevated px-xs py-[1px]">
+            <Text className="font-inter-medium text-overline text-foreground">{label}</Text>
           </View>
           {secondary ? (
             <Text numberOfLines={1} className="flex-1 text-caption text-muted">
@@ -143,8 +143,8 @@ export function BookmarkRow({
             <Heart
               size={iconTokens.size.inline}
               strokeWidth={iconTokens.stroke}
-              color={isFavorite ? colors.primary : colors.muted}
-              fill={isFavorite ? colors.primary : 'transparent'}
+              color={isFavorite ? colors.foreground : colors.muted}
+              fill={isFavorite ? colors.foreground : 'transparent'}
             />
           </Pressable>
         ) : null}
@@ -162,8 +162,8 @@ export function BookmarkRow({
           <Bookmark
             size={iconTokens.size.inline}
             strokeWidth={iconTokens.stroke}
-            color={colors.primary}
-            fill={colors.primary}
+            color={colors.foreground}
+            fill={colors.foreground}
           />
         </Pressable>
       </View>

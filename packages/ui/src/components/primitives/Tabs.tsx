@@ -91,8 +91,8 @@ export function Tabs<T extends string>({
               >
                 <Text
                   className={cn(
-                    'font-inter-semibold text-h3',
-                    active ? 'text-foreground' : 'text-muted',
+                    'text-h3',
+                    active ? 'font-inter-bold text-foreground' : 'font-inter-medium text-muted',
                   )}
                 >
                   {item.label}
@@ -103,7 +103,7 @@ export function Tabs<T extends string>({
           <Animated.View
             pointerEvents="none"
             style={indicatorStyle}
-            className="absolute bottom-0 left-0 h-0.5 rounded-pill bg-primary"
+            className="absolute bottom-0 left-0 h-0.5 rounded-pill bg-foreground"
           />
         </View>
       </ScrollView>

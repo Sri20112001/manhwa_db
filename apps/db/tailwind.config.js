@@ -1,3 +1,11 @@
+const { register } = require('tsx/cjs/api');
+
+const unregister = register();
+const { radius, space, type } = require('../../packages/ui/src/theme/tokens.ts');
+unregister();
+
+const px = (value) => `${value}px`;
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: ['./app/**/*.{ts,tsx}', '../../packages/ui/src/**/*.{ts,tsx}'],
@@ -17,6 +25,8 @@ module.exports = {
         'primary-hover': 'rgb(var(--primary-hover) / <alpha-value>)',
         'primary-soft': 'var(--primary-soft)',
         'on-primary': 'rgb(var(--on-primary) / <alpha-value>)',
+        'cta-bg': 'rgb(var(--cta-bg) / <alpha-value>)',
+        'cta-text': 'rgb(var(--cta-text) / <alpha-value>)',
         destructive: 'rgb(var(--destructive) / <alpha-value>)',
         success: 'rgb(var(--success) / <alpha-value>)',
         warning: 'rgb(var(--warning) / <alpha-value>)',
@@ -38,31 +48,34 @@ module.exports = {
         },
       },
       borderRadius: {
-        sm: '6px',
-        md: '12px',
-        lg: '16px',
-        xl: '24px',
-        pill: '999px',
+        sm: px(radius.sm),
+        md: px(radius.md),
+        lg: px(radius.lg),
+        xl: px(radius.xl),
+        pill: px(radius.pill),
       },
       fontSize: {
-        display: ['28px', { lineHeight: '36px' }],
-        h1: ['24px', { lineHeight: '32px' }],
-        h2: ['20px', { lineHeight: '28px' }],
-        h3: ['16px', { lineHeight: '24px' }],
-        body: ['16px', { lineHeight: '24px' }],
-        callout: ['14px', { lineHeight: '20px' }],
-        caption: ['13px', { lineHeight: '18px' }],
-        overline: ['12px', { lineHeight: '16px', letterSpacing: '0.6px' }],
-        micro: ['11px', { lineHeight: '14px', letterSpacing: '0.2px' }],
+        display: [px(type.display.size), { lineHeight: px(type.display.lineHeight) }],
+        h1: [px(type.h1.size), { lineHeight: px(type.h1.lineHeight) }],
+        h2: [px(type.h2.size), { lineHeight: px(type.h2.lineHeight) }],
+        h3: [px(type.h3.size), { lineHeight: px(type.h3.lineHeight) }],
+        body: [px(type.body.size), { lineHeight: px(type.body.lineHeight) }],
+        callout: [px(type.callout.size), { lineHeight: px(type.callout.lineHeight) }],
+        caption: [px(type.caption.size), { lineHeight: px(type.caption.lineHeight) }],
+        overline: [
+          px(type.overline.size),
+          { lineHeight: px(type.overline.lineHeight), letterSpacing: px(type.overline.letterSpacing) },
+        ],
+        micro: [px(type.micro.size), { lineHeight: px(type.micro.lineHeight) }],
       },
       spacing: {
-        xs: '4px',
-        sm: '8px',
-        md: '12px',
-        lg: '16px',
-        xl: '24px',
-        '2xl': '32px',
-        '3xl': '48px',
+        xs: px(space.xs),
+        sm: px(space.sm),
+        md: px(space.md),
+        lg: px(space.lg),
+        xl: px(space.xl),
+        '2xl': px(space['2xl']),
+        '3xl': px(space['3xl']),
       },
       fontFamily: {
         sans: ['Inter_400Regular'],

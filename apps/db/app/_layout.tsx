@@ -239,9 +239,9 @@ function RootNavigation() {
       <ConfirmDialogHost />
       {showBiometricGate ? (
         <View className="absolute inset-0 z-50 items-center justify-center bg-background px-2xl">
-          <View className="w-full max-w-xs items-center gap-lg rounded border border-border bg-card p-2xl">
-            <View className="h-14 w-14 items-center justify-center rounded-full bg-primary/15">
-              <Lock size={26} color={themeColors.primary} />
+          <View className="w-full max-w-xs items-center gap-lg rounded-lg border border-border bg-elevated p-2xl">
+            <View className="h-14 w-14 items-center justify-center rounded-full bg-background">
+              <Lock size={26} color={themeColors.foreground} />
             </View>
             <View className="items-center gap-xs">
               <Text className="text-h3 font-inter-bold text-foreground">InkShelf Locked</Text>

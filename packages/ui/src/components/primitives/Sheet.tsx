@@ -81,7 +81,7 @@ export function Sheet({ visible, onClose, children, className, accessibilityLabe
             accessibilityViewIsModal
             accessibilityLabel={accessibilityLabel}
             className={cn(
-              'max-h-[88%] rounded-t-3xl border border-border bg-card pb-lg',
+              'max-h-[88%] rounded-t-lg border border-border bg-elevated pb-lg',
               className,
             )}
           >

@@ -44,12 +44,10 @@ export function Chip({
       className={cn(
         'flex-row items-center gap-xs rounded-pill border px-md py-sm active:opacity-70',
         active
-          ? 'border-primary bg-primary'
-          : tone === 'soft'
-            ? 'border-transparent bg-primary-soft'
-            : tone === 'primary'
-              ? 'border-primary/40 bg-primary/10'
-              : 'border-border bg-card',
+          ? 'border-cta-bg bg-cta-bg'
+          : tone === 'soft' || tone === 'primary'
+            ? 'border-transparent bg-elevated'
+            : 'border-border bg-transparent',
         className,
       )}
     >
@@ -57,23 +55,17 @@ export function Chip({
         <Icon
           size={iconTokens.size.inline}
           strokeWidth={iconTokens.stroke}
-          color={
-            active
-              ? colors.onPrimary
-              : tone === 'soft' || tone === 'primary'
-                ? colors.primary
-                : colors.muted
-          }
+          color={active ? colors.ctaText : tone === 'soft' || tone === 'primary' ? colors.foreground : colors.muted}
         />
       ) : null}
       <Text
         className={cn(
           'text-caption',
           active
-            ? 'font-inter-semibold text-on-primary'
+            ? 'font-inter-medium text-cta-text'
             : tone === 'soft' || tone === 'primary'
-              ? 'font-inter-medium text-primary'
-              : 'font-inter-medium text-foreground/80',
+              ? 'font-inter-medium text-foreground'
+              : 'font-inter-medium text-muted',
         )}
       >
         {label}

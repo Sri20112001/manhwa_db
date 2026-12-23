@@ -21,6 +21,8 @@ export function buildThemeVars(mode: ThemeMode, accent: AccentColor = 'crimson')
     '--primary-hover': hexToChannels(colors.primaryHover),
     '--primary-soft': colors.primarySoft,
     '--on-primary': hexToChannels(colors.onPrimary),
+    '--cta-bg': hexToChannels(colors.ctaBg),
+    '--cta-text': hexToChannels(colors.ctaText),
     '--destructive': hexToChannels(colors.destructive),
     '--success': hexToChannels(colors.success),
     '--warning': hexToChannels(colors.warning),

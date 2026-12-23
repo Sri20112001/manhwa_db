@@ -35,12 +35,9 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
       onPress={onPress}
       disabled={!onPress}
       style={width ? { width } : undefined}
-      className={cn(
-        'overflow-hidden rounded-lg border border-border/80 bg-card',
-        className,
-      )}
+      className={cn('overflow-hidden', className)}
     >
-      <View className="relative overflow-hidden bg-elevated">
+      <View className="relative overflow-hidden rounded-sm bg-elevated">
         <Image
           {...remoteImage(series.coverImage)}
           contentFit="cover"
@@ -48,15 +45,10 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
           style={{ aspectRatio: 2 / 3, width: '100%' }}
           accessibilityIgnoresInvertColors
         />
-        {status ? (
-          <View className="absolute left-sm top-sm">
-            <StatusChip status={status} variant="overlay" />
-          </View>
-        ) : null}
       </View>
 
-      <View className="gap-1 p-sm">
-        <Text className="text-callout font-inter-semibold text-foreground" numberOfLines={2}>
+      <View className="gap-0.5 pt-sm">
+        <Text className="text-callout font-inter-medium text-foreground" numberOfLines={2}>
           {series.title}
         </Text>
 
@@ -64,6 +56,8 @@ export function CoverCard({ series, width, onPress, showTags = true, className }
           <Text className="text-caption text-muted" numberOfLines={1}>
             ★ {formatRating(averageRating)}
           </Text>
+        ) : status ? (
+          <StatusChip status={status} />
         ) : null}
 
         {creator ? (

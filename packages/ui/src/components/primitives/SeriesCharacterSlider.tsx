@@ -70,7 +70,7 @@ export function SeriesCharacterSlider({ value, onChange }: SeriesCharacterSlider
         }}
         className="z-10 flex-1 flex-row items-center justify-center gap-xs py-sm"
       >
-        <BookOpen size={15} color={value === 'series' ? colors.primary : colors.muted} />
+        <BookOpen size={15} color={value === 'series' ? colors.foreground : colors.muted} />
         <Text
           className={`font-inter-semibold text-callout ${
             value === 'series' ? 'text-foreground' : 'text-muted'
@@ -90,7 +90,7 @@ export function SeriesCharacterSlider({ value, onChange }: SeriesCharacterSlider
         }}
         className="z-10 flex-1 flex-row items-center justify-center gap-xs py-sm"
       >
-        <Users size={15} color={value === 'characters' ? colors.primary : colors.muted} />
+        <Users size={15} color={value === 'characters' ? colors.foreground : colors.muted} />
         <Text
           className={`font-inter-semibold text-callout ${
             value === 'characters' ? 'text-foreground' : 'text-muted'

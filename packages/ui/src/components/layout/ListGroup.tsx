@@ -14,18 +14,18 @@ interface ListSectionProps {
   className?: string;
 }
 
-/** A titled, rounded card that stacks its children with hairline dividers. */
+/** A titled section that stacks its children with thin hairline dividers. */
 export function ListSection({ title, footer, children, className }: ListSectionProps) {
   const items = Children.toArray(children).filter(isValidElement);
   return (
     <View className={cn('gap-sm', className)}>
       {title ? (
-        <Text className="px-xs font-inter-semibold text-caption text-muted">{title}</Text>
+        <Text className="px-xs font-inter-medium text-caption text-muted">{title}</Text>
       ) : null}
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
+      <View>
         {items.map((child, index) => (
           <Fragment key={child.key ?? index}>
-            {index > 0 ? <View className="ml-lg h-px bg-border" /> : null}
+            {index > 0 ? <View className="h-px bg-border" /> : null}
             {child}
           </Fragment>
         ))}
@@ -52,7 +52,7 @@ interface ListItemProps {
   accessibilityRole?: 'button' | 'link';
 }
 
-/** One row inside a ListSection: tinted icon tile, title, subtitle and trailing content. */
+/** One row inside a ListSection: plain icon, title, subtitle and trailing content. */
 export function ListItem({
   title,
   subtitle,
@@ -68,8 +68,7 @@ export function ListItem({
   const colors = useThemeColors();
   const pressable = Boolean(onPress) && !disabled;
   const showChevron = chevron ?? (pressable && !trailing);
-  const iconColor =
-    tone === 'destructive' ? colors.destructive : tone === 'muted' ? colors.muted : colors.primary;
+  const iconColor = tone === 'destructive' ? colors.destructive : colors.muted;
 
   return (
     <Pressable
@@ -79,16 +78,7 @@ export function ListItem({
       disabled={!pressable}
       className={cn('min-h-[56px] flex-row items-center gap-md px-lg py-md', pressable && 'active:bg-elevated')}
     >
-      {Icon ? (
-        <View
-          className={cn(
-            'h-9 w-9 items-center justify-center rounded-md',
-            tone === 'destructive' ? 'bg-destructive/10' : tone === 'muted' ? 'bg-elevated' : 'bg-primary-soft',
-          )}
-        >
-          <Icon size={18} strokeWidth={2} color={iconColor} />
-        </View>
-      ) : null}
+      {Icon ? <Icon size={18} strokeWidth={1.75} color={iconColor} /> : null}
       <View className="flex-1 gap-0.5">
         <Text
           className={cn(
@@ -131,13 +121,13 @@ export function ListAction({
       hitSlop={10}
       className={cn(
         'rounded-pill px-md py-xs active:opacity-70',
-        tone === 'destructive' ? 'bg-destructive/10' : 'bg-primary-soft',
+        tone === 'destructive' ? 'bg-destructive/10' : 'bg-elevated',
       )}
     >
       <Text
         className={cn(
-          'text-caption font-inter-semibold',
-          tone === 'destructive' ? 'text-destructive' : 'text-primary',
+          'text-caption font-inter-medium',
+          tone === 'destructive' ? 'text-destructive' : 'text-foreground',
         )}
       >
         {label}

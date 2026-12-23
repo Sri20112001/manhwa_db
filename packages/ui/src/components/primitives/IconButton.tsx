@@ -65,11 +65,7 @@ export function IconButton({
   }));
 
   const iconColor =
-    variant === 'primary'
-      ? colors.onPrimary
-      : variant === 'primary-soft'
-        ? colors.primary
-        : colors.foreground;
+    variant === 'primary' ? colors.ctaText : colors.foreground;
 
   return (
     <AnimatedPressable
@@ -90,9 +86,9 @@ export function IconButton({
       style={pressStyle}
       className={cn(
         'relative h-11 w-11 items-center justify-center rounded-full',
-        variant === 'surface' && 'border border-border bg-card',
-        variant === 'primary-soft' && 'bg-primary-soft',
-        variant === 'primary' && 'bg-primary',
+        variant === 'surface' && 'border border-border bg-elevated',
+        variant === 'primary-soft' && 'bg-elevated',
+        variant === 'primary' && 'bg-cta-bg',
         (disabled || loading) && 'opacity-40',
         className,
       )}

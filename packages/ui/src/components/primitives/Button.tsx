@@ -11,7 +11,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { cn } from '@manhwa/shared/lib/cn';
 import { hapticLight, hapticSelection } from '@manhwa/shared/lib/haptics';
 import { Check } from '@manhwa/ui/icons';
-import { iconTokens } from '@manhwa/ui/theme/tokens';
+import { iconTokens, scrim } from '@manhwa/ui/theme/tokens';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
@@ -38,7 +38,7 @@ interface ButtonProps {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const CONTAINER: Record<ButtonVariant, string> = {
-  primary: 'bg-primary',
+  primary: 'bg-cta-bg',
   secondary: 'bg-elevated border border-border',
   outline: 'bg-transparent border border-border',
   ghost: 'bg-transparent',
@@ -46,11 +46,11 @@ const CONTAINER: Record<ButtonVariant, string> = {
 };
 
 const LABEL: Record<ButtonVariant, string> = {
-  primary: 'text-on-primary',
+  primary: 'text-cta-text',
   secondary: 'text-foreground',
   outline: 'text-foreground',
   ghost: 'text-foreground',
-  destructive: 'text-on-primary',
+  destructive: 'text-white',
 };
 
 const SIZE: Record<ButtonSize, string> = {
@@ -85,7 +85,11 @@ export function Button({
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const iconColor =
-    variant === 'primary' || variant === 'destructive' ? colors.onPrimary : colors.foreground;
+    variant === 'primary'
+      ? colors.ctaText
+      : variant === 'destructive'
+        ? scrim.text
+        : colors.foreground;
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -118,7 +122,7 @@ export function Button({
       }}
       style={animatedStyle}
       className={cn(
-        'relative flex-row items-center justify-center gap-sm overflow-hidden rounded-full',
+        'relative flex-row items-center justify-center gap-sm overflow-hidden rounded-md',
         CONTAINER[variant],
         SIZE[size],
         fullWidth && 'w-full',
@@ -136,7 +140,7 @@ export function Button({
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={variant === 'primary' || variant === 'destructive' ? colors.onPrimary : colors.primary}
+          color={iconColor}
         />
       ) : LeadingIcon ? (
         <LeadingIcon size={iconTokens.size.inline} strokeWidth={iconTokens.stroke} color={iconColor} />

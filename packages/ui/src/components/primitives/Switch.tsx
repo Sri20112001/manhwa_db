@@ -69,9 +69,9 @@ export function Switch({ value, onValueChange, accessibilityLabel, disabled }: S
         height: 28,
         borderRadius: 999,
         justifyContent: 'center',
-        backgroundColor: value ? colors.primary : colors.elevated,
+        backgroundColor: value ? colors.ctaBg : colors.elevated,
         borderWidth: 1,
-        borderColor: value ? colors.primary : colors.border,
+        borderColor: value ? colors.ctaBg : colors.border,
         opacity: disabled ? 0.5 : 1,
       }}
     >
@@ -81,7 +81,7 @@ export function Switch({ value, onValueChange, accessibilityLabel, disabled }: S
             width: 22,
             height: 22,
             borderRadius: 999,
-            backgroundColor: value ? colors.onPrimary : colors.foreground,
+            backgroundColor: value ? colors.ctaText : colors.foreground,
           },
           knobStyle,
         ]}

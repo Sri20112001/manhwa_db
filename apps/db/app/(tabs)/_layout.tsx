@@ -1,4 +1,3 @@
-import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookMarked, Compass, FolderOpen, Home, Search, User } from '@manhwa/ui/icons';
@@ -15,17 +14,11 @@ interface TabIconProps {
 function TabIcon({ focused, Icon }: TabIconProps) {
   const colors = useThemeColors();
   return (
-    <View
-      className={`h-9 w-12 items-center justify-center rounded ${
-        focused ? 'bg-primary-soft' : 'bg-transparent'
-      }`}
-    >
-      <Icon
-        size={iconTokens.size.action}
-        strokeWidth={focused ? 2.1 : iconTokens.stroke}
-        color={focused ? colors.primary : colors.muted}
-      />
-    </View>
+    <Icon
+      size={iconTokens.size.nav}
+      strokeWidth={focused ? 2.25 : iconTokens.stroke}
+      color={focused ? colors.foreground : colors.muted}
+    />
   );
 }
 
@@ -39,13 +32,20 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
+        tabBarActiveTintColor: colors.foreground,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarLabelStyle: {
+          fontSize: 12,
+          lineHeight: 16,
+          fontFamily: 'Inter_500Medium',
+        },
         tabBarStyle: {
           backgroundColor: colors.background,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 56 + bottomPad,
-          paddingTop: 8,
+          height: 60 + bottomPad,
+          paddingTop: 6,
           paddingBottom: bottomPad,
           elevation: 0,
           shadowOpacity: 0,

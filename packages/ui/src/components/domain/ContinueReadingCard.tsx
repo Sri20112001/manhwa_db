@@ -40,10 +40,10 @@ export function ContinueReadingCard({ entry, width = 120 }: ContinueReadingCardP
       accessibilityLabel={`Continue ${entry.seriesTitle}, ${label}`}
       onPress={() => openChapter(entry.slug, chapter)}
       style={{ width }}
-      className="overflow-hidden rounded-lg border border-border/80 bg-card active:opacity-85"
+      className="overflow-hidden"
     >
       <View
-        className="relative overflow-hidden bg-elevated"
+        className="relative overflow-hidden rounded-sm bg-elevated"
         style={{ width, height }}
       >
         <Image
@@ -53,25 +53,18 @@ export function ContinueReadingCard({ entry, width = 120 }: ContinueReadingCardP
           style={{ width: '100%', height: '100%' }}
           accessibilityIgnoresInvertColors
         />
-        {kind !== 'continue' ? (
-          <View
-            className="absolute left-xs top-xs rounded-sm px-xs py-0.5"
-            style={{ backgroundColor: scrim.strong }}
-          >
-            <Text className="text-micro font-inter-semibold" style={{ color: scrim.text }}>
-              {kind === 'next' ? 'NEW CH.' : 'DONE'}
-            </Text>
-          </View>
-        ) : null}
         <View className="absolute bottom-0 left-0 right-0 h-1" style={{ backgroundColor: scrim.soft }}>
           <View className="h-full bg-primary" style={{ width: `${Math.round(ratio * 100)}%` }} />
         </View>
       </View>
-      <View className="gap-0.5 p-sm">
-        <Text className="text-caption font-inter-semibold text-foreground" numberOfLines={1}>
+      <View className="gap-0.5 pt-sm">
+        <Text className="text-caption font-inter-medium text-foreground" numberOfLines={1}>
           {entry.seriesTitle}
         </Text>
-        <Text className="text-micro text-muted" numberOfLines={1}>
+        <Text
+          className={kind === 'next' ? 'text-micro text-primary' : 'text-micro text-muted'}
+          numberOfLines={1}
+        >
           {label}
         </Text>
       </View>

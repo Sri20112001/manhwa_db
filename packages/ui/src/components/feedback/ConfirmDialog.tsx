@@ -34,7 +34,7 @@ export function ConfirmDialogHost() {
       >
         <Pressable
           onPress={(e) => e.stopPropagation()}
-          className="w-full max-w-sm gap-md rounded-xl border border-border bg-card p-lg shadow-xl"
+          className="w-full max-w-sm gap-md rounded-lg border border-border bg-elevated p-lg shadow-xl"
         >
           <View className="flex-row items-center gap-sm">
             {request.destructive ? (

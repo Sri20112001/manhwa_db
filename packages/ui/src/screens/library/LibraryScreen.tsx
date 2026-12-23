@@ -133,7 +133,7 @@ export function LibraryScreen() {
           onPress={handleCycleSort}
           className="flex-row items-center gap-1 rounded-full border border-border bg-card px-sm py-1 active:bg-elevated"
         >
-          <ArrowUpDown size={12} color={colors.primary} />
+          <ArrowUpDown size={12} color={colors.muted} />
           <Text className="font-inter-medium text-micro text-foreground">
             {SORTS[sortIndex]?.label}
           </Text>
