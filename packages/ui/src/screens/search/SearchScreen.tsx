@@ -13,6 +13,7 @@ import { formatRating } from '@manhwa/shared/lib/format';
 import { remoteImage } from '@manhwa/shared/lib/images';
 import type { Series } from '@manhwa/shared/types/models';
 import { Avatar } from '@manhwa/ui/components/primitives/Avatar';
+import { useTabBarScroll } from '@manhwa/ui/components/layout/TabBarVisibility';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { EmptyState } from '@manhwa/ui/components/feedback/EmptyState';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
@@ -27,6 +28,7 @@ import { Search as EmptySearch } from '@manhwa/ui/icons';
 export function SearchScreen() {
   const router = useRouter();
   const colors = useThemeColors();
+  const tabBar = useTabBarScroll();
   const query = useRootStore((state) => state.searchQuery);
   const segment = useRootStore((state) => state.searchSegment);
   const recentSearches = useRootStore((state) => state.recentSearches);
@@ -174,9 +176,11 @@ export function SearchScreen() {
         </View>
       ) : segment === 'series' ? (
         <FlashList
+          onScroll={tabBar.onScroll}
+          scrollEventThrottle={16}
           data={items as Series[]}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={{ padding: 16 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 16 + tabBar.bottomSpace }}
           renderItem={({ item }) => {
             const creator = item.authors[0] ?? item.artists[0] ?? null;
             return (
@@ -229,9 +233,11 @@ export function SearchScreen() {
         />
       ) : (
         <FlashList
+          onScroll={tabBar.onScroll}
+          scrollEventThrottle={16}
           data={items as unknown as SearchCharacterResult[]}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={{ padding: 16 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 16 + tabBar.bottomSpace }}
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"

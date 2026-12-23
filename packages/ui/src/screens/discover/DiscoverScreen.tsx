@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useScrollToTop } from 'expo-router';
 
 import { useDiscoverSections } from '@manhwa/logic/hooks/useDiscover';
 import { useVisibleReadingHistory } from '@manhwa/logic/hooks/useVisibleReadingHistory';
@@ -17,6 +17,7 @@ import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { ScrollRow } from '@manhwa/ui/components/layout/ScrollRow';
 import { SectionHeader } from '@manhwa/ui/components/layout/SectionHeader';
+import { useTabBarScroll } from '@manhwa/ui/components/layout/TabBarVisibility';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Bell } from '@manhwa/ui/icons';
@@ -28,6 +29,9 @@ import { NewChaptersSection } from './parts/NewChaptersSection';
 export function DiscoverScreen() {
   const router = useRouter();
   const colors = useThemeColors();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
+  const tabBar = useTabBarScroll();
   const readingHistory = useVisibleReadingHistory();
   const alertsEnabled = useRootStore((state) => state.chapterAlertsEnabled);
   const [current, ...others] = useMemo(() => latestPerSeries(readingHistory, 13), [readingHistory]);
@@ -60,8 +64,12 @@ export function DiscoverScreen() {
       />
 
       <ScrollView
+        ref={scrollRef}
+        onScroll={tabBar.onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerClassName="gap-xl pb-2xl"
+        contentContainerClassName="gap-xl"
+        contentContainerStyle={{ paddingBottom: 32 + tabBar.bottomSpace }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

@@ -3,6 +3,9 @@ import { Toaster, toast } from 'sonner-native';
 
 import { useRootStore } from '@manhwa/logic/store';
 
+/** Clears the floating tab bar. */
+const TOAST_OFFSET = 88;
+
 export function ToastHost() {
   const toasts = useRootStore((state) => state.toasts);
   const dismissToast = useRootStore((state) => state.dismissToast);
@@ -27,6 +30,7 @@ export function ToastHost() {
   return (
     <Toaster
       position="bottom-center"
+      offset={TOAST_OFFSET}
       theme={themeMode === 'light' ? 'light' : 'dark'}
       swipeToDismissDirection="up"
       richColors
