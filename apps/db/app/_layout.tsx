@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Text, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import {
+  IBMPlexSansKR_400Regular,
+  IBMPlexSansKR_500Medium,
+  IBMPlexSansKR_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans-kr';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -265,10 +270,9 @@ function RootNavigation() {
 export default function RootLayout() {
   const [fontTimeout, setFontTimeout] = useState(false);
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular: require('../../../assets/fonts/Inter_400Regular.ttf'),
-    Inter_500Medium: require('../../../assets/fonts/Inter_500Medium.ttf'),
-    Inter_600SemiBold: require('../../../assets/fonts/Inter_600SemiBold.ttf'),
-    Inter_700Bold: require('../../../assets/fonts/Inter_700Bold.ttf'),
+    IBMPlexSansKR_400Regular,
+    IBMPlexSansKR_500Medium,
+    IBMPlexSansKR_700Bold,
   });
 
   useEffect(() => {

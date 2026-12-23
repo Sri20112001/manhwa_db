@@ -38,7 +38,7 @@ export default function TabsLayout() {
         tabBarLabelStyle: {
           fontSize: 12,
           lineHeight: 16,
-          fontFamily: 'Inter_500Medium',
+          fontFamily: 'IBMPlexSansKR_500Medium',
         },
         tabBarStyle: {
           backgroundColor: colors.background,
@@ -93,7 +93,7 @@ export default function TabsLayout() {
             color: colors.onPrimary,
             fontSize: 10,
             lineHeight: 14,
-            fontFamily: 'Inter_700Bold',
+            fontFamily: 'IBMPlexSansKR_700Bold',
             borderWidth: 2,
             borderColor: colors.background,
           },
