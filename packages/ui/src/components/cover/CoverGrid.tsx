@@ -5,6 +5,7 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 
 import { CoverCard } from './CoverCard';
 import type { Series } from '@manhwa/shared/types/models';
+import { useTabBarScroll } from '@manhwa/ui/components/layout/TabBarVisibility';
 import { SkeletonCard } from '@manhwa/ui/components/feedback/Skeleton';
 
 interface CoverGridProps {
@@ -31,6 +32,7 @@ export function CoverGrid({
 }: CoverGridProps) {
   const listRef = useRef<FlashListRef<Series>>(null);
   useScrollToTop(listRef);
+  const tabBar = useTabBarScroll();
   const { width } = useWindowDimensions();
   // 3 columns for phones (<600px), 4 for tablets/foldables (<900px), 5 for large web screens
   const numColumns = width >= 900 ? 5 : width >= 600 ? 4 : 3;
@@ -38,6 +40,8 @@ export function CoverGrid({
   return (
     <FlashList
       ref={listRef}
+      onScroll={tabBar.onScroll}
+      scrollEventThrottle={16}
       data={items}
       numColumns={numColumns}
       keyExtractor={(item) => String(item.id)}
@@ -50,7 +54,7 @@ export function CoverGrid({
           />
         </View>
       )}
-      contentContainerStyle={{ paddingHorizontal: 10, paddingTop: 10, paddingBottom: 24 }}
+      contentContainerStyle={{ paddingHorizontal: 10, paddingTop: 10, paddingBottom: 24 + tabBar.bottomSpace }}
       ListHeaderComponent={ListHeaderComponent}
       ListEmptyComponent={ListEmptyComponent}
       ListFooterComponent={

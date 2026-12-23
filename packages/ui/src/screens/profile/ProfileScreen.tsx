@@ -12,6 +12,7 @@ import { Skeleton } from '@manhwa/ui/components/feedback/Skeleton';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
+import { useTabBarScroll } from '@manhwa/ui/components/layout/TabBarVisibility';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 
 import { ProfileCharactersTab } from './parts/ProfileCharactersTab';
@@ -56,6 +57,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
   const router = useRouter();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
+  const tabBar = useTabBarScroll();
   const currentUid = useRootStore((state) => state.uid);
   const currentUsername = useRootStore((state) => state.username);
   const [activeTab, setActiveTab] = useState<ProfileTab>('tracking');
@@ -132,7 +134,13 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
         }
       />
 
-      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerClassName="pb-3xl">
+      <ScrollView
+        ref={scrollRef}
+        onScroll={tabBar.onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 48 + tabBar.bottomSpace }}
+      >
         {publicProfile.isPending && !profile ? (
           <View className="items-center gap-md border-b border-border bg-card p-lg">
             <Skeleton className="h-24 w-24 rounded-full" />

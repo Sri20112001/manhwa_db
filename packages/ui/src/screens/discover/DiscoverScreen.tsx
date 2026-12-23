@@ -17,6 +17,7 @@ import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { ScrollRow } from '@manhwa/ui/components/layout/ScrollRow';
 import { SectionHeader } from '@manhwa/ui/components/layout/SectionHeader';
+import { useTabBarScroll } from '@manhwa/ui/components/layout/TabBarVisibility';
 import { Button } from '@manhwa/ui/components/primitives/Button';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Bell } from '@manhwa/ui/icons';
@@ -30,6 +31,7 @@ export function DiscoverScreen() {
   const colors = useThemeColors();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
+  const tabBar = useTabBarScroll();
   const readingHistory = useVisibleReadingHistory();
   const alertsEnabled = useRootStore((state) => state.chapterAlertsEnabled);
   const [current, ...others] = useMemo(() => latestPerSeries(readingHistory, 13), [readingHistory]);
@@ -63,8 +65,11 @@ export function DiscoverScreen() {
 
       <ScrollView
         ref={scrollRef}
+        onScroll={tabBar.onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerClassName="gap-xl pb-2xl"
+        contentContainerClassName="gap-xl"
+        contentContainerStyle={{ paddingBottom: 32 + tabBar.bottomSpace }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

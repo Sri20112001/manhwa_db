@@ -38,6 +38,7 @@ import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { HoldToConfirmButton } from '@manhwa/ui/components/motion/HoldToConfirmButton';
 import { Button } from '@manhwa/ui/components/primitives/Button';
+import { useTabBarScroll } from '@manhwa/ui/components/layout/TabBarVisibility';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { Input } from '@manhwa/ui/components/primitives/Input';
 import {
@@ -111,6 +112,7 @@ export function LocalLibraryScreen({ isTab = false }: LocalLibraryScreenProps = 
   const router = useRouter();
   const listRef = useRef<FlatList<SeriesGroup>>(null);
   useScrollToTop(listRef);
+  const tabBar = useTabBarScroll();
   const colors = useThemeColors();
   const { goBack } = useSafeBack('/(tabs)/library');
   const pushToast = useRootStore((state) => state.pushToast);
@@ -144,6 +146,7 @@ export function LocalLibraryScreen({ isTab = false }: LocalLibraryScreenProps = 
   const selectMode = selectedKeys.size > 0;
 
   const handleListScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    tabBar.onScroll(event);
     const y = event.nativeEvent.contentOffset.y;
     if (y <= 12) {
       if (!showContinueFab) setShowContinueFab(true);
@@ -518,7 +521,7 @@ export function LocalLibraryScreen({ isTab = false }: LocalLibraryScreenProps = 
             />
           ) : undefined
         }
-        contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1, paddingBottom: isTab ? 96 : 84 }}
+        contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1, paddingBottom: 84 + tabBar.bottomSpace }}
         ListEmptyComponent={
           <View className="flex-1 items-center justify-center py-2xl">
             <EmptyState
@@ -690,14 +693,14 @@ export function LocalLibraryScreen({ isTab = false }: LocalLibraryScreenProps = 
           style={{
             position: 'absolute',
             right: 16,
-            bottom: isTab ? 16 : 24,
+            bottom: 16 + tabBar.bottomSpace,
           }}
-          className="flex-row items-center gap-xs rounded-full bg-primary px-lg py-md shadow-lg active:opacity-85"
+          className="flex-row items-center gap-xs rounded-md bg-cta-bg px-lg py-md active:opacity-85"
         >
-          <Play size={16} color={colors.onPrimary} />
+          <Play size={16} color={colors.ctaText} />
           <Text
             className="font-inter-semibold text-caption"
-            style={{ color: colors.onPrimary }}
+            style={{ color: colors.ctaText }}
             numberOfLines={1}
           >
             Ch. {latestLocalResume.entry.chapterNumber} · p.{latestLocalResume.history.page + 1}

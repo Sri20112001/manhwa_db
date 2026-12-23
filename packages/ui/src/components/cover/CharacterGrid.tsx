@@ -3,6 +3,7 @@ import { FlashList } from '@shopify/flash-list';
 
 import type { Character } from '@manhwa/shared/types/models';
 import { CharacterCard } from '@manhwa/ui/components/domain/CharacterCard';
+import { useTabBarScroll } from '@manhwa/ui/components/layout/TabBarVisibility';
 import { SkeletonCard } from '@manhwa/ui/components/feedback/Skeleton';
 
 interface CharacterGridProps {
@@ -24,11 +25,14 @@ export function CharacterGrid({
   refreshing,
   onRefresh,
 }: CharacterGridProps) {
+  const tabBar = useTabBarScroll();
   const { width } = useWindowDimensions();
   const numColumns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
 
   return (
     <FlashList
+      onScroll={tabBar.onScroll}
+      scrollEventThrottle={16}
       data={items}
       numColumns={numColumns}
       keyExtractor={(item) => String(item.id)}
@@ -40,7 +44,7 @@ export function CharacterGrid({
           />
         </View>
       )}
-      contentContainerStyle={{ paddingHorizontal: 4, paddingTop: 4 }}
+      contentContainerStyle={{ paddingHorizontal: 4, paddingTop: 4, paddingBottom: tabBar.bottomSpace }}
       ListEmptyComponent={ListEmptyComponent}
       ListFooterComponent={
         showSkeletons ? (

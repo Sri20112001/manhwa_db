@@ -27,6 +27,7 @@ import { SkeletonSeriesRow } from '@manhwa/ui/components/feedback/Skeleton';
 import { GlassHeader } from '@manhwa/ui/components/layout/GlassHeader';
 import { Screen } from '@manhwa/ui/components/layout/Screen';
 import { Chip } from '@manhwa/ui/components/primitives/Chip';
+import { useTabBarScroll } from '@manhwa/ui/components/layout/TabBarVisibility';
 import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
@@ -50,6 +51,7 @@ export function LibraryScreen() {
   const router = useRouter();
   const listRef = useRef<FlashListRef<TrackingEntry>>(null);
   useScrollToTop(listRef);
+  const tabBar = useTabBarScroll();
   const colors = useThemeColors();
   const { width } = useWindowDimensions();
   const gridColumns = width >= 768 ? 4 : width >= 540 ? 3 : 2;
@@ -208,12 +210,14 @@ export function LibraryScreen() {
       ) : libraryViewMode === 'list' ? (
         <FlashList
           ref={listRef}
+          onScroll={tabBar.onScroll}
+          scrollEventThrottle={16}
           data={entries}
           keyExtractor={(item) => String(item.id)}
           refreshing={isRefetching}
           onRefresh={refetch}
           ListHeaderComponent={headerSection}
-          contentContainerStyle={{ paddingBottom: 24 }}
+          contentContainerStyle={{ paddingBottom: 24 + tabBar.bottomSpace }}
           renderItem={({ item }) => (
             <TrackingRow
               entry={item}
@@ -232,6 +236,8 @@ export function LibraryScreen() {
       ) : (
         <FlashList
           ref={listRef}
+          onScroll={tabBar.onScroll}
+          scrollEventThrottle={16}
           key={`grid-${gridColumns}`}
           data={entries}
           numColumns={gridColumns}
@@ -239,7 +245,7 @@ export function LibraryScreen() {
           refreshing={isRefetching}
           onRefresh={refetch}
           ListHeaderComponent={headerSection}
-          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24 }}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24 + tabBar.bottomSpace }}
           renderItem={({ item }) => (
             <View className="flex-1 px-xs pb-md">
               <CoverCard
