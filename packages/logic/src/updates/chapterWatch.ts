@@ -122,3 +122,52 @@ export function describeAlerts(alerts: readonly ChapterAlert[]): { title: string
     body: rest > 0 ? `${names.join(', ')} and ${rest} more` : names.join(', '),
   };
 }
+
+/** Every unread update of one series, combined into a single row. */
+export interface UnseenSeriesAlert {
+  pornhwaId: number;
+  slug: string;
+  title: string;
+  coverImage: string | null;
+  /** New chapters since the person last looked. */
+  added: number;
+  foundAt: number;
+  alertIds: string[];
+}
+
+/** Unread alerts, one entry per series, most recent first. */
+export function groupUnseenAlerts(
+  alerts: readonly ChapterAlert[],
+  seenIds: readonly string[],
+): UnseenSeriesAlert[] {
+  const seen = new Set(seenIds);
+  const groups = new Map<number, { newest: ChapterAlert; from: number; to: number; ids: string[] }>();
+  for (const alert of alerts) {
+    if (seen.has(alert.id)) continue;
+    const group = groups.get(alert.pornhwaId);
+    if (!group) {
+      groups.set(alert.pornhwaId, {
+        newest: alert,
+        from: alert.previousCount,
+        to: alert.chapterCount,
+        ids: [alert.id],
+      });
+      continue;
+    }
+    if (alert.foundAt > group.newest.foundAt) group.newest = alert;
+    group.from = Math.min(group.from, alert.previousCount);
+    group.to = Math.max(group.to, alert.chapterCount);
+    group.ids.push(alert.id);
+  }
+  return Array.from(groups.values())
+    .map(({ newest, from, to, ids }) => ({
+      pornhwaId: newest.pornhwaId,
+      slug: newest.slug,
+      title: newest.title,
+      coverImage: newest.coverImage,
+      added: Math.max(1, to - from),
+      foundAt: newest.foundAt,
+      alertIds: ids,
+    }))
+    .sort((a, b) => b.foundAt - a.foundAt);
+}

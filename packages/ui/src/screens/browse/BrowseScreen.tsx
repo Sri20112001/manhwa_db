@@ -27,6 +27,8 @@ import { IconButton } from '@manhwa/ui/components/primitives/IconButton';
 import { SeriesCharacterSlider } from '@manhwa/ui/components/primitives/SeriesCharacterSlider';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
 
+import { BrowseHeader } from './parts/BrowseHeader';
+
 const STATUS_FILTERS: { label: string; value: SeriesStatus }[] = [
   { label: 'Ongoing', value: 'On Going' },
   { label: 'Completed', value: 'Completed' },
@@ -138,7 +140,7 @@ export function BrowseScreen() {
         </View>
 
         {segment === 'series' ? (
-          <ScrollRow className="px-lg">
+          <ScrollRow>
             {STATUS_FILTERS.map((s) => {
               const active = filters.status.includes(s.value);
               return (
@@ -192,8 +194,7 @@ export function BrowseScreen() {
           <View className="flex-1 items-center justify-center p-xl">
             <ErrorState
               error={error}
-              title="Could not load catalogue"
-              description="Failed to retrieve catalogue series."
+              title="Series didn't load"
               onRetry={refetch}
             />
           </View>
@@ -206,6 +207,7 @@ export function BrowseScreen() {
                 fetchNextPage();
               }
             }}
+            ListHeaderComponent={activeCount === 0 ? <BrowseHeader /> : null}
             showSkeletons={isPending || isFetchingNextPage}
             refreshing={isRefetching}
             onRefresh={refetch}
@@ -226,8 +228,7 @@ export function BrowseScreen() {
         <View className="flex-1 items-center justify-center p-xl">
           <ErrorState
             error={charactersError}
-            title="Could not load characters"
-            description="Failed to retrieve character profiles."
+            title="Characters didn't load"
             onRetry={refetchCharacters}
           />
         </View>
@@ -249,7 +250,7 @@ export function BrowseScreen() {
                 <EmptyState
                   icon={EmptyUsers}
                   title="No characters found"
-                  description="Character profiles will appear here once they are documented."
+                  description="None have been added yet."
                 />
               </View>
             ) : null

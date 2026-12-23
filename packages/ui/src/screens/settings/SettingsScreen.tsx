@@ -50,10 +50,7 @@ import {
 import { useLocalLibraryStore } from '@manhwa/logic/localLibrary/store';
 import { disconnectAccount } from '@manhwa/logic/usecases/connectAccount';
 import { useRootStore } from '@manhwa/logic/store';
-import {
-  requestChapterAlertPermission,
-  setChapterCheckScheduled,
-} from '@manhwa/logic/updates/backgroundTask';
+import { useChapterAlertToggle } from '@manhwa/logic/hooks/useChapterAlertToggle';
 import { checkForNewChapters } from '@manhwa/logic/updates/checker';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { confirmAction } from '@manhwa/shared/lib/confirm';
@@ -95,7 +92,7 @@ export function SettingsScreen() {
   const setLibraryViewMode = useRootStore((state) => state.setLibraryViewMode);
   const setBiometricLockEnabled = useRootStore((state) => state.setBiometricLockEnabled);
   const chapterAlertsEnabled = useRootStore((state) => state.chapterAlertsEnabled);
-  const setChapterAlertsEnabled = useRootStore((state) => state.setChapterAlertsEnabled);
+  const toggleChapterAlerts = useChapterAlertToggle();
   const chapterCheckAt = useRootStore((state) => state.chapterCheckAt);
   const [checkingChapters, setCheckingChapters] = useState(false);
   const pushToast = useRootStore((state) => state.pushToast);
@@ -183,25 +180,6 @@ export function SettingsScreen() {
       hapticWarning();
       pushToast(res.error ?? 'Biometric verification cancelled', 'info');
     }
-  };
-
-  const handleToggleChapterAlerts = async (next: boolean) => {
-    hapticSelection();
-    if (!next) {
-      setChapterAlertsEnabled(false);
-      void setChapterCheckScheduled(false).catch(() => {});
-      pushToast('New chapter alerts turned off', 'info');
-      return;
-    }
-    const allowed = await requestChapterAlertPermission();
-    setChapterAlertsEnabled(true);
-    void setChapterCheckScheduled(true).catch(() => {});
-    pushToast(
-      allowed
-        ? 'You will be notified when series you read get new chapters'
-        : 'Alerts will show in Notifications. Allow notifications in system settings to get them on your phone.',
-      allowed ? 'success' : 'info',
-    );
   };
 
   const handleCheckChaptersNow = async () => {
@@ -552,7 +530,7 @@ export function SettingsScreen() {
               trailing={
                 <Switch
                   value={chapterAlertsEnabled}
-                  onValueChange={(next) => void handleToggleChapterAlerts(next)}
+                  onValueChange={(next) => void toggleChapterAlerts(next)}
                   accessibilityLabel="Toggle new chapter alerts"
                 />
               }
