@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { FlashList } from '@shopify/flash-list';
+import { useRouter, useScrollToTop } from 'expo-router';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import {
   ArrowUpDown,
   Bookmark,
@@ -48,6 +48,8 @@ const SORTS: { label: string; value: LibrarySort }[] = [
 
 export function LibraryScreen() {
   const router = useRouter();
+  const listRef = useRef<FlashListRef<TrackingEntry>>(null);
+  useScrollToTop(listRef);
   const colors = useThemeColors();
   const { width } = useWindowDimensions();
   const gridColumns = width >= 768 ? 4 : width >= 540 ? 3 : 2;
@@ -205,6 +207,7 @@ export function LibraryScreen() {
         </View>
       ) : libraryViewMode === 'list' ? (
         <FlashList
+          ref={listRef}
           data={entries}
           keyExtractor={(item) => String(item.id)}
           refreshing={isRefetching}
@@ -228,6 +231,7 @@ export function LibraryScreen() {
         />
       ) : (
         <FlashList
+          ref={listRef}
           key={`grid-${gridColumns}`}
           data={entries}
           numColumns={gridColumns}

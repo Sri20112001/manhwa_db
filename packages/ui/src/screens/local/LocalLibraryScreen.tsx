@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useRouter, useScrollToTop } from 'expo-router';
 
 import {
   deleteLocalEntry,
@@ -109,6 +109,8 @@ export interface LocalLibraryScreenProps {
 
 export function LocalLibraryScreen({ isTab = false }: LocalLibraryScreenProps = {}) {
   const router = useRouter();
+  const listRef = useRef<FlatList<SeriesGroup>>(null);
+  useScrollToTop(listRef);
   const colors = useThemeColors();
   const { goBack } = useSafeBack('/(tabs)/library');
   const pushToast = useRootStore((state) => state.pushToast);
@@ -499,6 +501,7 @@ export function LocalLibraryScreen({ isTab = false }: LocalLibraryScreenProps = 
       ) : null}
 
       <FlatList
+        ref={listRef}
         key={viewMode}
         numColumns={viewMode === 'grid' ? 2 : 1}
         columnWrapperStyle={viewMode === 'grid' ? { gap: 12 } : undefined}

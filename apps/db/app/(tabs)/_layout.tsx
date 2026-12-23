@@ -1,109 +1,73 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookMarked, Compass, FolderOpen, Home, Search, User } from '@manhwa/ui/icons';
 
+import { useRootStore } from '@manhwa/logic/store';
+import { hapticSelection } from '@manhwa/shared/lib/haptics';
+import { TabIcon, type TabIconName } from '@manhwa/ui/components/layout/TabIcon';
 import { useThemeColors } from '@manhwa/ui/theme/ThemeProvider';
-import { iconTokens } from '@manhwa/ui/theme/tokens';
+import { type } from '@manhwa/ui/theme/tokens';
 
-interface TabIconProps {
-  focused: boolean;
-  Icon: typeof Home;
-}
+const BAR_HEIGHT = 60;
 
-function TabIcon({ focused, Icon }: TabIconProps) {
-  const colors = useThemeColors();
-  return (
-    <Icon
-      size={iconTokens.size.nav}
-      strokeWidth={focused ? 2.25 : iconTokens.stroke}
-      color={focused ? colors.foreground : colors.muted}
-    />
-  );
-}
+const TABS: { name: string; title: string; icon: TabIconName }[] = [
+  { name: 'index', title: 'Home', icon: 'home' },
+  { name: 'browse', title: 'Explore', icon: 'explore' },
+  { name: 'search', title: 'Search', icon: 'search' },
+  { name: 'library', title: 'Library', icon: 'library' },
+  { name: 'local', title: 'Local', icon: 'local' },
+  { name: 'profile', title: 'Profile', icon: 'profile' },
+];
 
 export default function TabsLayout() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
+  const hasNewChapters = useRootStore((state) =>
+    state.chapterAlerts.some((alert) => !state.seenChapterAlertIds.includes(alert.id)),
+  );
 
   return (
     <Tabs
+      screenListeners={{ tabPress: () => hapticSelection() }}
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: true,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.foreground,
         tabBarInactiveTintColor: colors.muted,
+        tabBarLabelPosition: 'below-icon',
         tabBarLabelStyle: {
-          fontSize: 12,
-          lineHeight: 16,
+          fontSize: type.micro.size,
+          lineHeight: type.micro.lineHeight,
+          marginTop: 1,
           fontFamily: 'IBMPlexSansKR_500Medium',
         },
         tabBarStyle: {
           backgroundColor: colors.background,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 60 + bottomPad,
-          paddingTop: 6,
+          height: BAR_HEIGHT + bottomPad,
+          paddingTop: 2,
           paddingBottom: bottomPad,
           elevation: 0,
           shadowOpacity: 0,
         },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarAccessibilityLabel: 'Home tab',
-          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Home} />,
-        }}
-      />
-      <Tabs.Screen
-        name="browse"
-        options={{
-          title: 'Explore',
-          tabBarAccessibilityLabel: 'Explore tab',
-          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Compass} />,
-        }}
-      />
-      <Tabs.Screen
-        name="characters"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="search"
-        options={{
-          title: 'Search',
-          tabBarAccessibilityLabel: 'Search tab',
-          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Search} />,
-        }}
-      />
-      <Tabs.Screen
-        name="library"
-        options={{
-          title: 'Library',
-          tabBarAccessibilityLabel: 'Library tab',
-          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={BookMarked} />,
-        }}
-      />
-      <Tabs.Screen
-        name="local"
-        options={{
-          title: 'Local',
-          tabBarAccessibilityLabel: 'Local library tab',
-          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={FolderOpen} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarAccessibilityLabel: 'Profile tab',
-          tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={User} />,
-        }}
-      />
+      {TABS.map(({ name, title, icon }) => {
+        const dot = name === 'index' && hasNewChapters;
+        return (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title,
+              tabBarAccessibilityLabel: dot ? `${title} tab, new chapters` : `${title} tab`,
+              tabBarIcon: ({ focused }) => <TabIcon name={icon} focused={focused} dot={dot} />,
+            }}
+          />
+        );
+      })}
+      <Tabs.Screen name="characters" options={{ href: null }} />
     </Tabs>
   );
 }

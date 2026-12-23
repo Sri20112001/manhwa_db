@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useScrollToTop } from 'expo-router';
 
 import { useDiscoverSections } from '@manhwa/logic/hooks/useDiscover';
 import { useVisibleReadingHistory } from '@manhwa/logic/hooks/useVisibleReadingHistory';
@@ -28,6 +28,8 @@ import { NewChaptersSection } from './parts/NewChaptersSection';
 export function DiscoverScreen() {
   const router = useRouter();
   const colors = useThemeColors();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const readingHistory = useVisibleReadingHistory();
   const alertsEnabled = useRootStore((state) => state.chapterAlertsEnabled);
   const [current, ...others] = useMemo(() => latestPerSeries(readingHistory, 13), [readingHistory]);
@@ -60,6 +62,7 @@ export function DiscoverScreen() {
       />
 
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerClassName="gap-xl pb-2xl"
         refreshControl={

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { ScrollView, Share, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useScrollToTop } from 'expo-router';
 import { ArrowLeft, BarChart3, Bookmark, Settings, Share2 } from '@manhwa/ui/icons';
 
 import { useBookmarks } from '@manhwa/logic/hooks/useBookmarks';
@@ -54,6 +54,8 @@ const TAB_CONTENT: Record<
 
 export function ProfileScreen({ uid }: ProfileScreenProps) {
   const router = useRouter();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const currentUid = useRootStore((state) => state.uid);
   const currentUsername = useRootStore((state) => state.username);
   const [activeTab, setActiveTab] = useState<ProfileTab>('tracking');
@@ -130,7 +132,7 @@ export function ProfileScreen({ uid }: ProfileScreenProps) {
         }
       />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="pb-3xl">
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerClassName="pb-3xl">
         {publicProfile.isPending && !profile ? (
           <View className="items-center gap-md border-b border-border bg-card p-lg">
             <Skeleton className="h-24 w-24 rounded-full" />
