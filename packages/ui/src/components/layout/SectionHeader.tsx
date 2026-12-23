@@ -51,8 +51,8 @@ export function SectionHeader({
             hitSlop={10}
             className="flex-row items-center gap-0.5 rounded-pill py-xs pl-sm active:opacity-60"
           >
-            <Text className="text-callout font-inter-semibold text-primary">See all</Text>
-            <ChevronRight size={16} strokeWidth={2} color={colors.primary} />
+            <Text className="text-callout font-inter-medium text-muted">See all</Text>
+            <ChevronRight size={16} strokeWidth={2} color={colors.muted} />
           </Pressable>
         ) : null}
       </View>

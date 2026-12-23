@@ -4,6 +4,8 @@ const unregister = register();
 const { radius, space, type } = require('../../packages/ui/src/theme/tokens.ts');
 unregister();
 
+const REGULAR_FONT = 'IBMPlexSansKR_400Regular';
+
 const px = (value) => `${value}px`;
 
 /** @type {import('tailwindcss').Config} */
@@ -78,12 +80,22 @@ module.exports = {
         '3xl': px(space['3xl']),
       },
       fontFamily: {
-        sans: ['IBMPlexSansKR_400Regular'],
+        sans: [REGULAR_FONT],
         'inter-medium': ['IBMPlexSansKR_500Medium'],
         'inter-semibold': ['IBMPlexSansKR_500Medium'],
         'inter-bold': ['IBMPlexSansKR_700Bold'],
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // React Native text has no inherited font, so every text size also sets the regular
+    // weight. Components come before utilities, which lets `font-inter-*` override it.
+    ({ addComponents }) => {
+      addComponents(
+        Object.fromEntries(
+          Object.keys(type).map((name) => [`.text-${name}`, { fontFamily: REGULAR_FONT }]),
+        ),
+      );
+    },
+  ],
 };

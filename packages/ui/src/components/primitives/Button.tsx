@@ -1,3 +1,4 @@
+import { cssInterop } from 'nativewind';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -36,6 +37,8 @@ interface ButtonProps {
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+// NativeWind ignores className on custom animated components until they are registered.
+cssInterop(AnimatedPressable, { className: 'style' });
 
 const CONTAINER: Record<ButtonVariant, string> = {
   primary: 'bg-cta-bg',

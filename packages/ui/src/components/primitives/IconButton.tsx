@@ -1,3 +1,4 @@
+import { cssInterop } from 'nativewind';
 import { useEffect } from 'react';
 import { ActivityIndicator, Pressable } from 'react-native';
 import Animated, {
@@ -22,6 +23,8 @@ interface IconButtonProps {
   strokeWidth?: number;
   variant?: 'plain' | 'surface' | 'primary-soft' | 'primary';
   fill?: string;
+  /** Overrides the icon colour, for icons that sit on cover art. */
+  color?: string;
   badge?: number | string;
   disabled?: boolean;
   loading?: boolean;
@@ -29,6 +32,8 @@ interface IconButtonProps {
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+// NativeWind ignores className on custom animated components until they are registered.
+cssInterop(AnimatedPressable, { className: 'style' });
 
 export function IconButton({
   icon: Icon,
@@ -38,6 +43,7 @@ export function IconButton({
   strokeWidth = iconTokens.stroke,
   variant = 'plain',
   fill,
+  color,
   badge,
   disabled,
   loading,
@@ -64,8 +70,7 @@ export function IconButton({
     transform: [{ scale: badgeScale.value }],
   }));
 
-  const iconColor =
-    variant === 'primary' ? colors.ctaText : colors.foreground;
+  const iconColor = color ?? (variant === 'primary' ? colors.ctaText : colors.foreground);
 
   return (
     <AnimatedPressable
